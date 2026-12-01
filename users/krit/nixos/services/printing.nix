@@ -63,6 +63,7 @@ delib.module {
       airscanConf = pkgs.writeTextFile {
         name = "krit-airscan-conf";
         destination = "/etc/sane.d/airscan.conf";
+        passthru.saneBackendNames = [ ];
         text = ''
           [devices]
           ${lib.concatMapStrings (p: "\"${p.description}\" = https://${p.address}:443/eSCL, escl\n") scanners}

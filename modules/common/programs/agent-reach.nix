@@ -116,14 +116,14 @@ let
 
   twitter-cli = py.toPythonApplication (py.buildPythonPackage {
     pname = "twitter-cli";
-    version = "0.8.6";
+    version = "0.9.0";
     pyproject = true;
 
     src = pkgs.fetchFromGitHub {
       owner = "public-clis";
       repo = "twitter-cli";
-      rev = "7c634e0d396b1e7af9f63315b414925fe4f29ae7";
-      hash = "sha256-i6tkJS98LTMM1q7LGleblHeEg5mr4yaPSRe30lt2iTs=";
+      rev = "ba02a732bb835d70f24a48b94a484817959cf033";
+      hash = "sha256-hyt3jtMG1iqp7k4dFYoRVgT16mSO7436/RGTradMk+g=";
     };
 
     build-system = [ py.hatchling ];
@@ -318,13 +318,13 @@ let
 
   xiaohongshu-mcp = pkgs.buildGoModule rec {
     pname = "xiaohongshu-mcp";
-    version = "2.7.5";
+    version = "2.8.0";
 
     src = pkgs.fetchFromGitHub {
       owner = "xpzouying";
       repo = "xiaohongshu-mcp";
       tag = "v${version}";
-      hash = "sha256-0qDJYIfDpzAE0bR/PPwQXH3nPJGysToqJotvfmj+Bic=";
+      hash = "sha256-iv6JZwXzscECEUqjQ/BhpWBSaKVFWoyqiRC+hOYG+hw=";
     };
 
     vendorHash = "sha256-EPnU+9caTzQrz/a17VFQTm5wETsqajGKYtAxL40smpA=";

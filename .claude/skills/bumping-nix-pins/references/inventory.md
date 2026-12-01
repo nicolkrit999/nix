@@ -60,7 +60,6 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 | tgt TDLib 1.8.61 pin (`modules/nixos/programs/tgt.nix`) | workaround, memory project_tgt_tdlib_pin |
 | laptop `camera.nix` ipu7 bins/hal/omarchy patches | workaround, camera disabled, upstream issue |
 | patchright wheel, mcp-server-linkedin 4.25.1 + `pyMcp1`, xiaohongshu-browser (agent-reach) | agent-reach workarounds (memory project_agent_reach_workarounds) |
-| relative-motions (yazi.nix) | mkForce + ya.mgr_emit patch |
 | moodle-dl master pin (school.nix) | unreleased upstream, workaround |
 | `nixpkgs-stable` | scheduled release bump, memory project_26_11_release_followups |
 | auto-cpufreq git+https input, floating branch flake inputs, spotify-adblock input | floating inputs, deliberate fetcher choice |

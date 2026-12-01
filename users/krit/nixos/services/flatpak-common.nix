@@ -146,21 +146,21 @@ delib.module {
           # storytold "Craft" apps (github.com/storytold/<name>): not on Flathub, installed from the
           # release's linux-x86_64 .flatpak bundle (runtime comes from the flathub remote). update.auto does
           # not touch bundles - to update, bump the version and hash (hash = release SHA256SUMS.txt in SRI form).
-          (craftBundle "cadcraft" "0.20.1" "sha256-nRwHGyxhcA/swXcCJMEhNnkkeET7nvQg9C/Ts0iCqrc=") # CAD / DXF drawing editor
+          (craftBundle "cadcraft" "0.21.0" "sha256-JETc81yMxEDYcjdY2HkyZI4tXlmUj1WQhxDu2b9mjzo=") # CAD / DXF drawing editor
           (craftBundle "craft-anything" "0.6.1" "sha256-1gMrHCUr0rMTItSqnmHsLmAPWkGRi78BualrdMqt1yI=") # Understand how any software works, and craft your own
-          (craftBundle "deckcraft" "0.18.1" "sha256-CAzYpNL3TKnvVUElR25tKqgOuNxy6rXUEkensX8tbC0=") # PowerPoint-like presentations
-          (craftBundle "designcraft" "0.21.1" "sha256-MiPXIsk+opIZZa/DUHAipe4hTNAkZMRRq+g3V+A5l+M=") # InDesign-like page layout (magazines, books, print)
-          (craftBundle "effectcraft" "0.25.1" "sha256-okaH85hlx6xv3DRuIiZAy0ZhWZ1KRR+qwBWNc6+8rY4=") # After Effects-like motion graphics / VFX compositor
-          (craftBundle "figcraft" "0.18.1" "sha256-K9O5CA30sJiWTrAsJfvC72gLMqaqg+OjN0OJB3kEO8M=") # Figma-like UI design
-          (craftBundle "filmcraft" "0.20.1" "sha256-ZG7mJ7Obk/5px+y0RyX8lk/UNmDvjPKISz+0jnWawPg=") # Premiere-like video editor
-          (craftBundle "gridcraft" "0.19.1" "sha256-U1KJBHw4keWiOP6qGGCWyjwMKDzf3h4P/3IkD19HXQI=") # Excel-like spreadsheet
-          (craftBundle "lightcraft" "0.21.1" "sha256-OprriW37e4uh9shudzORL7eu3ymxqZ7uj+lYOZUfdpw=") # Lightroom-like photo editor
-          (craftBundle "pdfcraft" "0.22.0" "sha256-8+nbffCL4nd4qX70F9z6T+uCNejcUqHTZk+VTMH5w3o=") # Acrobat-like PDF editor
+          (craftBundle "deckcraft" "0.20.0" "sha256-k5BrzfJCRyqHROih6I6OljpFRc97LFMqHRrNIpEugpc=") # PowerPoint-like presentations
+          (craftBundle "designcraft" "0.22.0" "sha256-qny6qVnwPWGWec7UUmbJ8WFQiPhmoDjqIX8rcOOR71g=") # InDesign-like page layout (magazines, books, print)
+          (craftBundle "effectcraft" "0.26.0" "sha256-kGSemSsGTLXAZ4VdrMsZ86PYMuOkM1v0NEHPrjDjDnA=") # After Effects-like motion graphics / VFX compositor
+          (craftBundle "figcraft" "0.19.0" "sha256-XeXD0YtNROPpJABJqVrRAptaZQCItNDwRJ6hv2Wjh/Y=") # Figma-like UI design
+          (craftBundle "filmcraft" "0.21.0" "sha256-fB1KmfFRI64FgvwNo8RiuwzUex4B4J5Sq2s40emvTYQ=") # Premiere-like video editor
+          (craftBundle "gridcraft" "0.20.0" "sha256-Yij5PYRS8tUvo0HQXIV0euFtWZfIMood0dBdvfAo/4w=") # Excel-like spreadsheet
+          (craftBundle "lightcraft" "0.22.0" "sha256-pLUKwOrCl4Rn9TPhM1/SlXrt3uNx58lPl0YbKGmu17I=") # Lightroom-like photo editor
+          (craftBundle "pdfcraft" "0.23.1" "sha256-UKxtGUyxX1AwcbQYqTKWydv8nwzA3K5jBTDp1UfaRoE=") # Acrobat-like PDF editor
           (craftBundle "photocraft" "0.23.1" "sha256-XJ3rWPB71U8yOl2YW+0pW0xbFXieAmUeLyA9Xo7yEaU=") # Photoshop-like image editor
-          (craftBundle "soundcraft" "0.20.1" "sha256-2a1CRmnwyXjcRoHfcdIPb8gCN1IgeNYxrwY9y7PFlJQ=") # Audio editor / DAW-like
+          (craftBundle "soundcraft" "0.21.0" "sha256-N9rPyLVJlooRP4sxDRUCI9kjNGhzZn/QnzyVOCpya1M=") # Audio editor / DAW-like
           (craftBundle "texturecraft" "0.6.1" "sha256-mZYX2fytRWmpB+KNFUiV2rJgMg06qYy3WqAMRMyH0go=") # 3D texture painting
-          (craftBundle "vectorcraft" "0.24.1" "sha256-mNtENX8euQaTJe+cM8TbFUvKgL5rkaNA00OrhaeUDc4=") # Illustrator-like vector editor
-          (craftBundle "wordcraft" "0.18.1" "sha256-fzkj81N8AgUhMYMHQoIR2AhIzZzLBVJlsj1hOSFmFqk=") # Word-like word processor
+          (craftBundle "vectorcraft" "0.25.1" "sha256-wktyYWDyIXQzkg8+Fkuo8/TknbkfGTto1Pb753tYeRg=") # Illustrator-like vector editor
+          (craftBundle "wordcraft" "0.19.1" "sha256-ec48oixafPAa8p+HaZJTK/xVZJSs6ZDVpCSjIzLEbmw=") # Word-like word processor
         ];
         remotes = [
           {

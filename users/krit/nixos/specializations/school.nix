@@ -420,6 +420,18 @@ delib.module {
       {
         system.nixos.tags = [ "school" ];
 
+        # TEMPORARY: pandoc-crossref 0.3.21 is jailbroken onto pandoc 3.11 and its golden
+        # test-integrative suite fails on writer output; remove when nixpkgs ships a pandoc-crossref matching its pandoc.
+        nixpkgs.overlays = [
+          (_: prev: {
+            haskellPackages = prev.haskellPackages.override (old: {
+              overrides = lib.composeExtensions (old.overrides or (_: _: { })) (_: hprev: {
+                pandoc-crossref = prev.haskell.lib.compose.dontCheck hprev.pandoc-crossref;
+              });
+            });
+          })
+        ];
+
         # Declared only in this specialisation so ~/.ssh/id_school does not exist in the base system or other specialisations.
         sops.secrets.school_ssh_key = {
           sopsFile = commonSecrets;
