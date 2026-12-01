@@ -20,6 +20,7 @@
             pkgs = import inputs.nixpkgs {
               inherit system;
               config.allowUnfree = true; # jetbrains.clion
+              config.permittedInsecurePackages = [ "clion-2026.2.4.1" ];
             };
           }
         );

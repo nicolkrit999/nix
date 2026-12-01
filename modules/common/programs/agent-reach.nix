@@ -318,13 +318,13 @@ let
 
   xiaohongshu-mcp = pkgs.buildGoModule rec {
     pname = "xiaohongshu-mcp";
-    version = "2.7.5";
+    version = "2.7.6";
 
     src = pkgs.fetchFromGitHub {
       owner = "xpzouying";
       repo = "xiaohongshu-mcp";
       tag = "v${version}";
-      hash = "sha256-0qDJYIfDpzAE0bR/PPwQXH3nPJGysToqJotvfmj+Bic=";
+      hash = "sha256-A8NKc/W03nBt47IamG/SiG65kqavHetoPnZobWIByiM=";
     };
 
     vendorHash = "sha256-EPnU+9caTzQrz/a17VFQTm5wETsqajGKYtAxL40smpA=";

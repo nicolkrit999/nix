@@ -203,25 +203,6 @@ delib.module {
             hash = "sha256-ghmjM4jmXNC4+P2sl70UhI+8Vv5k3PZV7AwV7iBj1I4=";
           };
 
-          # nix-prefetch-url --unpack "https://github.com/dedukun/relative-motions.yazi/archive/a603d9ea924dfc0610bcf9d3129e7cba605d4501.tar.gz"
-          # NOTE: re-checked 2026-09-16 - a603d9e is still the HEAD of the default branch, no bump needed.
-          # mkForce: replaces the unpatched relative-motions that nix-yazi-plugins also defines
-          relative-motions = lib.mkForce (
-            let
-              src = pkgs.fetchFromGitHub {
-                owner = "dedukun";
-                repo = "relative-motions.yazi";
-                rev = "a603d9ea924dfc0610bcf9d3129e7cba605d4501";
-                sha256 = "1kk8my0apb4ahp60krqalccp63crggh8jkvi0zdhsf26bkyv2bpn";
-              };
-            in
-            pkgs.runCommandLocal "relative-motions.yazi-patched" { } ''
-              cp -r ${src} $out
-              chmod -R u+w $out
-              substituteInPlace $out/main.lua --replace-quiet 'ya.mgr_emit' 'ya.emit'
-            ''
-          );
-
           # nurl https://github.com/AnirudhG07/rich-preview.yazi 02597c4a129a36e3ab013b1fd052cf0f555d5490
           rich-preview = pkgs.fetchFromGitHub {
             owner = "AnirudhG07";
