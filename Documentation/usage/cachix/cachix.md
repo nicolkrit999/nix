@@ -70,8 +70,8 @@ We define a strict hierarchy of trust and power to optimize resources.
 The hosts also push to a self-hosted **attic** cache on the NAS
 (`myconfig.attic`, `attic-push` alias). CI pushes to it too, just before Cachix,
 through an ephemeral `tag:ci` tailnet node limited to tcp:8081 on the NAS - see
-"Attic push" in `Documentation/usage/ci/build-workflows.md`. Cachix remains the
-cache CI substitutes from; attic is what the machines pull from locally.
+"Attic push" in `Documentation/usage/ci/build-workflows.md`. CI also pulls from it (attic is a substituter in every build job) and kernels
+are pushed to attic only, never to Cachix.
 
 ---
 

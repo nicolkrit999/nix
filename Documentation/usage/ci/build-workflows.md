@@ -48,8 +48,8 @@ nobody was told**.
 
 | File | What it does | Runner | Job cap |
 |---|---|---|---|
-| `build.yml` | flake check, pre-warm, build both x86_64 hosts, push | `ubuntu-latest` | 120 / 60 / 180 / 10 <br>(`flake-check` / `prewarm-cache` / `build-x86_64` / `report`) |
-| `build-darwin.yml` | flake check + build the Mac config, push | `macos-15` | 180 |
+| `build.yml` | flake check, pre-warm, build both x86_64 hosts, push | `ubuntu-latest` | 360 / 360 / 360 / 10 <br>(`flake-check` / `prewarm-cache` / `build-x86_64` / `report`) |
+| `build-darwin.yml` | flake check + build the Mac config, push | `macos-15` | 360 |
 | `check-workflows.yml` | static analysis of the workflow files themselves | `ubuntu-latest` | 15 |
 | `tests-nixos.yml`, `tests-darwin.yml` | the `templates/tests/` suite: `discover` → `tests` matrix (one leg per CI group) → `notify` (§12) | `ubuntu-latest` / `macos-15` (legs, = `build-darwin`); `ubuntu-latest` (discover, notify) | 5 / 240 (macOS 80) / 10 <br>(`discover` / `tests` per leg / `notify`; the test step's cap is per group, from discovery, §12.2) |
 | `update-flake.yml` | weekly `nix flake update` → PR | `ubuntu-latest` | - |
@@ -84,18 +84,19 @@ prewarm-cache ──needs──> build-x86_64 (matrix: nixos-desktop, nixos-lapt
 
 ### ⏱️ Timeout budget
 
-Every cap is deliberately well under GitHub's 360-minute hard kill, and the
-**serial** chain is what matters: `prewarm-cache` (60) runs before
-`build-x86_64` (180) via `needs:`, so the critical path is **240 minutes**, not
-the sum of every job.
+Job caps were raised to GitHub's 360-minute maximum on 2026-12-01 (Attic has
+priority over Cachix and a kernel compile can take hours); the **step** caps are
+what bound the work. `prewarm-cache` runs before `build-x86_64` via `needs:`, so
+a long kernel leg (300) delays the host builds, which then just fetch it - the
+trade accepted for getting the kernel built and cached at all.
 
 | | job cap | build-step cap |
 |---|---|---|
-| `flake-check` | 120 | - |
-| `prewarm-cache` | 60 | 45 per leg |
-| `build-x86_64` | 180 | 150 |
+| `flake-check` | 360 | - |
+| `prewarm-cache` | 360 | 45 per leg, **300 for the `kernel-*` legs** |
+| `build-x86_64` | 360 | 150 |
 | `report` | 10 | - |
-| `build-darwin` | 180 | 150 |
+| `build-darwin` | 360 | 150 |
 
 Each build-step cap leaves a tail inside its job cap for the push, the cache save
 and the notifier.
@@ -1886,30 +1887,49 @@ processes (check `getPool` / `readPackDirOnlyOnce` in git-utils.cc).
 
 
 
-## Attic push (self-hosted, before Cachix)
+## Attic (self-hosted): pull and push (before Cachix)
 
 Reversal of the older "CI never touches attic" decision, done because attic on
-the NAS has no quota problem. `.github/actions/attic-push` (used by
-flake-check, prewarm, build-x86_64 and build-darwin) joins the tailnet as
-ephemeral `tag:ci` via an OAuth client, then pushes the whole store (minus
-`.drv` and installer self-test paths) to `krit-nix`, directly BEFORE the Cachix
-push. Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_CLIENT_SECRET`, `ATTIC_CI_TOKEN`
-(push-only, 100y validity). Without them (fork PRs) the step skips.
+the NAS has no quota problem. Two composite actions, used by flake-check,
+prewarm, build-x86_64 and build-darwin so both build workflows behave alike:
 
-- **Attic has priority over Cachix (user decision 2026-12-01):** it runs
-  first with a generous budget, and if finishing it eats the job's time so
-  Cachix is never pushed, that is accepted.
+- `.github/actions/attic-connect` runs **before the Nix installer**: joins the
+  tailnet as ephemeral `tag:ci` (OAuth client), waits for the NAS, writes a
+  root-only netrc and emits nix.conf lines that the installer's `extra-conf`
+  receives (`steps.attic_up.outputs.conf`), so Attic is a **substituter** from
+  the first build step with no daemon restart. Missing secrets (fork PRs) or an
+  unreachable NAS yield an empty `conf`: the job then behaves exactly as before
+  attic existed.
+- `.github/actions/attic-push` pushes the whole store (minus `.drv` and
+  installer self-test paths) to `krit-nix`, directly BEFORE the Cachix push.
+
+Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_CLIENT_SECRET`, `ATTIC_CI_TOKEN`
+(**pull+push** on `krit-nix`, 100y validity: `attic push` reads the cache config
+first, which a push-only token cannot do - it fails with `AccessError`).
+
+- **Attic has priority over Cachix (user decision 2026-12-01):** it runs first
+  with a generous budget, and if finishing it eats the job's time so Cachix is
+  never pushed, that is accepted.
 - **Retries, not one shot:** up to 10 attempts and a 120-minute budget, with
-  backoff; the server is waited for first. `attic push` skips what the server
-  has, so a retry resumes. After giving up, Cachix runs anyway. Permission errors (`AccessError`, e.g. a
-  token without pull+push on the cache) are permanent and are NOT retried - the
-  action gives up at once with a warning.
+  backoff; `attic push` skips what the server has, so a retry resumes. Permission
+  errors (`AccessError`) are permanent and NOT retried - the action gives up at
+  once with a warning. After giving up, Cachix runs anyway.
 - **Never fails the job:** `continue-on-error`, plus a Discord warn finding.
-- **Scope assertion:** the action warns if `tag:ci` can reach NAS port 9000,
+- **Scope assertion:** attic-connect warns if `tag:ci` can reach NAS port 9000,
   i.e. if the policy was widened.
 - Not continuous like `watch-exec`: a run killed mid-build only has in attic
   what finished before the push step.
-
 - **Job timeouts are at the GitHub maximum (360 min)** for flake-check, prewarm,
   build-x86_64 and build-darwin so a long attic push is not cut off; the
-  build/prewarm step caps (150/150/45) are unchanged.
+  build/prewarm step caps (150/150/45, kernel legs 300) bound the work.
+- **Kernel pre-warm legs** (`kernel-nixos-desktop`, `kernel-nixos-laptop`): the
+  kernels are `linuxPackages_zen` and `linux_testing`, neither built by Hydra,
+  so a bump is a cold multi-hour compile. The legs build
+  `nixosConfigurations.<host>.config.boot.kernelPackages.kernel` - the exact
+  derivation the host boots - on their own runner with a 300-minute step cap,
+  push to **Attic only** (no `watch-exec`, no Cachix push step - Cachix quota is
+  what Attic solves), and the host jobs fetch the kernel from Attic as a
+  substituter. The host jobs' Cachix pushes filter kernel store paths out
+  (`KERNEL_RE`, matches `linux-` / `linux-zen-` followed by a digit, i.e. the
+  kernel and its `-modules`/`-dev`); if Attic is unreachable in a host job the
+  kernel is rebuilt there (150-minute step cap).

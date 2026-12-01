@@ -40,6 +40,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Attic (self-hosted, on the NAS): join the tailnet BEFORE Nix is
+      # installed so the installer's extra-conf can list it as a substituter
+      # (no daemon restart). Degrades to "no attic" on missing secrets or an
+      # unreachable NAS; never fails the job.
+      - name: Connect to Attic
+        id: attic_up
+        continue-on-error: true
+        uses: ./.github/actions/attic-connect
+        with:
+          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
+          attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
         with:
@@ -74,6 +87,7 @@ jobs:
             # from our own cache.
             min-free = 5000000000
             max-free = 15000000000
+            ${{ steps.attic_up.outputs.conf }}
 
       # Non-critical: only used to speed up this job and to push the build
       # output below. A failed install must not fail the whole job - the
@@ -213,9 +227,8 @@ jobs:
         timeout-minutes: 150
         uses: ./.github/actions/attic-push
         with:
-          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
           attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+          attic-url: ${{ steps.attic_up.outputs.url }}
 
       # Pushing to the binary cache is a non-critical secondary goal: it must
       # never fail the job on its own (e.g. the 2026-07-08 "Error: not found:

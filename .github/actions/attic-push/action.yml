@@ -1,38 +1,24 @@
 name: "Push whole store to Attic"
 description: >
-  Joins the tailnet as an ephemeral tag:ci node and pushes every valid store
-  path (minus .drv and installer self-test paths) to the self-hosted Attic.
-  The tailnet grant for tag:ci allows ONLY tcp:8081 on the NAS, and the token
-  is push-only on a single cache, so this can reach nothing else. Skips
-  cleanly (pushed=skipped) when any secret is missing, e.g. on fork PRs.
-  Callers MUST set continue-on-error: Attic is a secondary cache.
+  Pushes every valid store path (minus .drv and installer self-test paths) to
+  the self-hosted Attic. Requires the tailnet to be up already: run
+  ./.github/actions/attic-connect earlier in the job and pass its `url` output.
+  Skips cleanly (pushed=skipped) when the token or URL is empty (fork PR, NAS
+  unreachable). Callers MUST set continue-on-error: Attic is a secondary cache.
 
 inputs:
-  ts-oauth-client-id:
-    description: Tailscale OAuth client id (auth_keys scope, tag:ci)
-    required: false
-    default: ""
-  ts-oauth-secret:
-    description: Tailscale OAuth client secret
-    required: false
-    default: ""
   attic-token:
-    description: Push-only Attic token for the cache
+    description: Attic token with pull+push on the cache
     required: false
     default: ""
   attic-url:
-    description: Attic server URL (the NAS MagicDNS name, port 8081)
+    description: Working Attic URL from attic-connect (empty = skip)
     required: false
-    default: "http://nicol-nas.tail9b9ae8.ts.net:8081"
-  attic-ip:
-    description: NAS tailnet IP, used as the fallback when the name does not resolve
-    required: false
-    default: "100.101.189.91"
+    default: ""
   cache:
     description: Attic cache name
     required: false
     default: "krit-nix"
-
   max-attempts:
     description: Push attempts before giving up (attic push is idempotent, retries are safe)
     required: false
@@ -53,29 +39,20 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Check secrets
+    - name: Check inputs
       id: gate
       shell: bash
       env:
-        A: ${{ inputs.ts-oauth-client-id }}
-        B: ${{ inputs.ts-oauth-secret }}
         C: ${{ inputs.attic-token }}
+        U: ${{ inputs.attic-url }}
       run: |
-        if [ -z "$A" ] || [ -z "$B" ] || [ -z "$C" ]; then
-          echo "Skipping Attic push: a secret is missing (likely a fork)."
+        if [ -z "$C" ] || [ -z "$U" ]; then
+          echo "Skipping Attic push: no token or Attic was not reachable in this job."
           echo "go=false" >> "$GITHUB_OUTPUT"
+          echo "pushed=skipped" >> "$GITHUB_OUTPUT"
         else
           echo "go=true" >> "$GITHUB_OUTPUT"
         fi
-
-    - name: Join tailnet (tag:ci)
-      if: steps.gate.outputs.go == 'true'
-      uses: tailscale/github-action@v3
-      with:
-        oauth-client-id: ${{ inputs.ts-oauth-client-id }}
-        oauth-secret: ${{ inputs.ts-oauth-secret }}
-        tags: tag:ci
-        ping: ${{ inputs.attic-ip }}
 
     - name: Push store to Attic
       id: push
@@ -84,28 +61,12 @@ runs:
       env:
         ATTIC_TOKEN: ${{ inputs.attic-token }}
         ATTIC_URL: ${{ inputs.attic-url }}
-        ATTIC_IP: ${{ inputs.attic-ip }}
         CACHE: ${{ inputs.cache }}
         MAX_ATTEMPTS: ${{ inputs.max-attempts }}
         BUDGET_MIN: ${{ inputs.budget-minutes }}
       run: |
         set -o pipefail
         echo "pushed=error" >> "$GITHUB_OUTPUT"
-
-        # One-time scope assertion: the grant is tcp:8081 on this one IP, so
-        # any other port must be unreachable. A reachable one means the policy
-        # is wider than intended - warn loudly, do not fail the build.
-        if nc -z -w 3 "$ATTIC_IP" 9000 2>/dev/null; then
-          echo "::warning::tag:ci can reach $ATTIC_IP:9000 - the tailnet grant is WIDER than tcp:8081 only. Fix the policy."
-        fi
-
-        # The runner needs MagicDNS to resolve the name; fall back to the IP.
-        HOST="${ATTIC_URL#http://}"; HOST="${HOST%%:*}"
-        if ! getent hosts "$HOST" >/dev/null 2>&1 && ! dscacheutil -q host -a name "$HOST" 2>/dev/null | grep -q ip_address; then
-          echo "MagicDNS name did not resolve here - using the tailnet IP."
-          ATTIC_URL="http://$ATTIC_IP:8081"
-        fi
-
         DEADLINE=$(( $(date +%s) + BUDGET_MIN * 60 ))
 
         # Retry helper: a single network hiccup must not abandon the push.

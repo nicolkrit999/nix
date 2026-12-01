@@ -54,7 +54,7 @@ the reasoning lived only in a commit message.
 Treat it as a map, not as gospel - verify against the file before acting, and
 update the doc in the same commit when you invalidate part of it.
 
-Both build workflows also push to the self-hosted Attic on the NAS before Cachix (composite action `.github/actions/attic-push`, ephemeral `tag:ci` tailnet node limited to tcp:8081, push-only token; secrets `TS_OAUTH_CLIENT_ID`/`TS_OAUTH_CLIENT_SECRET`/`ATTIC_CI_TOKEN`). Section "Attic push" in the doc above - this supersedes the old "CI never touches attic" rule.
+Both build workflows pull from and push to the self-hosted Attic on the NAS (composite actions `.github/actions/attic-connect` before Nix install, `.github/actions/attic-push` before the Cachix push; ephemeral `tag:ci` tailnet node limited to tcp:8081, token pull+push on one cache; secrets `TS_OAUTH_CLIENT_ID`/`TS_OAUTH_CLIENT_SECRET`/`ATTIC_CI_TOKEN`). Host kernels are pre-warmed in their own legs and go to Attic only. Section "Attic (self-hosted)" in the doc above - this supersedes the old "CI never touches attic" rule.
 
 The test workflows (`tests-nixos.yml`, `tests-darwin.yml`: discovery-driven matrix legs, per-test logs as artifacts, a gate step, Discord with attached logs) are covered in the same doc (section "Test workflows: discovery, logs, gate, notify").
 

@@ -1,0 +1,121 @@
+name: "Connect to Attic (tailnet + nix substituter)"
+description: >
+  Joins the tailnet as an ephemeral tag:ci node and, when the NAS answers,
+  emits nix.conf lines that make the self-hosted Attic a substituter. Run it
+  BEFORE the Nix installer and pass `outputs.conf` into the installer's
+  `extra-conf`, so no daemon restart is needed. The tailnet grant for tag:ci
+  allows ONLY tcp:8081 on the NAS and the token is limited to one cache.
+  Everything degrades to "no attic": missing secrets (fork PRs), an
+  unreachable NAS or a tailnet failure just yield an empty `conf`, and the job
+  carries on exactly as it did before attic existed. Callers MUST set
+  continue-on-error: true.
+
+inputs:
+  ts-oauth-client-id:
+    required: false
+    default: ""
+  ts-oauth-secret:
+    required: false
+    default: ""
+  attic-token:
+    description: Attic token with pull+push on the cache
+    required: false
+    default: ""
+  attic-url:
+    required: false
+    default: "http://nicol-nas.tail9b9ae8.ts.net:8081"
+  attic-ip:
+    description: NAS tailnet IP (fallback when MagicDNS does not resolve)
+    required: false
+    default: "100.101.189.91"
+  cache:
+    required: false
+    default: "krit-nix"
+  public-key:
+    description: Public signing key of the cache (public, same as the hosts trust)
+    required: false
+    default: "krit-nix:whY2oqegMU3c1dowH39O7Z7I3aAfwMpB/WZNy0/wykk="
+
+outputs:
+  conf:
+    description: nix.conf lines to append to the installer's extra-conf (empty = no attic)
+    value: ${{ steps.reach.outputs.conf }}
+  url:
+    description: Working Attic URL (empty = not connected)
+    value: ${{ steps.reach.outputs.url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check secrets
+      id: gate
+      shell: bash
+      env:
+        A: ${{ inputs.ts-oauth-client-id }}
+        B: ${{ inputs.ts-oauth-secret }}
+        C: ${{ inputs.attic-token }}
+      run: |
+        if [ -z "$A" ] || [ -z "$B" ] || [ -z "$C" ]; then
+          echo "Skipping Attic: a secret is missing (likely a fork)."
+          echo "go=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "go=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Join tailnet (tag:ci)
+      if: steps.gate.outputs.go == 'true'
+      uses: tailscale/github-action@v3
+      with:
+        oauth-client-id: ${{ inputs.ts-oauth-client-id }}
+        oauth-secret: ${{ inputs.ts-oauth-secret }}
+        tags: tag:ci
+        ping: ${{ inputs.attic-ip }}
+
+    - name: Probe Attic and emit nix config
+      id: reach
+      if: steps.gate.outputs.go == 'true'
+      shell: bash
+      env:
+        ATTIC_TOKEN: ${{ inputs.attic-token }}
+        ATTIC_URL: ${{ inputs.attic-url }}
+        ATTIC_IP: ${{ inputs.attic-ip }}
+        CACHE: ${{ inputs.cache }}
+        PUBKEY: ${{ inputs.public-key }}
+      run: |
+        # One-time scope assertion: the grant is tcp:8081 on this one IP only.
+        if nc -z -w 3 "$ATTIC_IP" 9000 2>/dev/null; then
+          echo "::warning::tag:ci can reach $ATTIC_IP:9000 - the tailnet grant is WIDER than tcp:8081 only. Fix the policy."
+        fi
+
+        # MagicDNS may not resolve on the runner; fall back to the IP.
+        HOST="${ATTIC_URL#http://}"; HOST="${HOST%%:*}"
+        if ! getent hosts "$HOST" >/dev/null 2>&1 && ! dscacheutil -q host -a name "$HOST" 2>/dev/null | grep -q ip_address; then
+          echo "MagicDNS name did not resolve here - using the tailnet IP."
+          ATTIC_URL="http://$ATTIC_IP:8081"; HOST="$ATTIC_IP"
+        fi
+
+        # Wait for the tunnel / NAS. Any HTTP answer counts as reachable.
+        ok=0
+        for i in $(seq 1 12); do
+          if curl -s -o /dev/null --max-time 8 "$ATTIC_URL/"; then ok=1; break; fi
+          echo "Attic not reachable yet (attempt $i/12)..."; sleep 10
+        done
+        if [ "$ok" != 1 ]; then
+          echo "::warning::Attic at $ATTIC_URL not reachable - this job will not use it (no substituter, no push)."
+          exit 0
+        fi
+
+        # Pulls need auth (the cache is private). Root-owned, daemon-readable.
+        printf 'machine %s password %s\n' "$HOST" "$ATTIC_TOKEN" | sudo tee /etc/attic-ci-netrc >/dev/null
+        sudo chmod 600 /etc/attic-ci-netrc
+
+        {
+          echo "url=$ATTIC_URL"
+          echo "conf<<EOF_ATTIC_CONF"
+          echo "extra-substituters = $ATTIC_URL/$CACHE?priority=10"
+          echo "extra-trusted-public-keys = $PUBKEY"
+          echo "netrc-file = /etc/attic-ci-netrc"
+          echo "connect-timeout = 15"
+          echo "EOF_ATTIC_CONF"
+        } >> "$GITHUB_OUTPUT"
+        echo "Attic reachable at $ATTIC_URL - will be used as a substituter."

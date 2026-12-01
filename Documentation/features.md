@@ -311,7 +311,7 @@ A host can switch from GRUB to systemd-boot with signed lanzaboote stubs via `se
 
 Pre-built binaries for this config are hosted on [Cachix](https://app.cachix.org/). With a good internet connection, builds are significantly faster and don't depend on local hardware.
 
-CI also pushes every build to a self-hosted Attic cache on the NAS (just before Cachix), through an ephemeral, tightly scoped Tailscale node; the machines pull from it locally.
+CI also pulls from and pushes every build to a self-hosted Attic cache on the NAS (just before Cachix), through an ephemeral, tightly scoped Tailscale node; the host kernels live only there. The machines pull from it locally.
 
 ---
 

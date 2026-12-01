@@ -74,6 +74,19 @@ jobs:
           sudo swapon /swapfile
           free -h
 
+      # Attic (self-hosted, on the NAS): join the tailnet BEFORE Nix is
+      # installed so the installer's extra-conf can list it as a substituter
+      # (no daemon restart). Degrades to "no attic" on missing secrets or an
+      # unreachable NAS; never fails the job.
+      - name: Connect to Attic
+        id: attic_up
+        continue-on-error: true
+        uses: ./.github/actions/attic-connect
+        with:
+          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
+          attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
         with:
@@ -114,6 +127,7 @@ jobs:
             download-attempts = 15
             http-connections = 25
             connect-timeout = 30
+            ${{ steps.attic_up.outputs.conf }}
 
       # Restore only - the build job owns saving, so the two jobs never race
       # on cache writes. Non-critical: a broken/corrupted cache archive must
@@ -198,9 +212,8 @@ jobs:
         timeout-minutes: 150
         uses: ./.github/actions/attic-push
         with:
-          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
           attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+          attic-url: ${{ steps.attic_up.outputs.url }}
 
       # This job builds real store paths and previously cached none of them.
       # Pushing them means build-x86_64 and the next run substitute instead of
@@ -407,6 +420,13 @@ jobs:
           # bumped ahead of Hydra. It is ~340 MiB and exactly the Hydra-lag
           # window this matrix exists to cover.
           - thunderbird
+          # The two host kernels, built from the HOST CONFIG (not a bare
+          # pkgs attr) so the derivation is exactly what the machine boots.
+          # Neither linux_zen nor linux_testing is built by Hydra, so a kernel
+          # bump is a cold multi-hour compile. As its own leg it gets its own
+          # runner and time budget, and the host jobs then just fetch it.
+          - kernel-nixos-desktop
+          - kernel-nixos-laptop
     env:
       NIXPKGS_ALLOW_UNFREE: 1
       # Needed by the notifier below. Without it env.WEBHOOK_ID is empty and
@@ -415,6 +435,19 @@ jobs:
       WEBHOOK_ID: ${{ secrets.DISCORD_WEBHOOK_ID }}
     steps:
       - uses: actions/checkout@v4
+
+      # Attic (self-hosted, on the NAS): join the tailnet BEFORE Nix is
+      # installed so the installer's extra-conf can list it as a substituter
+      # (no daemon restart). Degrades to "no attic" on missing secrets or an
+      # unreachable NAS; never fails the job.
+      - name: Connect to Attic
+        id: attic_up
+        continue-on-error: true
+        uses: ./.github/actions/attic-connect
+        with:
+          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
+          attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
@@ -439,6 +472,7 @@ jobs:
             download-attempts = 15
             http-connections = 25
             connect-timeout = 30
+            ${{ steps.attic_up.outputs.conf }}
 
       - name: Set up Cachix
         id: cachix_setup
@@ -468,11 +502,13 @@ jobs:
       # place. The end-of-step push below stays as a backstop.
       - name: Pre-warm ${{ matrix.attr }}
         id: prewarm
-        # 45 leaves a ~15-minute tail inside the 60-minute job cap for the
-        # backstop push.
         continue-on-error: true
-        timeout-minutes: 45
+        # Kernel legs compile for hours (300 leaves 60 min inside the 360-min
+        # job cap for the Attic + Cachix pushes); every other leg keeps the
+        # tight 45 min cap.
+        timeout-minutes: ${{ startsWith(matrix.attr, 'kernel-') && 300 || 45 }}
         env:
+          ATTR: ${{ matrix.attr }}
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
           # Probe first: `cachix watch-exec` failing would be indistinguishable
@@ -484,7 +520,15 @@ jobs:
              && cachix watch-exec --help > /dev/null 2>&1; then
             WATCH=1
           fi
-          BUILD='nix build .#nixosConfigurations.nixos-desktop.pkgs.${{ matrix.attr }} --no-link --print-out-paths --keep-going > out.txt'
+          case "$ATTR" in
+            kernel-nixos-desktop) TARGET='.#nixosConfigurations.nixos-desktop.config.boot.kernelPackages.kernel' ;;
+            kernel-nixos-laptop)  TARGET='.#nixosConfigurations.nixos-laptop.config.boot.kernelPackages.kernel' ;;
+            *)                    TARGET=".#nixosConfigurations.nixos-desktop.pkgs.$ATTR" ;;
+          esac
+          # Kernel legs go to Attic only (Cachix quota is the problem Attic
+          # solves): no watch-exec, so nothing streams to Cachix.
+          case "$ATTR" in kernel-*) WATCH=0 ;; esac
+          BUILD="nix build $TARGET --no-link --print-out-paths --keep-going > out.txt"
           if [ "$WATCH" = 1 ]; then
             echo "Building under 'cachix watch-exec' - paths are pushed as they are built."
             # pipefail BEFORE this pipe is mandatory, not stylistic: under the
@@ -542,13 +586,13 @@ jobs:
         timeout-minutes: 150
         uses: ./.github/actions/attic-push
         with:
-          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
           attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+          attic-url: ${{ steps.attic_up.outputs.url }}
 
       - name: Push ${{ matrix.attr }} to Cachix
         id: prewarm_push
-        if: always() && steps.cachix_setup.outcome == 'success'
+        # Not for the kernel legs: those are pushed to Attic only.
+        if: always() && steps.cachix_setup.outcome == 'success' && !startsWith(matrix.attr, 'kernel-')
         continue-on-error: true
         env:
           # CACHIX_AUTH_TOKEN is the one cachix actually reads. Without it this
@@ -794,6 +838,19 @@ jobs:
           witness-carnage: true
           nix-permission-edict: false
 
+      # Attic (self-hosted, on the NAS): join the tailnet BEFORE Nix is
+      # installed so the installer's extra-conf can list it as a substituter
+      # (no daemon restart). Degrades to "no attic" on missing secrets or an
+      # unreachable NAS; never fails the job.
+      - name: Connect to Attic
+        id: attic_up
+        continue-on-error: true
+        uses: ./.github/actions/attic-connect
+        with:
+          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
+          attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
         with:
@@ -830,6 +887,7 @@ jobs:
             download-attempts = 15
             http-connections = 25
             connect-timeout = 30
+            ${{ steps.attic_up.outputs.conf }}
 
       # The run_id/run_attempt suffix makes every attempt save a fresh cache:
       # a key that is only the flake.lock hash can never be updated once it
@@ -1011,9 +1069,8 @@ jobs:
         timeout-minutes: 150
         uses: ./.github/actions/attic-push
         with:
-          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
           attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+          attic-url: ${{ steps.attic_up.outputs.url }}
 
       - name: Push to Cachix (${{ matrix.host }})
         id: cachix_push
@@ -1027,6 +1084,12 @@ jobs:
           # reintroducing exactly the silent-success failure this step exists
           # to avoid.
           set -o pipefail
+
+          # Kernels (linux_zen / linux_testing, built by no Hydra) are pushed to
+          # Attic only - their size is exactly the Cachix quota problem. The
+          # host jobs fetch them from Attic. The pattern matches the kernel and
+          # its -modules/-dev outputs by store-path name.
+          KERNEL_RE='^/nix/store/[a-z0-9]{32}-linux-(zen-)?[0-9]'
 
           if [ -z "$CACHIX_TOKEN" ]; then
             echo "Skipping Cachix push: no auth token found (likely a fork)."
@@ -1045,7 +1108,7 @@ jobs:
           # shellcheck disable=SC2046  # word splitting is REQUIRED here:
             # one store path per line must become one argument per path.
             # Quoting would pass the whole file as a single argument.
-            cachix push ${{ env.CACHIX_NAME }} $(cat outpaths.txt) 2>&1 | tee push.log
+            nix path-info -r $(cat outpaths.txt) | grep -v -E "$KERNEL_RE" | cachix push ${{ env.CACHIX_NAME }} 2>&1 | tee push.log
             # Anchored on the store path on purpose: `cachix push` prints a summary
             # header ("Pushing 14 paths (2089 are already present) ... ") as well as one
             # `Pushing /nix/store/...` line per path, so a bare '^Pushing ' counted N+1.
@@ -1084,7 +1147,7 @@ jobs:
             echo "pushed=error" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          grep -v -e '\.drv$' -e '-self-test-' allpaths.txt > topush.txt || true
+          grep -v -E "(\.drv$|-self-test-|$KERNEL_RE)" allpaths.txt > topush.txt || true
           if [ ! -s topush.txt ]; then
             echo "Nothing left to push after filtering."
             echo "pushed=0" >> "$GITHUB_OUTPUT"
