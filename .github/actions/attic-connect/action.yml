@@ -87,11 +87,15 @@ runs:
           echo "::warning::tag:ci can reach $ATTIC_IP:9000 - the tailnet grant is WIDER than tcp:8081 only. Fix the policy."
         fi
 
-        # MagicDNS may not resolve on the runner; fall back to the IP.
+        # Do not depend on the runner's DNS: macOS in particular resolved the
+        # MagicDNS name for curl but then failed in attic ("failed to lookup
+        # address information"). Pin the name to the tailnet IP in /etc/hosts
+        # so every resolver - curl, attic, the nix daemon, and the api-endpoint
+        # attic gets back from the server - agrees.
         HOST="${ATTIC_URL#http://}"; HOST="${HOST%%:*}"
-        if ! getent hosts "$HOST" >/dev/null 2>&1 && ! dscacheutil -q host -a name "$HOST" 2>/dev/null | grep -q ip_address; then
-          echo "MagicDNS name did not resolve here - using the tailnet IP."
-          ATTIC_URL="http://$ATTIC_IP:8081"; HOST="$ATTIC_IP"
+        if [ "$HOST" != "$ATTIC_IP" ]; then
+          echo "$ATTIC_IP $HOST" | sudo tee -a /etc/hosts >/dev/null
+          echo "Pinned $HOST -> $ATTIC_IP in /etc/hosts."
         fi
 
         # Wait for the tunnel / NAS. Any HTTP answer counts as reachable.
