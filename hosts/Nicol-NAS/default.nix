@@ -90,7 +90,6 @@ delib.host {
               { sopsSecret = "claude_mcp_github_token"; }
             ];
           };
-          yazi.enable = true;
         };
         services.nicol-nas.local-packages.enable = true;
         system = {

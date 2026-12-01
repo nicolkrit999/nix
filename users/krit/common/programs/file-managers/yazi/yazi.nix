@@ -170,20 +170,10 @@ delib.module {
     {
       assertions = [
         {
-          assertion = myconfig.programs.yazi.plugins.enable;
-          message = "krit.programs.yazi: relative-motions comes from myconfig.programs.yazi.plugins (nix-yazi-plugins); enable it next to programs.yazi.enable.";
-        }
-        {
           assertion = lib.versionAtLeast pkgs.yazi.version "26.8.15";
           message = "krit.programs.yazi: faster-piper.yazi needs Yazi >= 26.8.15 (th.icon:match / Url.spec.is_search APIs), found ${pkgs.yazi.version}.";
         }
       ];
-
-      programs.yazi.yaziPlugins.require.relative-motions = lib.mkForce {
-        show_numbers = "relative";
-        show_motion = true;
-        enter_mode = "first";
-      };
 
       programs.yazi = {
         shellWrapperName = "y";
@@ -616,6 +606,12 @@ delib.module {
               }
             ];
           };
+        };
+      } // lib.optionalAttrs (myconfig.programs.yazi.plugins.enable or false) {
+        yaziPlugins.require.relative-motions = lib.mkForce {
+          show_numbers = "relative";
+          show_motion = true;
+          enter_mode = "first";
         };
       };
 
