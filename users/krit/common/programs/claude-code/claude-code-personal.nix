@@ -138,6 +138,7 @@ delib.module {
           # is runtime/transient (the WAL alone churns >4MB/session, logs ~2MB/day).
           "**/.claude-mem/claude-mem.db-wal"
           "**/.claude-mem/claude-mem.db-shm"
+          "**/.claude-mem/spawn.lock"
           "**/.claude-mem/worker.pid"
           "**/.claude-mem/supervisor.json"
           "**/.claude-mem/logs/"

@@ -16,14 +16,7 @@ delib.module {
         return string.format(" %s | mod: %s | cre: %s ", size_mb, mtime_str, btime_str)
     end
 
-    -- 2. Relative Motions (Vim style motions)
-    require("relative-motions"):setup({
-        show_numbers = "relative",
-        show_motion = true,
-        enter_mode = "first"
-    })
-
-    -- 3. Recycle Bin
+    -- 2. Recycle Bin
     require("recycle-bin"):setup()
   '';
 }

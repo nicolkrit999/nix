@@ -16,15 +16,6 @@ let
     "ninth"
   ];
 
-  # Top-level on purpose: consumed as a vim-style count prefix before a direction key.
-  relativeMotions = lib.genList
-    (i: {
-      on = [ (toString (i + 1)) ];
-      run = "plugin relative-motions ${toString (i + 1)}";
-      desc = "Move in relative steps";
-    })
-    9;
-
   tabSwitch = lib.genList
     (i: {
       on = [ "t" (toString (i + 1)) ];
@@ -165,7 +156,7 @@ delib.module {
 
       programs.yazi.keymap = {
         # S = shift, C = control, A = alt
-        mgr.prepend_keymap = relativeMotions ++ [
+        mgr.prepend_keymap = [
           # Plugins submenu ('u'); z/Z (fzf/zoxide) and d (smart-remove) stay
           # top-level because two-key latency isn't worth it for them.
           {
@@ -345,8 +336,8 @@ delib.module {
             desc = "Close the current tab";
           }
         ]
-          ++ tabSwitch
-          ++ [
+        ++ tabSwitch
+        ++ [
           {
             on = [ "[" ];
             run = "tab_switch -1 --relative";
