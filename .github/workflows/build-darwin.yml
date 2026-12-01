@@ -214,7 +214,7 @@ jobs:
         uses: ./.github/actions/attic-push
         with:
           ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
           attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
 
       # Pushing to the binary cache is a non-critical secondary goal: it must

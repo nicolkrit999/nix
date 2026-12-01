@@ -199,7 +199,7 @@ jobs:
         uses: ./.github/actions/attic-push
         with:
           ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
           attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
 
       # This job builds real store paths and previously cached none of them.
@@ -543,7 +543,7 @@ jobs:
         uses: ./.github/actions/attic-push
         with:
           ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
           attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
 
       - name: Push ${{ matrix.attr }} to Cachix
@@ -1012,7 +1012,7 @@ jobs:
         uses: ./.github/actions/attic-push
         with:
           ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
           attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
 
       - name: Push to Cachix (${{ matrix.host }})

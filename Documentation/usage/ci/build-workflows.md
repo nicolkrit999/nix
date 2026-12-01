@@ -1893,7 +1893,7 @@ the NAS has no quota problem. `.github/actions/attic-push` (used by
 flake-check, prewarm, build-x86_64 and build-darwin) joins the tailnet as
 ephemeral `tag:ci` via an OAuth client, then pushes the whole store (minus
 `.drv` and installer self-test paths) to `krit-nix`, directly BEFORE the Cachix
-push. Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `ATTIC_CI_TOKEN`
+push. Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_CLIENT_SECRET`, `ATTIC_CI_TOKEN`
 (push-only, 100y validity). Without them (fork PRs) the step skips.
 
 - **Attic has priority over Cachix (user decision 2026-12-01):** it runs
