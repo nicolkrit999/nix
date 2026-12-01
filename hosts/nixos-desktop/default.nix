@@ -391,7 +391,7 @@ delib.host {
             }
             {
               name = "gif-search";
-              hash = "sha256-5yXpgID4MxRhAnzBb8GHVidn2LgBLcmVYvS07XDFBLc=";
+              hash = "sha256-/wNmtb0ZG7zfMfxO10rjBCb4ZzeGXtwj0TKWb8cpDcw=";
             }
             {
               name = "google-search";
