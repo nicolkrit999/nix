@@ -115,6 +115,12 @@ runs:
           n=1; delay=10
           while :; do
             if "$@"; then return 0; fi
+            # A permission/auth error is permanent: retrying only burns the
+            # time budget (observed: ten identical AccessError attempts).
+            if [ -e attic-permanent-failure ]; then
+              echo "::warning::Attic rejected the token (permission error) - not retrying. Check ATTIC_CI_TOKEN (needs pull+push on the cache)."
+              return 1
+            fi
             if [ "$n" -ge "$MAX_ATTEMPTS" ] || [ "$(date +%s)" -ge "$DEADLINE" ]; then
               echo "::warning::giving up on '$1 $2' after $n attempt(s)"
               return 1
@@ -152,7 +158,16 @@ runs:
 
         # attic skips what the server already has, so each retry resumes
         # instead of starting over.
-        push_once() { attic push -j 4 "ci:$CACHE" --stdin < attic-topush.txt 2>&1 | tee -a attic-push.log; }
+        rm -f attic-permanent-failure
+        push_once() {
+          attic push -j 4 "ci:$CACHE" --stdin < attic-topush.txt 2>&1 | tee attic-last.log
+          rc=${PIPESTATUS[0]}
+          cat attic-last.log >> attic-push.log
+          if [ "$rc" -ne 0 ] && grep -q -e 'AccessError' -e 'Unauthorized' -e 'does not have permission' attic-last.log; then
+            touch attic-permanent-failure
+          fi
+          return "$rc"
+        }
         if retry push_once; then
           echo "pushed=$N" >> "$GITHUB_OUTPUT"
         else

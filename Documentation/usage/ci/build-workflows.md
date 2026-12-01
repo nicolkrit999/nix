@@ -1901,7 +1901,9 @@ push. Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_CLIENT_SECRET`, `ATTIC_CI_TOKEN`
   Cachix is never pushed, that is accepted.
 - **Retries, not one shot:** up to 10 attempts and a 120-minute budget, with
   backoff; the server is waited for first. `attic push` skips what the server
-  has, so a retry resumes. After giving up, Cachix runs anyway.
+  has, so a retry resumes. After giving up, Cachix runs anyway. Permission errors (`AccessError`, e.g. a
+  token without pull+push on the cache) are permanent and are NOT retried - the
+  action gives up at once with a warning.
 - **Never fails the job:** `continue-on-error`, plus a Discord warn finding.
 - **Scope assertion:** the action warns if `tag:ci` can reach NAS port 9000,
   i.e. if the policy was widened.
