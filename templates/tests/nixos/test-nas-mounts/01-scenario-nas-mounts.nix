@@ -161,6 +161,9 @@ let
 
     check-windows-uuid = check (winUuid != "" && win.device == "/dev/disk/by-uuid/${winUuid}" && win.fsType == "ntfs3")
       "windows device=${win.device} fsType=${win.fsType}";
+    check-windows-lazy-no-force = check
+      (has "noauto" win.options && has "x-systemd.automount" win.options && has "nofail" win.options && !(has "force" win.options))
+      "ntfs3 /mnt/windows must be noauto + x-systemd.automount + nofail and never use force (dirty volume must not fail activation)";
     check-windows-assertion-passes = check (winFailing cfg == [ ])
       "windows-mount assertion failing on the real host";
     check-windows-assertion-fires-on-empty-uuid = check (builtins.length (winFailing noUuid) == 1)

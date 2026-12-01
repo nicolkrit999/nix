@@ -28,6 +28,9 @@ delib.module {
         device = "/dev/disk/by-uuid/${cfg.uuid}";
         fsType = "ntfs3";
         options = [
+          # Lazy: a dirty ntfs3 volume must not fail activation/rebuilds. Never add 'force'.
+          "noauto"
+          "x-systemd.automount"
           "nofail"
           "noatime"
           "uid=${toString config.users.users.${myconfig.constants.user}.uid}"
