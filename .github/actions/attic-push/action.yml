@@ -1,0 +1,160 @@
+name: "Push whole store to Attic"
+description: >
+  Joins the tailnet as an ephemeral tag:ci node and pushes every valid store
+  path (minus .drv and installer self-test paths) to the self-hosted Attic.
+  The tailnet grant for tag:ci allows ONLY tcp:8081 on the NAS, and the token
+  is push-only on a single cache, so this can reach nothing else. Skips
+  cleanly (pushed=skipped) when any secret is missing, e.g. on fork PRs.
+  Callers MUST set continue-on-error: Attic is a secondary cache.
+
+inputs:
+  ts-oauth-client-id:
+    description: Tailscale OAuth client id (auth_keys scope, tag:ci)
+    required: false
+    default: ""
+  ts-oauth-secret:
+    description: Tailscale OAuth client secret
+    required: false
+    default: ""
+  attic-token:
+    description: Push-only Attic token for the cache
+    required: false
+    default: ""
+  attic-url:
+    description: Attic server URL (the NAS MagicDNS name, port 8081)
+    required: false
+    default: "http://nicol-nas.tail9b9ae8.ts.net:8081"
+  attic-ip:
+    description: NAS tailnet IP, used as the fallback when the name does not resolve
+    required: false
+    default: "100.101.189.91"
+  cache:
+    description: Attic cache name
+    required: false
+    default: "krit-nix"
+
+  max-attempts:
+    description: Push attempts before giving up (attic push is idempotent, retries are safe)
+    required: false
+    default: "10"
+  budget-minutes:
+    description: >
+      Total wall-clock budget for waiting and retrying before giving up.
+      Attic has priority over Cachix, so this is deliberately generous: a
+      long attic push may use up the job's time and leave Cachix unpushed.
+    required: false
+    default: "120"
+
+outputs:
+  pushed:
+    description: "Number of paths offered to Attic, or skipped / error / 0"
+    value: ${{ steps.push.outputs.pushed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check secrets
+      id: gate
+      shell: bash
+      env:
+        A: ${{ inputs.ts-oauth-client-id }}
+        B: ${{ inputs.ts-oauth-secret }}
+        C: ${{ inputs.attic-token }}
+      run: |
+        if [ -z "$A" ] || [ -z "$B" ] || [ -z "$C" ]; then
+          echo "Skipping Attic push: a secret is missing (likely a fork)."
+          echo "go=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "go=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Join tailnet (tag:ci)
+      if: steps.gate.outputs.go == 'true'
+      uses: tailscale/github-action@v3
+      with:
+        oauth-client-id: ${{ inputs.ts-oauth-client-id }}
+        oauth-secret: ${{ inputs.ts-oauth-secret }}
+        tags: tag:ci
+        ping: ${{ inputs.attic-ip }}
+
+    - name: Push store to Attic
+      id: push
+      if: steps.gate.outputs.go == 'true'
+      shell: bash
+      env:
+        ATTIC_TOKEN: ${{ inputs.attic-token }}
+        ATTIC_URL: ${{ inputs.attic-url }}
+        ATTIC_IP: ${{ inputs.attic-ip }}
+        CACHE: ${{ inputs.cache }}
+        MAX_ATTEMPTS: ${{ inputs.max-attempts }}
+        BUDGET_MIN: ${{ inputs.budget-minutes }}
+      run: |
+        set -o pipefail
+        echo "pushed=error" >> "$GITHUB_OUTPUT"
+
+        # One-time scope assertion: the grant is tcp:8081 on this one IP, so
+        # any other port must be unreachable. A reachable one means the policy
+        # is wider than intended - warn loudly, do not fail the build.
+        if nc -z -w 3 "$ATTIC_IP" 9000 2>/dev/null; then
+          echo "::warning::tag:ci can reach $ATTIC_IP:9000 - the tailnet grant is WIDER than tcp:8081 only. Fix the policy."
+        fi
+
+        # The runner needs MagicDNS to resolve the name; fall back to the IP.
+        HOST="${ATTIC_URL#http://}"; HOST="${HOST%%:*}"
+        if ! getent hosts "$HOST" >/dev/null 2>&1 && ! dscacheutil -q host -a name "$HOST" 2>/dev/null | grep -q ip_address; then
+          echo "MagicDNS name did not resolve here - using the tailnet IP."
+          ATTIC_URL="http://$ATTIC_IP:8081"
+        fi
+
+        DEADLINE=$(( $(date +%s) + BUDGET_MIN * 60 ))
+
+        # Retry helper: a single network hiccup must not abandon the push.
+        # Gives up after MAX_ATTEMPTS tries or when the time budget is spent,
+        # whichever comes first; backoff 10s, 20s, 40s ... capped at 120s.
+        retry() {
+          n=1; delay=10
+          while :; do
+            if "$@"; then return 0; fi
+            if [ "$n" -ge "$MAX_ATTEMPTS" ] || [ "$(date +%s)" -ge "$DEADLINE" ]; then
+              echo "::warning::giving up on '$1 $2' after $n attempt(s)"
+              return 1
+            fi
+            echo "attempt $n failed; retrying in ${delay}s..."
+            sleep "$delay"; n=$((n+1)); delay=$((delay*2)); [ "$delay" -gt 120 ] && delay=120
+          done
+        }
+
+        retry nix profile install --accept-flake-config nixpkgs#attic-client || exit 0
+
+        # Wait for the server itself (tunnel coming up, NAS busy). Any HTTP
+        # answer counts as reachable - even 401/404 proves the path works.
+        reachable() { curl -s -o /dev/null --max-time 10 "$ATTIC_URL/"; }
+        if ! retry reachable; then
+          echo "::warning::Attic at $ATTIC_URL not reachable within the retry budget."
+          exit 0
+        fi
+
+        attic login ci "$ATTIC_URL" "$ATTIC_TOKEN"
+
+        # Whole store, same filter as the Cachix push. Materialised first so a
+        # failing `nix path-info` is visible (bash -e does not set pipefail).
+        if ! nix path-info --all > attic-allpaths.txt; then
+          echo "::warning::nix path-info failed - nothing could be pushed to Attic."
+          exit 0
+        fi
+        grep -v -e '\.drv$' -e '-self-test-' attic-allpaths.txt > attic-topush.txt || true
+        if [ ! -s attic-topush.txt ]; then
+          echo "Nothing left to push to Attic after filtering."
+          echo "pushed=0" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        N=$(wc -l < attic-topush.txt | tr -d ' ')
+
+        # attic skips what the server already has, so each retry resumes
+        # instead of starting over.
+        push_once() { attic push -j 4 "ci:$CACHE" --stdin < attic-topush.txt 2>&1 | tee -a attic-push.log; }
+        if retry push_once; then
+          echo "pushed=$N" >> "$GITHUB_OUTPUT"
+        else
+          echo "pushed=error" >> "$GITHUB_OUTPUT"
+        fi

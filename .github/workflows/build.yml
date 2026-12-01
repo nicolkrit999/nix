@@ -20,7 +20,9 @@ jobs:
   # less time and disk than the build job and runs in parallel with it.
   flake-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+        # Raised to the GitHub maximum (360) on 2026-12-01: the Attic push has
+    # priority over Cachix and may need the time. Step-level caps still apply.
+    timeout-minutes: 360
     permissions:
       contents: read
       id-token: write
@@ -185,6 +187,21 @@ jobs:
         continue-on-error: true
         run: nix flake check --all-systems --show-trace
 
+      # Attic first (self-hosted on the NAS, no quota), Cachix right after.
+      # Joins the tailnet as tag:ci, which the policy limits to tcp:8081 on
+      # the NAS. Secondary cache: never fails the job, skipped without secrets.
+      - name: Push to Attic (flake check)
+        id: attic_push
+        if: always()
+        continue-on-error: true
+        # Hard cap for one hung push; leaves the rest of the job for Cachix.
+        timeout-minutes: 150
+        uses: ./.github/actions/attic-push
+        with:
+          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+
       # This job builds real store paths and previously cached none of them.
       # Pushing them means build-x86_64 and the next run substitute instead of
       # rebuilding. Never fails the job: it is a cache optimisation.
@@ -306,6 +323,9 @@ jobs:
           if [ "${{ steps.cachix_setup.outcome }}" = "failure" ]; then
             warn "Cachix CLI setup failed - nothing could be pushed this run"
           fi
+          if [ "${{ steps.attic_push.outcome }}" = "failure" ] || [ "${{ steps.attic_push.outputs.pushed }}" = "error" ]; then
+            warn "Attic push failed after retries - the NAS cache was not (fully) populated; Cachix still ran"
+          fi
           if [ "${{ steps.cachix_push.outcome }}" = "failure" ]; then
             warn "Cachix push failed - flake check output was not cached"
           fi
@@ -367,7 +387,9 @@ jobs:
     # A leg that hits this cap is not wasted: watch-exec has already uploaded
     # everything it built, so the next run starts further along. That is exactly
     # the property that lets the cap be tight.
-    timeout-minutes: 60
+        # Raised to the GitHub maximum (360) on 2026-12-01: the Attic push has
+    # priority over Cachix and may need the time. Step-level caps still apply.
+    timeout-minutes: 360
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -509,6 +531,21 @@ jobs:
             echo "::warning::watch-exec streamed 0 paths despite building $BUILT derivation(s) - continuous push is not working, so a killed or cancelled run will lose everything it built."
           fi
 
+      # Attic first (self-hosted on the NAS, no quota), Cachix right after.
+      # Joins the tailnet as tag:ci, which the policy limits to tcp:8081 on
+      # the NAS. Secondary cache: never fails the job, skipped without secrets.
+      - name: Push to Attic (${{ matrix.attr }})
+        id: attic_push
+        if: always()
+        continue-on-error: true
+        # Hard cap for one hung push; leaves the rest of the job for Cachix.
+        timeout-minutes: 150
+        uses: ./.github/actions/attic-push
+        with:
+          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+
       - name: Push ${{ matrix.attr }} to Cachix
         id: prewarm_push
         if: always() && steps.cachix_setup.outcome == 'success'
@@ -604,6 +641,9 @@ jobs:
           if [ "${{ steps.cachix_setup.outcome }}" = "failure" ]; then
             warn "Cachix CLI setup failed - this leg cached nothing"
           fi
+          if [ "${{ steps.attic_push.outcome }}" = "failure" ] || [ "${{ steps.attic_push.outputs.pushed }}" = "error" ]; then
+            warn "Attic push failed after retries - \`${{ matrix.attr }}\` was not pushed to the NAS cache"
+          fi
           if [ "${{ steps.prewarm_push.outcome }}" = "failure" ]; then
             warn "Cachix push failed - \`${{ matrix.attr }}\` was built but not cached"
           fi
@@ -669,7 +709,9 @@ jobs:
     # store cache still saves on a timeout, so the next run resumes further along
     # the dependency chain. Progress is monotonic across runs - two bounded runs
     # beat one five-hour run that risks the hard kill.
-    timeout-minutes: 180
+        # Raised to the GitHub maximum (360) on 2026-12-01: the Attic push has
+    # priority over Cachix and may need the time. Step-level caps still apply.
+    timeout-minutes: 360
     permissions:
       contents: read
       id-token: write
@@ -958,6 +1000,21 @@ jobs:
       # runs on purpose: a store snapshot taken mid-build is internally
       # inconsistent, whereas Cachix uploads whole valid paths one at a time,
       # so a push cut short just means fewer paths, never a corrupt cache.
+      # Attic first (self-hosted on the NAS, no quota), Cachix right after.
+      # Joins the tailnet as tag:ci, which the policy limits to tcp:8081 on
+      # the NAS. Secondary cache: never fails the job, skipped without secrets.
+      - name: Push to Attic (${{ matrix.host }})
+        id: attic_push
+        if: always()
+        continue-on-error: true
+        # Hard cap for one hung push; leaves the rest of the job for Cachix.
+        timeout-minutes: 150
+        uses: ./.github/actions/attic-push
+        with:
+          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+
       - name: Push to Cachix (${{ matrix.host }})
         id: cachix_push
         if: always() && steps.cachix_setup.outcome == 'success'
@@ -1178,6 +1235,9 @@ jobs:
           fi
           if [ "${{ steps.cachix_setup.outcome }}" = "failure" ]; then
             warn "Cachix CLI setup failed - nothing could be pushed this run"
+          fi
+          if [ "${{ steps.attic_push.outcome }}" = "failure" ] || [ "${{ steps.attic_push.outputs.pushed }}" = "error" ]; then
+            warn "Attic push failed after retries - the NAS cache was not (fully) populated; Cachix still ran"
           fi
           if [ "${{ steps.cachix_push.outcome }}" = "failure" ]; then
             warn "Cachix push failed - build output was not cached"

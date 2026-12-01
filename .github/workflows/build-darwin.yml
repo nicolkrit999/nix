@@ -27,9 +27,10 @@ jobs:
     # SAME image so tests and build evaluate under one macOS/Xcode/SDK; change
     # both together (darwin-runner-aligned invariant, build-workflows.md §12.1).
     runs-on: macos-15
-    # Stay below GitHub's hard 360-minute job kill so the cachix daemon's
-    # final flush still runs on a slow build.
-    timeout-minutes: 180
+    # Raised to the GitHub maximum (360) on 2026-12-01: the Attic push has
+    # priority over Cachix and may need the time. The build step keeps its own
+    # 150-minute cap, which leaves the rest for the pushes.
+    timeout-minutes: 360
     permissions:
       contents: read
       id-token: write
@@ -201,6 +202,21 @@ jobs:
             echo "::warning::watch-exec streamed 0 paths despite building $BUILT derivation(s) - continuous push is not working, so a killed or cancelled run will lose everything it built."
           fi
 
+      # Attic first (self-hosted on the NAS, no quota), Cachix right after.
+      # Joins the tailnet as tag:ci, which the policy limits to tcp:8081 on
+      # the NAS. Secondary cache: never fails the job, skipped without secrets.
+      - name: Push to Attic (Darwin)
+        id: attic_push
+        if: always()
+        continue-on-error: true
+        # Hard cap for one hung push; leaves the rest of the job for Cachix.
+        timeout-minutes: 150
+        uses: ./.github/actions/attic-push
+        with:
+          ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+
       # Pushing to the binary cache is a non-critical secondary goal: it must
       # never fail the job on its own (e.g. the 2026-07-08 "Error: not found:
       # cachix" incident).
@@ -362,6 +378,9 @@ jobs:
           fi
           if [ "${{ steps.cachix_setup.outcome }}" = "failure" ]; then
             warn "Cachix CLI setup failed - nothing could be pushed this run"
+          fi
+          if [ "${{ steps.attic_push.outcome }}" = "failure" ] || [ "${{ steps.attic_push.outputs.pushed }}" = "error" ]; then
+            warn "Attic push failed after retries - the NAS cache was not (fully) populated; Cachix still ran"
           fi
           if [ "${{ steps.cachix_push.outcome }}" = "failure" ]; then
             warn "Cachix push failed - build output was not cached"

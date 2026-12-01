@@ -736,7 +736,7 @@ Automation cannot resolve these. If one is blocking, it needs the repo owner.
 | Producing a `flake.lock` bump by hand | There is no Nix in the session container, so `nix flake update` cannot be run locally either. Combined with the row above, a flake bump is entirely owner-or-schedule driven. | Run **Update Flake Lockfile** from the Actions tab, or wait for the Friday 04:00 UTC cron. |
 | Rotating `CACHIX_AUTH_TOKEN` or the Discord webhook secrets | Repository secrets are write-only to CI and unreadable from a session. | Update under Settings → Secrets. |
 | Cachix storage running out | The cache's quota is an account-level setting. | Raise the plan, or `cachix gc`. |
-| Giving CI access to the NAS / `attic` | The NAS is Tailscale-only and CI is deliberately not on the tailnet - see the note in the cachix doc. **This is a decision, not a gap. Do not "fix" it.** | Nothing - it is intentional. |
+| Widening the CI → NAS access | CI reaches the NAS only as an ephemeral `tag:ci` node, limited by the tailnet policy (portainer-templates `tailscale-policy.hujson`) to **tcp:8081 (Attic) on one IP**, with a push-only token for the `krit-nix` cache (2026-12-01 decision, supersedes "CI is not on the tailnet"). Do not add other grants, ssh or subnet access for `tag:ci`. | Policy changes go through that repo. |
 | Merging to `main` | `develop` is the integration branch; promotion to `main` is a human call. | Merge when satisfied. |
 | Approving a flake-update PR | A dependency bump is a judgement call about what the machines will run. | Review and merge. |
 
@@ -1884,3 +1884,30 @@ measured 2026-10-11); a CI leg that restored build.yml's store cache already
 has most of them. Remove the warm-up when Nix refreshes the pack list across
 processes (check `getPool` / `readPackDirOnlyOnce` in git-utils.cc).
 
+
+
+## Attic push (self-hosted, before Cachix)
+
+Reversal of the older "CI never touches attic" decision, done because attic on
+the NAS has no quota problem. `.github/actions/attic-push` (used by
+flake-check, prewarm, build-x86_64 and build-darwin) joins the tailnet as
+ephemeral `tag:ci` via an OAuth client, then pushes the whole store (minus
+`.drv` and installer self-test paths) to `krit-nix`, directly BEFORE the Cachix
+push. Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `ATTIC_CI_TOKEN`
+(push-only, 100y validity). Without them (fork PRs) the step skips.
+
+- **Attic has priority over Cachix (user decision 2026-12-01):** it runs
+  first with a generous budget, and if finishing it eats the job's time so
+  Cachix is never pushed, that is accepted.
+- **Retries, not one shot:** up to 10 attempts and a 120-minute budget, with
+  backoff; the server is waited for first. `attic push` skips what the server
+  has, so a retry resumes. After giving up, Cachix runs anyway.
+- **Never fails the job:** `continue-on-error`, plus a Discord warn finding.
+- **Scope assertion:** the action warns if `tag:ci` can reach NAS port 9000,
+  i.e. if the policy was widened.
+- Not continuous like `watch-exec`: a run killed mid-build only has in attic
+  what finished before the push step.
+
+- **Job timeouts are at the GitHub maximum (360 min)** for flake-check, prewarm,
+  build-x86_64 and build-darwin so a long attic push is not cut off; the
+  build/prewarm step caps (150/150/45) are unchanged.

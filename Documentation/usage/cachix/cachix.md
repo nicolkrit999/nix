@@ -65,15 +65,13 @@ We define a strict hierarchy of trust and power to optimize resources.
 - **Configuration:** Pull **and** push enabled, same token (`hosts/Krits-MacBook-Pro/default.nix`). The host also sets the local `attic` cache (see the attic note below), derived from `myconfig.krit.services.nas.host`.
 - **Its factory** is `build-darwin.yml`, not `build.yml` — a separate workflow on a `macos-15` runner. `build.yml` never builds anything for macOS.
 
-### 📦 A note on `attic` — local only, and deliberately not in CI
+### 📦 A note on `attic` — also pushed to by CI (before Cachix)
 
 The hosts also push to a self-hosted **attic** cache on the NAS
-(`myconfig.attic`, `attic-push` alias). It is **not part of the CI workflows and
-must not be added to them**: the NAS is reachable only over Tailscale, and the
-GitHub runners are deliberately not given Tailscale access.
-
-So: attic is a machine-to-machine convenience on the local network. Cachix is the
-only cache CI knows about. Everything below is about Cachix.
+(`myconfig.attic`, `attic-push` alias). CI pushes to it too, just before Cachix,
+through an ephemeral `tag:ci` tailnet node limited to tcp:8081 on the NAS - see
+"Attic push" in `Documentation/usage/ci/build-workflows.md`. Cachix remains the
+cache CI substitutes from; attic is what the machines pull from locally.
 
 ---
 
