@@ -43,6 +43,9 @@ outputs:
   url:
     description: Working Attic URL (empty = not connected)
     value: ${{ steps.reach.outputs.url }}
+  status:
+    description: "ok | unreachable | auth-failed | (empty = skipped, no secrets)"
+    value: ${{ steps.reach.outputs.status }}
 
 runs:
   using: composite
@@ -106,6 +109,18 @@ runs:
         done
         if [ "$ok" != 1 ]; then
           echo "::warning::Attic at $ATTIC_URL not reachable - this job will not use it (no substituter, no push)."
+          echo "status=unreachable" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        # Pull-auth probe: the substituter uses the token via netrc (HTTP
+        # basic), so ask for the cache's nix-cache-info the same way. Anything
+        # but 200 means pulls cannot work (revoked/wrong token, cache renamed):
+        # do not add the substituter, and let the notifier say so.
+        code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -u "ci:$ATTIC_TOKEN" "$ATTIC_URL/$CACHE/nix-cache-info" || true)
+        if [ "$code" != "200" ]; then
+          echo "::warning::Attic pull probe returned HTTP $code for $CACHE/nix-cache-info - not using it (no substituter, no push). Check ATTIC_CI_TOKEN."
+          echo "status=auth-failed" >> "$GITHUB_OUTPUT"
           exit 0
         fi
 
@@ -115,6 +130,7 @@ runs:
 
         {
           echo "url=$ATTIC_URL"
+          echo "status=ok"
           echo "conf<<EOF_ATTIC_CONF"
           echo "extra-substituters = $ATTIC_URL/$CACHE?priority=10"
           echo "extra-trusted-public-keys = $PUBKEY"

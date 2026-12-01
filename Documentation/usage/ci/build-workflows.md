@@ -1915,6 +1915,16 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   errors (`AccessError`) are permanent and NOT retried - the action gives up at
   once with a warning. After giving up, Cachix runs anyway.
 - **Never fails the job:** `continue-on-error`, plus a Discord warn finding.
+- **Pull check:** attic-connect probes `<cache>/nix-cache-info` with the token
+  (HTTP basic, the way the netrc does it). Not 200 => `status=auth-failed`, no
+  substituter is added; unreachable NAS => `status=unreachable`. Both raise a
+  Discord warn in the job's notice. A normal cache MISS is not an error and is
+  not reported. After the build, the notifier also reads `watch.log`: failed
+  downloads from the NAS cache raise a warn, and "connected but attic served 0
+  paths while Cachix served some" raises an info (attic is empty/stale for that
+  closure or pulls silently fail). Jobs without a `watch.log` (flake-check, the
+  kernel legs) are not covered. atticd itself logs no requests (only errors), so there is no
+  NAS-side record of pulls.
 - **Scope assertion:** attic-connect warns if `tag:ci` can reach NAS port 9000,
   i.e. if the policy was widened.
 - Not continuous like `watch-exec`: a run killed mid-build only has in attic

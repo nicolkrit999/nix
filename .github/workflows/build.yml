@@ -336,6 +336,27 @@ jobs:
           if [ "${{ steps.cachix_setup.outcome }}" = "failure" ]; then
             warn "Cachix CLI setup failed - nothing could be pushed this run"
           fi
+          # Pull health, from the build's own log (only jobs that tee a
+          # watch.log: prewarm, host builds, darwin). Attic must have what
+          # Cachix has, because everything we build is pushed to both.
+          #  - download errors from the NAS cache = it is broken for this job
+          #  - connected, yet 0 paths served while Cachix served some = attic
+          #    is empty/stale for this closure or pulls silently do not work
+          if [ -f watch.log ]; then
+            ATTIC_COPIES=$(grep -c "^copying path .* from 'http://nicol-nas" watch.log || true)
+            CACHIX_COPIES=$(grep -c "^copying path .* from 'https://krit-nixos.cachix.org" watch.log || true)
+            ATTIC_ERRS=$(grep -c "unable to download 'http://nicol-nas" watch.log || true)
+            if [ "$ATTIC_ERRS" -gt 0 ]; then
+              warn "Attic pull errors: $ATTIC_ERRS failed download(s) from the NAS cache (see watch.log in the job log)"
+            fi
+            if [ "${{ steps.attic_up.outputs.status }}" = "ok" ] && [ "$ATTIC_COPIES" -eq 0 ] && [ "$CACHIX_COPIES" -gt 0 ]; then
+              MSG="Attic served 0 paths while Cachix served $CACHIX_COPIES - attic is missing them or pulls are not working"
+              if type info >/dev/null 2>&1; then info "$MSG"; else warn "$MSG"; fi
+            fi
+          fi
+          if [ "${{ steps.attic_up.outputs.status }}" = "unreachable" ] || [ "${{ steps.attic_up.outputs.status }}" = "auth-failed" ]; then
+            warn "Attic could not be used in this job (${{ steps.attic_up.outputs.status }}) - no pull from / push to the NAS cache; check the NAS, the tailnet policy and ATTIC_CI_TOKEN"
+          fi
           if [ "${{ steps.attic_push.outcome }}" = "failure" ] || [ "${{ steps.attic_push.outputs.pushed }}" = "error" ]; then
             warn "Attic push failed after retries - the NAS cache was not (fully) populated; Cachix still ran"
           fi
@@ -684,6 +705,27 @@ jobs:
           fi
           if [ "${{ steps.cachix_setup.outcome }}" = "failure" ]; then
             warn "Cachix CLI setup failed - this leg cached nothing"
+          fi
+          # Pull health, from the build's own log (only jobs that tee a
+          # watch.log: prewarm, host builds, darwin). Attic must have what
+          # Cachix has, because everything we build is pushed to both.
+          #  - download errors from the NAS cache = it is broken for this job
+          #  - connected, yet 0 paths served while Cachix served some = attic
+          #    is empty/stale for this closure or pulls silently do not work
+          if [ -f watch.log ]; then
+            ATTIC_COPIES=$(grep -c "^copying path .* from 'http://nicol-nas" watch.log || true)
+            CACHIX_COPIES=$(grep -c "^copying path .* from 'https://krit-nixos.cachix.org" watch.log || true)
+            ATTIC_ERRS=$(grep -c "unable to download 'http://nicol-nas" watch.log || true)
+            if [ "$ATTIC_ERRS" -gt 0 ]; then
+              warn "Attic pull errors: $ATTIC_ERRS failed download(s) from the NAS cache (see watch.log in the job log)"
+            fi
+            if [ "${{ steps.attic_up.outputs.status }}" = "ok" ] && [ "$ATTIC_COPIES" -eq 0 ] && [ "$CACHIX_COPIES" -gt 0 ]; then
+              MSG="Attic served 0 paths while Cachix served $CACHIX_COPIES - attic is missing them or pulls are not working"
+              if type info >/dev/null 2>&1; then info "$MSG"; else warn "$MSG"; fi
+            fi
+          fi
+          if [ "${{ steps.attic_up.outputs.status }}" = "unreachable" ] || [ "${{ steps.attic_up.outputs.status }}" = "auth-failed" ]; then
+            warn "Attic could not be used in this job (${{ steps.attic_up.outputs.status }}) - no pull from / push to the NAS cache; check the NAS, the tailnet policy and ATTIC_CI_TOKEN"
           fi
           if [ "${{ steps.attic_push.outcome }}" = "failure" ] || [ "${{ steps.attic_push.outputs.pushed }}" = "error" ]; then
             warn "Attic push failed after retries - \`${{ matrix.attr }}\` was not pushed to the NAS cache"
@@ -1298,6 +1340,27 @@ jobs:
           fi
           if [ "${{ steps.cachix_setup.outcome }}" = "failure" ]; then
             warn "Cachix CLI setup failed - nothing could be pushed this run"
+          fi
+          # Pull health, from the build's own log (only jobs that tee a
+          # watch.log: prewarm, host builds, darwin). Attic must have what
+          # Cachix has, because everything we build is pushed to both.
+          #  - download errors from the NAS cache = it is broken for this job
+          #  - connected, yet 0 paths served while Cachix served some = attic
+          #    is empty/stale for this closure or pulls silently do not work
+          if [ -f watch.log ]; then
+            ATTIC_COPIES=$(grep -c "^copying path .* from 'http://nicol-nas" watch.log || true)
+            CACHIX_COPIES=$(grep -c "^copying path .* from 'https://krit-nixos.cachix.org" watch.log || true)
+            ATTIC_ERRS=$(grep -c "unable to download 'http://nicol-nas" watch.log || true)
+            if [ "$ATTIC_ERRS" -gt 0 ]; then
+              warn "Attic pull errors: $ATTIC_ERRS failed download(s) from the NAS cache (see watch.log in the job log)"
+            fi
+            if [ "${{ steps.attic_up.outputs.status }}" = "ok" ] && [ "$ATTIC_COPIES" -eq 0 ] && [ "$CACHIX_COPIES" -gt 0 ]; then
+              MSG="Attic served 0 paths while Cachix served $CACHIX_COPIES - attic is missing them or pulls are not working"
+              if type info >/dev/null 2>&1; then info "$MSG"; else warn "$MSG"; fi
+            fi
+          fi
+          if [ "${{ steps.attic_up.outputs.status }}" = "unreachable" ] || [ "${{ steps.attic_up.outputs.status }}" = "auth-failed" ]; then
+            warn "Attic could not be used in this job (${{ steps.attic_up.outputs.status }}) - no pull from / push to the NAS cache; check the NAS, the tailnet policy and ATTIC_CI_TOKEN"
           fi
           if [ "${{ steps.attic_push.outcome }}" = "failure" ] || [ "${{ steps.attic_push.outputs.pushed }}" = "error" ]; then
             warn "Attic push failed after retries - the NAS cache was not (fully) populated; Cachix still ran"
