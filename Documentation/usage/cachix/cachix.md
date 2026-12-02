@@ -71,7 +71,7 @@ The hosts also push to a self-hosted **attic** cache on the NAS
 (`myconfig.attic`, `attic-push` alias). CI pushes to it too, just before Cachix,
 through an ephemeral `tag:ci` tailnet node limited to tcp:8081 on the NAS - see
 "Attic push" in `Documentation/usage/ci/build-workflows.md`. CI also pulls from it (attic is a substituter in every build job) and kernels
-are pushed to attic only, never to Cachix.
+are pushed to attic only, never to Cachix. Unlike Cachix, the attic pushes (CI and the `attic-push`/rebuild aliases) pass `--ignore-upstream-cache-filter`, so attic also stores the `cache.nixos.org` paths and a host can take its whole closure from attic.
 
 ---
 

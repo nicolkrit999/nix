@@ -29,8 +29,10 @@ the same commit.
 This ordering settles most design arguments. When two properties conflict, the
 higher one wins.
 
-1. **Push to Cachix as much as possibly works - including when the build
-   fails.** A flake bump that breaks one package should still leave every other
+1. **Push to the caches as much as possibly works - including when the build
+   fails.** Attic (self-hosted, no quota) is pushed first and Cachix right
+   after; the rest of this section and §3 describe the Cachix side, the Attic
+   side is in the last section. A flake bump that breaks one package should still leave every other
    package cached, so pulling on a PC downloads almost everything and errors only
    on the broken one. You then fix it on that PC and rebuild.
 2. **Run a flake check, and report problems to Discord.** A flake-check failure
@@ -54,7 +56,7 @@ nobody was told**.
 | `tests-nixos.yml`, `tests-darwin.yml` | the `templates/tests/` suite: `discover` → `tests` matrix (one leg per CI group) → `notify` (§12) | `ubuntu-latest` / `macos-15` (legs, = `build-darwin`); `ubuntu-latest` (discover, notify) | 5 / 240 (macOS 80) / 10 <br>(`discover` / `tests` per leg / `notify`; the test step's cap is per group, from discovery, §12.2) |
 | `update-flake.yml` | weekly `nix flake update` → PR | `ubuntu-latest` | - |
 
-Cache: **`krit-nixos`** (`CACHIX_NAME`, workflow-level env in both build files).
+Caches: **`krit-nixos`** on Cachix (`CACHIX_NAME`, workflow-level env in both build files) and **`krit-nix`** on the NAS Attic (hard-coded in the `attic-push` action, section "Attic" at the end).
 
 Triggers for the two build workflows are identical: `push` on `develop` and
 `main`, `pull_request` (any branch), `workflow_dispatch`, and `schedule` at
@@ -133,8 +135,11 @@ risks the hard kill, which *would* lose the cache save.
 
 ## 3. How the push actually works
 
-There are **three layers**, and they exist because each one has a hole the next
-one covers. ⚠️ **They are not applied uniformly** - which push step you are
+There are **three layers** for **Cachix**, and they exist because each one has a
+hole the next one covers. The Attic push is not one of these layers: it is a
+separate whole-store push (`.github/actions/attic-push`) that runs right before
+the Cachix push steps, in `flake-check`, `prewarm-cache`, `build-x86_64` and
+`build-darwin`; it has no `watch-exec` and no targeted variant. ⚠️ **They are not applied uniformly** - which push step you are
 looking at matters:
 
 | Push step | Layer 1 `watch-exec` | Layer 2 targeted | Layer 3 whole-store |
@@ -209,7 +214,9 @@ Any other outcome → `nix path-info --all`, filtered, pushed wholesale.
 
 This is safe because **Cachix's upstream-cache filter is on by default**: paths
 already present in `cache.nixos.org` are skipped. So this uploads what this repo
-produced, not a copy of nixpkgs.
+produced, not a copy of nixpkgs. (Attic is the opposite on purpose: its push
+passes `--ignore-upstream-cache-filter`, so it also stores the `cache.nixos.org`
+paths - see the Attic section.)
 
 Two filters are applied:
 
@@ -298,10 +305,13 @@ produced nothing for five hours until the step timeout killed it.
 
 ### Substituters
 
-CI configures the same five extra substituters the machines trust
+CI configures the same six extra substituters the machines trust
 (`modules/nixos/toplevel/nix-nixos.nix`): hyprland, walker, claude-code,
-vicinae, catppuccin. Darwin gets only claude-code and catppuccin - the rest are
-Linux-only and each extra substituter costs a narinfo round-trip per path.
+vicinae, catppuccin, kevinpita. Darwin gets only claude-code, catppuccin and
+kevinpita - the rest are Linux-only and each extra substituter costs a narinfo
+round-trip per path. Attic (`?priority=10`, ahead of all of these and of
+`cache.nixos.org` at 40) is added separately through `NIX_CONFIG` by
+`attic-netrc-fix`, not through this block.
 
 ⚠️ This is **not** covered by `--accept-flake-config`. The builds never pass that
 flag (only `nix profile install nixpkgs#cachix` does), so an input flake's own
@@ -1901,7 +1911,8 @@ prewarm, build-x86_64 and build-darwin so both build workflows behave alike:
   unreachable NAS yield an empty `conf`: the job then behaves exactly as before
   attic existed.
 - `.github/actions/attic-push` pushes the whole store (minus `.drv` and
-  installer self-test paths) to `krit-nix`, directly BEFORE the Cachix push.
+  installer self-test paths) to `krit-nix`, directly BEFORE the Cachix push,
+  with `--ignore-upstream-cache-filter` (below).
 
 Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_CLIENT_SECRET`, `ATTIC_CI_TOKEN`
 (**pull+push** on `krit-nix`, 100y validity: `attic push` reads the cache config
@@ -1915,7 +1926,7 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   errors (`AccessError`) are permanent and NOT retried - the action gives up at
   once with a warning. After giving up, Cachix runs anyway.
 - **Never fails the job:** `continue-on-error`, plus a Discord warn finding.
-- **Upstream filter bypassed (2026-12-02):** `krit-nix` has `Upstream Cache Keys: ["cache.nixos.org-1"]` and this Attic version has no way to clear it, so `attic push` silently skipped every `cache.nixos.org` path (the desktop then pushed nodejs/prismlauncher/zathura/nixos-help by hand). The push uses `--ignore-upstream-cache-filter`, so Attic holds the whole closure. Same flag in the `wrapCaches` alias. Paths with `allowSubstitutes = false` (toplevel, unit-*, etc) are still built locally by design, even when Attic has them.
+- **Upstream filter bypassed (2026-12-02):** `krit-nix` has `Upstream Cache Keys: ["cache.nixos.org-1"]` and this Attic version has no way to clear it, so `attic push` silently skipped every `cache.nixos.org` path (the desktop then pushed nodejs/prismlauncher/zathura/nixos-help by hand). The push uses `--ignore-upstream-cache-filter`, so Attic holds the whole closure. Same flag in the `wrapCaches` alias and `attic-push` alias (`shell-aliases.nix`). The first run after the change uploads every missing `cache.nixos.org` path of the store (several GB per host), later runs only the delta. The server setting stays (this Attic version cannot remove an upstream key, only add one), so a bare `attic push` without the flag still skips them. Paths with `allowSubstitutes = false` (toplevel, unit-*, etc) are still built locally by design, even when Attic has them.
 - **Pull check:** attic-connect probes `<cache>/nix-cache-info` with the token
   (HTTP basic, the way the netrc does it). Not 200 => `status=auth-failed`, no
   substituter is added; unreachable NAS => `status=unreachable`. Both raise a
