@@ -40,3 +40,15 @@ runs:
           if sudo "$NIX" path-info --store "$ATTIC_URL/$CACHE" --option netrc-file /etc/attic-ci-netrc "$p" >/dev/null 2>probe-nix.err; then n=found; else n="failed: $(tail -n 1 probe-nix.err | cut -c1-160)"; fi
           echo "attic-probe $p netrc-curl=$c1 basic-curl=$c2 nix-store=$n"
         done < probe-paths.txt
+        # Which cache does Nix actually prefer? Attic's own advertised priority,
+        # and a real substitution into a throwaway store with both caches
+        # listed: the "copying path ... from" line names the winner.
+        echo "attic nix-cache-info:"
+        curl -s --max-time 10 -u "ci:$ATTIC_TOKEN" "$ATTIC_URL/$CACHE/nix-cache-info" | tr '\n' ' '; echo
+        P=$(head -n 1 probe-paths.txt)
+        for order in "$ATTIC_URL/$CACHE?priority=10 https://krit-nixos.cachix.org" "$ATTIC_URL/$CACHE https://krit-nixos.cachix.org" "https://krit-nixos.cachix.org $ATTIC_URL/$CACHE?priority=10"; do
+          rm -rf probe-store
+          echo "attic-order-test substituters='$order' for $P:"
+          nix-store --realise "$P" --store ./probe-store --option substituters "$order" --option require-sigs false --option connect-timeout 15 -v 2>&1 \
+            | grep -E "copying path|error|warning" | cut -c1-200 | head -3 || true
+        done
