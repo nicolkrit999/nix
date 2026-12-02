@@ -80,7 +80,7 @@ delib.module {
 
       atticCache = myconfig.attic.cacheName;
       atticPush =
-        path: "nix path-info -r ${path} | attic push -j 8 nas-push:${atticCache} --stdin";
+        path: "nix path-info -r ${path} | attic push --ignore-upstream-cache-filter -j 8 nas-push:${atticCache} --stdin";
 
       cName = myconfig.cachix.name;
       cachixTokenPath = myconfig.cachix.authTokenPath;

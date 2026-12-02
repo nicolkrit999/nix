@@ -1915,6 +1915,7 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   errors (`AccessError`) are permanent and NOT retried - the action gives up at
   once with a warning. After giving up, Cachix runs anyway.
 - **Never fails the job:** `continue-on-error`, plus a Discord warn finding.
+- **Upstream filter bypassed (2026-12-02):** `krit-nix` has `Upstream Cache Keys: ["cache.nixos.org-1"]` and this Attic version has no way to clear it, so `attic push` silently skipped every `cache.nixos.org` path (the desktop then pushed nodejs/prismlauncher/zathura/nixos-help by hand). The push uses `--ignore-upstream-cache-filter`, so Attic holds the whole closure. Same flag in the `wrapCaches` alias. Paths with `allowSubstitutes = false` (toplevel, unit-*, etc) are still built locally by design, even when Attic has them.
 - **Pull check:** attic-connect probes `<cache>/nix-cache-info` with the token
   (HTTP basic, the way the netrc does it). Not 200 => `status=auth-failed`, no
   substituter is added; unreachable NAS => `status=unreachable`. Both raise a

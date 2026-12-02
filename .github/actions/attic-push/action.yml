@@ -121,7 +121,7 @@ runs:
         # instead of starting over.
         rm -f attic-permanent-failure
         push_once() {
-          attic push -j 4 "ci:$CACHE" --stdin < attic-topush.txt 2>&1 | tee attic-last.log
+          attic push --ignore-upstream-cache-filter -j 4 "ci:$CACHE" --stdin < attic-topush.txt 2>&1 | tee attic-last.log
           rc=${PIPESTATUS[0]}
           cat attic-last.log >> attic-push.log
           if [ "$rc" -ne 0 ] && grep -q -e 'AccessError' -e 'Unauthorized' -e 'does not have permission' attic-last.log; then
