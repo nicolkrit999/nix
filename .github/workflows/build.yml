@@ -177,6 +177,8 @@ jobs:
         if: steps.attic_up.outputs.status == 'ok'
         continue-on-error: true
         uses: ./.github/actions/attic-netrc-fix
+        with:
+          attic-url: ${{ steps.attic_up.outputs.url }}
 
       - name: Set up Cachix
         id: cachix_setup
@@ -504,6 +506,8 @@ jobs:
         if: steps.attic_up.outputs.status == 'ok'
         continue-on-error: true
         uses: ./.github/actions/attic-netrc-fix
+        with:
+          attic-url: ${{ steps.attic_up.outputs.url }}
 
       - name: Set up Cachix
         id: cachix_setup
@@ -990,6 +994,8 @@ jobs:
         if: steps.attic_up.outputs.status == 'ok'
         continue-on-error: true
         uses: ./.github/actions/attic-netrc-fix
+        with:
+          attic-url: ${{ steps.attic_up.outputs.url }}
 
       - name: Set up Cachix
         id: cachix_setup

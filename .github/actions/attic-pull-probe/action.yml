@@ -30,7 +30,7 @@ runs:
         [ -s probe-paths.txt ] || { echo "No Cachix-served paths to probe."; exit 0; }
         NIX=$(command -v nix)
         echo "effective substituters/netrc as the client sees them:"
-        "$NIX" config show substituters netrc-file 2>&1 | cut -c1-300 || true
+        for k in substituters extra-substituters netrc-file; do echo "$k = $("$NIX" config show $k 2>&1 | cut -c1-300)"; done
         ls -l /etc/attic-ci-netrc || true
         while read -r p; do
           h=$(basename "$p" | cut -c1-32)
@@ -47,7 +47,7 @@ runs:
         curl -s --max-time 10 -u "ci:$ATTIC_TOKEN" "$ATTIC_URL/$CACHE/nix-cache-info" | tr '\n' ' '; echo
         P=$(head -n 1 probe-paths.txt)
         for order in "$ATTIC_URL/$CACHE?priority=10 https://krit-nixos.cachix.org" "$ATTIC_URL/$CACHE https://krit-nixos.cachix.org" "https://krit-nixos.cachix.org $ATTIC_URL/$CACHE?priority=10"; do
-          rm -rf probe-store
+          chmod -R u+w probe-store 2>/dev/null || true; rm -rf probe-store || true
           echo "attic-order-test substituters='$order' for $P:"
           nix-store --realise "$P" --store ./probe-store --option substituters "$order" --option require-sigs false --option connect-timeout 15 -v 2>&1 \
             | grep -E "copying path|error|warning" | cut -c1-200 | head -3 || true

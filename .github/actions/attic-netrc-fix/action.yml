@@ -7,11 +7,25 @@ description: >
   Nix install: it asks Nix which netrc is really in effect and appends the
   Attic entry there. Never fails the job.
 
+inputs:
+  attic-url:
+    required: true
+  cache:
+    required: false
+    default: "krit-nix"
+  public-key:
+    required: false
+    default: "krit-nix:whY2oqegMU3c1dowH39O7Z7I3aAfwMpB/WZNy0/wykk="
+
 runs:
   using: composite
   steps:
     - name: Merge the Attic entry into the effective netrc
       shell: bash
+      env:
+        ATTIC_URL: ${{ inputs.attic-url }}
+        CACHE: ${{ inputs.cache }}
+        PUBKEY: ${{ inputs.public-key }}
       run: |
         [ -f /etc/attic-ci-netrc ] || { echo "No Attic netrc - nothing to merge."; exit 0; }
         EFFECTIVE=$(nix config show netrc-file 2>/dev/null || true)
@@ -38,3 +52,20 @@ runs:
         else
           echo "::warning::Attic client self-test failed: $(tail -n 2 netrc-selftest.err | tr '\n' ' ' | cut -c1-200)"
         fi
+
+        # The second half of the same problem: `cachix use` (Set up Cachix step)
+        # writes a plain `substituters = ...` into the USER nix.conf, which
+        # replaces the system value - including the extra-substituters the
+        # installer wrote - and the client forwards its effective settings to
+        # the daemon. Result: Attic dropped out of the list and Nix only ever
+        # asked Cachix (a throwaway store given Attic explicitly pulled from it
+        # fine). NIX_CONFIG is applied after every file, and extra-* APPENDS, so
+        # it survives whatever `cachix use` writes.
+        {
+          echo "NIX_CONFIG<<EOF_ATTIC_NIXCONFIG"
+          [ -n "${NIX_CONFIG:-}" ] && echo "$NIX_CONFIG"
+          echo "extra-substituters = $ATTIC_URL/$CACHE?priority=10"
+          echo "extra-trusted-public-keys = $PUBKEY"
+          echo "EOF_ATTIC_NIXCONFIG"
+        } >> "$GITHUB_ENV"
+        echo "NIX_CONFIG will add the Attic substituter for every later step."
