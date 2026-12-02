@@ -1919,8 +1919,11 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   (HTTP basic, the way the netrc does it). Not 200 => `status=auth-failed`, no
   substituter is added; unreachable NAS => `status=unreachable`. Both raise a
   Discord warn in the job's notice. A normal cache MISS is not an error and is
-  not reported. After the build, the notifier also reads `watch.log`: failed
-  downloads from the NAS cache raise a warn, and "connected but attic served 0
+  not reported. After the build, the notifier also reads `watch.log`: downloads
+  from the NAS cache that Nix gave up on raise a warn (a line without `retrying
+  in`; retried timeouts are only a note - run 46848269998 had 274 retried
+  narinfo timeouts, none given up, all through the DERP-relayed tailnet link
+  during the narinfo query storm), and "connected but attic served 0
   paths while Cachix served some" raises an info (attic is empty/stale for that
   closure or pulls silently fail). Jobs without a `watch.log` (flake-check, the
   kernel legs) are not covered. atticd itself logs no requests (only errors), so there is no
@@ -1943,3 +1946,23 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   (`KERNEL_RE`, matches `linux-` / `linux-zen-` followed by a digit, i.e. the
   kernel and its `-modules`/`-dev`); if Attic is unreachable in a host job the
   kernel is rebuilt there (150-minute step cap).
+
+### Attic pulls: three traps found 2026-12-02
+
+Attic served 0 paths for a day although it held them. Verified causes, in the
+order they hid each other:
+
+1. **Determinate Nix owns `netrc-file`.** `determinate-nixd` manages it, so the
+   `netrc-file` line in the installer's `extra-conf` is ignored and Nix sent
+   unauthenticated requests (HTTP 401 on `nix-cache-info`, treated as "not
+   found"). `.github/actions/attic-netrc-fix` asks Nix for the effective
+   `netrc-file` and appends the Attic entry there.
+2. **`cachix use` replaces the substituter list** (the `NIX_CONFIG` addition in
+   the same action makes the Attic substituter survive it; this one is the
+   measured fix - Darwin went from 275 Cachix/0 Attic to 0 Cachix/276 Attic -
+   the exact mechanism was inferred, not isolated).
+3. **Retry noise:** see the notifier note above.
+
+`.github/actions/attic-pull-probe` stays as a diagnostic: it only has output
+when the job still pulled paths from Cachix.
+

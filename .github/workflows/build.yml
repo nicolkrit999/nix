@@ -352,9 +352,19 @@ jobs:
           if [ -f watch.log ]; then
             ATTIC_COPIES=$(grep -c "^copying path .* from 'http://nicol-nas" watch.log || true)
             CACHIX_COPIES=$(grep -c "^copying path .* from 'https://krit-nixos.cachix.org" watch.log || true)
-            ATTIC_ERRS=$(grep -c "unable to download 'http://nicol-nas" watch.log || true)
+            ATTIC_WARNS=$(grep -c "unable to download 'http://nicol-nas" watch.log || true)
+            # Nix prints one such line per RETRY ("retrying in N ms (attempt
+            # 1/15)") and most recover on the first one (run 46848269998: 274
+            # lines, 0 given up). Only a line WITHOUT "retrying in" is a request
+            # Nix gave up on; retries are just a note.
+            ATTIC_RETRIED=$(grep "unable to download 'http://nicol-nas" watch.log | grep -c "retrying in" || true)
+            ATTIC_ERRS=$((ATTIC_WARNS - ATTIC_RETRIED))
             if [ "$ATTIC_ERRS" -gt 0 ]; then
-              warn "Attic pull errors: $ATTIC_ERRS failed download(s) from the NAS cache (see watch.log in the job log)"
+              warn "Attic pull errors: $ATTIC_ERRS download(s) from the NAS cache failed for good (see watch.log in the job log)"
+            fi
+            if [ "$ATTIC_RETRIED" -gt 0 ]; then
+              # The pre-warm notifier defines no note(); same guard as info below.
+              if type note >/dev/null 2>&1; then note "Attic pull: $ATTIC_RETRIED request(s) timed out and were retried (all recovered unless a warning above says otherwise)"; fi
             fi
             if [ "${{ steps.attic_up.outputs.status }}" = "ok" ] && [ "$ATTIC_COPIES" -eq 0 ] && [ "$CACHIX_COPIES" -gt 0 ]; then
               MSG="Attic served 0 paths while Cachix served $CACHIX_COPIES - attic is missing them or pulls are not working"
@@ -729,9 +739,19 @@ jobs:
           if [ -f watch.log ]; then
             ATTIC_COPIES=$(grep -c "^copying path .* from 'http://nicol-nas" watch.log || true)
             CACHIX_COPIES=$(grep -c "^copying path .* from 'https://krit-nixos.cachix.org" watch.log || true)
-            ATTIC_ERRS=$(grep -c "unable to download 'http://nicol-nas" watch.log || true)
+            ATTIC_WARNS=$(grep -c "unable to download 'http://nicol-nas" watch.log || true)
+            # Nix prints one such line per RETRY ("retrying in N ms (attempt
+            # 1/15)") and most recover on the first one (run 46848269998: 274
+            # lines, 0 given up). Only a line WITHOUT "retrying in" is a request
+            # Nix gave up on; retries are just a note.
+            ATTIC_RETRIED=$(grep "unable to download 'http://nicol-nas" watch.log | grep -c "retrying in" || true)
+            ATTIC_ERRS=$((ATTIC_WARNS - ATTIC_RETRIED))
             if [ "$ATTIC_ERRS" -gt 0 ]; then
-              warn "Attic pull errors: $ATTIC_ERRS failed download(s) from the NAS cache (see watch.log in the job log)"
+              warn "Attic pull errors: $ATTIC_ERRS download(s) from the NAS cache failed for good (see watch.log in the job log)"
+            fi
+            if [ "$ATTIC_RETRIED" -gt 0 ]; then
+              # The pre-warm notifier defines no note(); same guard as info below.
+              if type note >/dev/null 2>&1; then note "Attic pull: $ATTIC_RETRIED request(s) timed out and were retried (all recovered unless a warning above says otherwise)"; fi
             fi
             if [ "${{ steps.attic_up.outputs.status }}" = "ok" ] && [ "$ATTIC_COPIES" -eq 0 ] && [ "$CACHIX_COPIES" -gt 0 ]; then
               MSG="Attic served 0 paths while Cachix served $CACHIX_COPIES - attic is missing them or pulls are not working"
@@ -1379,9 +1399,19 @@ jobs:
           if [ -f watch.log ]; then
             ATTIC_COPIES=$(grep -c "^copying path .* from 'http://nicol-nas" watch.log || true)
             CACHIX_COPIES=$(grep -c "^copying path .* from 'https://krit-nixos.cachix.org" watch.log || true)
-            ATTIC_ERRS=$(grep -c "unable to download 'http://nicol-nas" watch.log || true)
+            ATTIC_WARNS=$(grep -c "unable to download 'http://nicol-nas" watch.log || true)
+            # Nix prints one such line per RETRY ("retrying in N ms (attempt
+            # 1/15)") and most recover on the first one (run 46848269998: 274
+            # lines, 0 given up). Only a line WITHOUT "retrying in" is a request
+            # Nix gave up on; retries are just a note.
+            ATTIC_RETRIED=$(grep "unable to download 'http://nicol-nas" watch.log | grep -c "retrying in" || true)
+            ATTIC_ERRS=$((ATTIC_WARNS - ATTIC_RETRIED))
             if [ "$ATTIC_ERRS" -gt 0 ]; then
-              warn "Attic pull errors: $ATTIC_ERRS failed download(s) from the NAS cache (see watch.log in the job log)"
+              warn "Attic pull errors: $ATTIC_ERRS download(s) from the NAS cache failed for good (see watch.log in the job log)"
+            fi
+            if [ "$ATTIC_RETRIED" -gt 0 ]; then
+              # The pre-warm notifier defines no note(); same guard as info below.
+              if type note >/dev/null 2>&1; then note "Attic pull: $ATTIC_RETRIED request(s) timed out and were retried (all recovered unless a warning above says otherwise)"; fi
             fi
             if [ "${{ steps.attic_up.outputs.status }}" = "ok" ] && [ "$ATTIC_COPIES" -eq 0 ] && [ "$CACHIX_COPIES" -gt 0 ]; then
               MSG="Attic served 0 paths while Cachix served $CACHIX_COPIES - attic is missing them or pulls are not working"
