@@ -72,7 +72,9 @@ runs:
         oauth-client-id: ${{ inputs.ts-oauth-client-id }}
         oauth-secret: ${{ inputs.ts-oauth-secret }}
         tags: tag:ci
-        ping: ${{ inputs.attic-ip }}
+        # No `ping:` input: tailscale/github-action@v3 has none ("Unexpected
+        # input(s) 'ping'" warning in every job, run 46853504330). The probe
+        # step below already waits for the tunnel with its own retry loop.
 
     - name: Probe Attic and emit nix config
       id: reach

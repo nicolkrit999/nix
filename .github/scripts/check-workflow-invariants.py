@@ -270,6 +270,63 @@ def check_workflow(path):
                          "fork with no secrets this curls a malformed URL every run.")
 
 
+def check_attic(path):
+    """Attic pull traps found 2026-12-02 (runs 46837624412 .. 46853504330).
+
+    Each of these made Attic serve 0 paths while it held them, with no error:
+      - Determinate Nix owns `netrc-file`, so a job that joins Attic must run
+        attic-netrc-fix BEFORE the first Nix client call (the Cachix setup step
+        is the first one) or every request is unauthenticated (HTTP 401).
+      - the notifier must count only lookups Nix gave up on, not each retry
+        line (274 retried timeouts once produced a false Discord warning).
+    """
+    global checked
+    wf = path.name
+    doc = yaml.safe_load(path.read_text())
+    if not doc or "jobs" not in doc:
+        return
+    for job_name, job in doc["jobs"].items():
+        steps = job.get("steps") or []
+        uses = [str(s.get("uses", "")) for s in steps]
+        if not any(u.endswith("actions/attic-connect") for u in uses):
+            continue
+        checked += 1
+        fix_idx = next((i for i, u in enumerate(uses) if u.endswith("actions/attic-netrc-fix")), None)
+        cachix_idx = next((i for i, s in enumerate(steps)
+                           if "cachix use" in (s.get("run") or "")), None)
+        if fix_idx is None:
+            fail(wf, job_name, "", "attic-netrc-fix",
+                 "joins Attic (attic-connect) but never runs attic-netrc-fix: Determinate "
+                 "Nix ignores the installer's netrc-file, so pulls are unauthenticated (401) "
+                 "and Attic serves 0 paths.")
+        elif cachix_idx is not None and fix_idx > cachix_idx:
+            fail(wf, job_name, "", "attic-netrc-fix-order",
+                 "attic-netrc-fix runs AFTER `cachix use`; it must come first so Attic is in "
+                 "the substituter list `cachix use` would otherwise replace.")
+        for i, s in enumerate(steps):
+            run = s.get("run") or ""
+            if "ATTIC_ERRS=" in run:
+                checked += 1
+                if not re.search(r"grep[^\n]*retrying in", run):
+                    fail(wf, job_name, step_name(s, i), "attic-retry-noise",
+                         "counts every `unable to download` line as an Attic failure; Nix prints "
+                         "one per RETRY, so count only lines without `retrying in`.")
+
+
+def check_attic_actions():
+    """The tailscale action has no `ping` input; passing it only warns in every job."""
+    global checked
+    act = REPO_ROOT / ".github" / "actions" / "attic-connect" / "action.yml"
+    if not act.exists():
+        return
+    checked += 1
+    doc = yaml.safe_load(act.read_text())
+    for s in (doc.get("runs", {}).get("steps") or []):
+        if str(s.get("uses", "")).startswith("tailscale/github-action") and "ping" in (s.get("with") or {}):
+            fail("attic-connect/action.yml", "", s.get("name", ""), "tailscale-ping-input",
+                 "passes `ping:` to tailscale/github-action@v3, which has no such input.")
+
+
 def check_cache_keys(path):
     """14. A restore prefix that matches no save key means the job silently always
     runs cold. Introduced for real by reordering a matrix variable into the middle
@@ -973,6 +1030,8 @@ def main():
         check_push_count(p)
         check_test_workflow(p)
         check_untrusted_expr(p)
+        check_attic(p)
+    check_attic_actions()
     check_test_report_hygiene()
     check_discovery()
 
