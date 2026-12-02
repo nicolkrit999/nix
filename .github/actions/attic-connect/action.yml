@@ -126,6 +126,15 @@ runs:
 
         # Pulls need auth (the cache is private). Root-owned, daemon-readable.
         printf 'machine %s password %s\n' "$HOST" "$ATTIC_TOKEN" | sudo tee /etc/attic-ci-netrc >/dev/null
+        # Owned by the RUNNER user, not root: `nix` run by the runner (nix
+        # profile install, nix build, flake check) opens the substituter itself
+        # and reads the netrc as that user. A root-only 600 file made those
+        # requests unauthenticated -> HTTP 401 on nix-cache-info (observed in
+        # run 46837624412), which Nix treats as "not found" and disables the
+        # cache for 60 s, so Attic served 0 paths although it held them. Root
+        # (the daemon) can still read it. The job is ephemeral and the token is
+        # already in this runner's environment.
+        sudo chown "$(id -un)" /etc/attic-ci-netrc
         sudo chmod 600 /etc/attic-ci-netrc
 
         {
