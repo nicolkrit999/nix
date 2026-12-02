@@ -218,6 +218,7 @@ delib.host {
       bluetooth = {
         enable = true;
         autoEnableOnBoot = true;
+        publicAddress = "00:41:0E:2C:53:0D"; # Sony WH-1000XM4
       };
 
       cachix = {
