@@ -1,0 +1,40 @@
+name: "Attic netrc into the effective Nix netrc"
+description: >
+  Determinate Nix manages `netrc-file` through determinate-nixd, which wins
+  over the `netrc-file` line attic-connect puts in the installer's extra-conf
+  (run 46839452038: Nix kept sending unauthenticated requests -> HTTP 401 on
+  the Attic nix-cache-info, so Attic served 0 paths). Run it right AFTER the
+  Nix install: it asks Nix which netrc is really in effect and appends the
+  Attic entry there. Never fails the job.
+
+runs:
+  using: composite
+  steps:
+    - name: Merge the Attic entry into the effective netrc
+      shell: bash
+      run: |
+        [ -f /etc/attic-ci-netrc ] || { echo "No Attic netrc - nothing to merge."; exit 0; }
+        EFFECTIVE=$(nix config show netrc-file 2>/dev/null || true)
+        echo "effective netrc-file: '${EFFECTIVE}'"
+        if [ -z "$EFFECTIVE" ]; then
+          echo "::warning::could not read the effective netrc-file; Attic pulls may be unauthenticated."
+          exit 0
+        fi
+        if [ "$EFFECTIVE" != /etc/attic-ci-netrc ]; then
+          sudo mkdir -p "$(dirname "$EFFECTIVE")"
+          sudo touch "$EFFECTIVE"
+          if ! sudo grep -qF "$(cut -d' ' -f2 /etc/attic-ci-netrc | head -n1)" "$EFFECTIVE"; then
+            sudo sh -c "cat /etc/attic-ci-netrc >> '$EFFECTIVE'"
+            echo "Appended the Attic entry to $EFFECTIVE."
+          else
+            echo "$EFFECTIVE already has the Attic entry."
+          fi
+          sudo chown "$(id -un)" "$EFFECTIVE"
+          sudo chmod 600 "$EFFECTIVE"
+        fi
+        # Self-test as the runner user, the way the Cachix-setup step hit the 401.
+        if nix store ping --store "http://nicol-nas.tail9b9ae8.ts.net:8081/krit-nix" >/dev/null 2>netrc-selftest.err; then
+          echo "Attic client self-test: authenticated OK."
+        else
+          echo "::warning::Attic client self-test failed: $(tail -n 2 netrc-selftest.err | tr '\n' ' ' | cut -c1-200)"
+        fi

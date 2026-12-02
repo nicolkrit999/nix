@@ -92,6 +92,11 @@ jobs:
       # Non-critical: only used to speed up this job and to push the build
       # output below. A failed install must not fail the whole job - the
       # push step is separately gated on this step's outcome.
+      - name: Attic netrc into the effective Nix netrc
+        if: steps.attic_up.outputs.status == 'ok'
+        continue-on-error: true
+        uses: ./.github/actions/attic-netrc-fix
+
       - name: Set up Cachix
         id: cachix_setup
         continue-on-error: true
