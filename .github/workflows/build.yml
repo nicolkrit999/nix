@@ -1060,6 +1060,14 @@ jobs:
       # signal that continuous push is broken - and that is precisely the case
       # that is invisible without this check, because the end-of-job backstop
       # push then quietly covers for it.
+      - name: Probe Attic pull (diagnostic)
+        if: always() && steps.attic_up.outputs.status == 'ok'
+        continue-on-error: true
+        uses: ./.github/actions/attic-pull-probe
+        with:
+          attic-url: ${{ steps.attic_up.outputs.url }}
+          attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
+
       - name: Report Continuous Push (watch-exec)
         id: watch_report
         if: always()

@@ -1,0 +1,42 @@
+name: "Attic pull probe (diagnostic)"
+description: >
+  After a build, takes paths the job fetched from Cachix (watch.log) and asks
+  the NAS for their narinfo three ways, so "attic served 0 paths" can be told
+  apart: NAS lacks the path (404) vs the netrc/daemon route being rejected
+  (401/403) vs a working pull that Nix skipped. Diagnostic only; never fails.
+
+inputs:
+  attic-url:
+    required: true
+  cache:
+    required: false
+    default: "krit-nix"
+  attic-token:
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Probe narinfo for Cachix-served paths
+      shell: bash
+      env:
+        ATTIC_URL: ${{ inputs.attic-url }}
+        CACHE: ${{ inputs.cache }}
+        ATTIC_TOKEN: ${{ inputs.attic-token }}
+      run: |
+        [ -n "$ATTIC_URL" ] && [ -f watch.log ] || { echo "No Attic URL or watch.log - nothing to probe."; exit 0; }
+        grep "^copying path .* from 'https://krit-nixos.cachix.org" watch.log \
+          | sed -E "s/^copying path '([^']*)'.*/\1/" | sort -u | head -n 5 > probe-paths.txt || true
+        [ -s probe-paths.txt ] || { echo "No Cachix-served paths to probe."; exit 0; }
+        NIX=$(command -v nix)
+        echo "effective substituters/netrc as the client sees them:"
+        "$NIX" config show substituters netrc-file 2>&1 | cut -c1-300 || true
+        ls -l /etc/attic-ci-netrc || true
+        while read -r p; do
+          h=$(basename "$p" | cut -c1-32)
+          u="$ATTIC_URL/$CACHE/$h.narinfo"
+          c1=$(sudo curl -s -o /dev/null -w '%{http_code}' --max-time 15 --netrc-file /etc/attic-ci-netrc "$u" || true)
+          c2=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -u "ci:$ATTIC_TOKEN" "$u" || true)
+          if sudo "$NIX" path-info --store "$ATTIC_URL/$CACHE" --option netrc-file /etc/attic-ci-netrc "$p" >/dev/null 2>probe-nix.err; then n=found; else n="failed: $(tail -n 1 probe-nix.err | cut -c1-160)"; fi
+          echo "attic-probe $p netrc-curl=$c1 basic-curl=$c2 nix-store=$n"
+        done < probe-paths.txt
