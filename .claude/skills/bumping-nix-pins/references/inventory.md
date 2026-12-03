@@ -50,6 +50,9 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 - agent-floor (develop212/agent-floor): first `npm view agent-floor`; if published on npm, do NOT bump, report that the pin can be dropped. Otherwise bump `rev` to HEAD + `hash` + `npmDepsHash`.
 - officeNodeModules: no hash (`npmDeps = importNpmLock`, reads the lock directly). Bump = run `office-node-update` (or `npm update --package-lock-only --ignore-scripts` in `users/krit/common/programs/claude-code/office-node`) and commit the lock; nothing else to compute. Keep sharp native optional deps and `--ignore-scripts`.
 
+### M - qvh (`modules/nixos/programs/usb-mirror.nix`)
+- danielpaulus/quicktime_video_hack: `rev` (no tags besides v0.6; bump to default-branch HEAD) + `hash` + `vendorHash` (fake-hash recipe; `go.mod` pulls go-ios, gst, glib). Version string `0.6-unstable-<date>` follows the rev. cgo build needs libusb1/glib/gstreamer; `postInstall` renames the binary to `qvh`.
+
 ### REPORT-ONLY
 - `flake.nix` lanzaboote input tag (currently v1.2.0): say if a newer tag exists, never edit (Secure Boot live on both hosts).
 

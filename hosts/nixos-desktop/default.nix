@@ -345,6 +345,7 @@ delib.host {
         };
 
         tmux.enable = true;
+        usbMirror.enable = true;
         uxplay = {
           enable = true;
           deviceId = "02:75:78:70:6c:01";
