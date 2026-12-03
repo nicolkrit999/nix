@@ -51,17 +51,30 @@ delib.module {
         ++ cfg.extraArgs;
 
       pinFromFile = cfg.pinEnable && cfg.pinFile != null;
+      # Random PIN is only printed on stdout; surface it as a notification so
+      # launcher starts (no terminal) still show it.
+      notifyPin = cfg.pinEnable && !pinFromFile;
 
       # Not "uxplay": collides with pkgs.uxplay in home.packages.
       uxplay-mirror = pkgs.writeShellApplication {
         name = "uxplay-mirror";
-        runtimeInputs = [ pkgs.uxplay pkgs.coreutils ];
+        runtimeInputs = [ pkgs.uxplay pkgs.coreutils pkgs.libnotify ];
         text = ''
           pin_args=(${lib.optionalString (cfg.pinEnable && !pinFromFile) "-pin"})
           ${lib.optionalString pinFromFile ''
             pin_args=(-pin "$(tr -d '[:space:]' < ${lib.escapeShellArg cfg.pinFile})")
           ''}
-          exec uxplay ${lib.escapeShellArgs staticArgs} "''${pin_args[@]}" "$@"
+          ${if notifyPin then ''
+            stdbuf -oL -eL uxplay ${lib.escapeShellArgs staticArgs} "''${pin_args[@]}" "$@" 2>&1 \
+              | while IFS= read -r line; do
+                  printf '%s\n' "$line"
+                  if [[ $line =~ [Pp][Ii][Nn] && $line =~ ([0-9]{4}) ]]; then
+                    notify-send -u critical -t 0 "UxPlay PIN" "''${BASH_REMATCH[1]}" || true
+                  fi
+                done
+          '' else ''
+            exec uxplay ${lib.escapeShellArgs staticArgs} "''${pin_args[@]}" "$@"
+          ''}
         '';
       };
     in
@@ -89,7 +102,12 @@ delib.module {
       services.avahi = {
         enable = true;
         openFirewall = true;
-        settings.publish.disable-publishing = false;
+        # libdns_sd compat (used by UxPlay's DNSServiceRegister) publishes as a
+        # "user service"; without this avahi refuses it (kDNSServiceErr_Unknown).
+        publish = {
+          enable = true;
+          userServices = true;
+        };
       };
 
       networking.firewall = {
