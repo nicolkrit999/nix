@@ -56,6 +56,7 @@ delib.module {
       "--no-cache"
       "--profile=low-latency"
       "--untimed"
+      "--hwdec=auto"
     ];
     onTop = delib.boolOption false;
     startTimeout = lib.mkOption {
