@@ -73,6 +73,7 @@ let
     (src + "/modules/common/programs/agent-reach.nix")
     (src + "/modules/common/programs/headroom.nix")
     (src + "/modules/common/programs/herdr.nix")
+    (src + "/modules/common/programs/uxplay.nix")
     (src + "/modules/common/programs/zen-browser.nix")
     (src + "/users/krit/common/programs/gui-programs/zen-browser/zen-browser.nix")
     (src + "/users/krit/common/programs/claude-code/claude-code-wrappers.nix")

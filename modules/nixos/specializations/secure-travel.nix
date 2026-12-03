@@ -115,6 +115,7 @@ delib.module {
           codex.enable = lib.mkForce false; # External API calls
           google-antigravity.enable = lib.mkForce false; # AI agent IDE, external API calls
           headroom.enable = lib.mkForce false; # Proxy for external API calls
+          uxplay.enable = lib.mkForce false; # Inbound AirPlay receiver
           herdr.enable = lib.mkForce false; # AI agent multiplexer
           nix-alien.enable = lib.mkForce false; # Same concern
           nix-ld.enable = lib.mkForce false; # Allows unpatched binaries

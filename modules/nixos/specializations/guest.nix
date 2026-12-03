@@ -84,6 +84,7 @@ delib.module {
           nix-alien.enable = lib.mkForce false;
           nix-ld.enable = lib.mkForce false;
           noctalia.enable = lib.mkForce false;
+          uxplay.enable = lib.mkForce false;
         };
         services = {
           coffee.enable = lib.mkForce false;

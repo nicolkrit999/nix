@@ -53,6 +53,7 @@ delib.module {
           mango.enable = lib.mkForce false;
           niri.enable = lib.mkForce false;
           noctalia.enable = lib.mkForce false;
+          uxplay.enable = lib.mkForce false;
         };
       };
 

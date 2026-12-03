@@ -345,6 +345,10 @@ delib.host {
         };
 
         tmux.enable = true;
+        uxplay = {
+          enable = true;
+          deviceId = "02:75:78:70:6c:01";
+        };
 
         appimages = {
           enable = true;

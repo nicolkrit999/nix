@@ -2,6 +2,7 @@
 , inputs
 , pkgs
 , lib
+, config
 , ...
 }:
 let
@@ -16,6 +17,7 @@ delib.module {
     extraExtensions = listOfOption lib.types.package [ ];
     extraRayCastExtensions = listOfOption lib.types.attrs [ ];
     extraPackages = listOfOption lib.types.package [ ];
+    restartOnRebuild = boolOption true;
   };
 
   nixos.always = { cfg, ... }: {
@@ -26,14 +28,36 @@ delib.module {
     };
   };
 
-  nixos.ifEnabled = { myconfig, ... }: {
-    users.groups.vicinae-input = { };
-    users.users.${myconfig.constants.user}.extraGroups = [ "vicinae-input" ];
-    security.wrappers.vicinae-input-server = {
-      group = lib.mkForce "vicinae-input";
-      permissions = "u+rx,g+x";
+  nixos.ifEnabled = { cfg, myconfig, ... }:
+    let
+      user = myconfig.constants.user;
+    in
+    {
+      users.groups.vicinae-input = { };
+      users.users.${user}.extraGroups = [ "vicinae-input" ];
+      security.wrappers.vicinae-input-server = {
+        group = lib.mkForce "vicinae-input";
+        permissions = "u+rx,g+x";
+      };
+
+      # Re-runs after switch when the system or HM package set changes, so new launcher entries show up.
+      systemd.services.vicinae-restart-on-rebuild = lib.mkIf cfg.restartOnRebuild {
+        wantedBy = [ "multi-user.target" ];
+        after = [ "systemd-user-sessions.service" ];
+        restartTriggers = [ config.system.path ]
+          ++ lib.optional (config.home-manager.users ? ${user}) config.home-manager.users.${user}.home.path;
+        path = [ pkgs.systemd pkgs.coreutils ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          uid=$(id -u ${lib.escapeShellArg user}) || exit 0
+          [ -d "/run/user/$uid" ] || exit 0
+          timeout 20 systemctl --user --machine=${lib.escapeShellArg user}@.host try-restart vicinae.service || true
+        '';
+      };
     };
-  };
 
   home.always = { ... }: {
     imports = [ inputs.vicinae.homeManagerModules.default ];
