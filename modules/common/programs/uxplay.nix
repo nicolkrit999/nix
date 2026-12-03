@@ -67,6 +67,18 @@ delib.module {
     in
     {
       home.packages = [ pkgs.uxplay uxplay-mirror ];
+
+      # Launcher entry (vicinae etc.); Linux only, macOS has no XDG desktop entries.
+      xdg.desktopEntries = lib.mkIf pkgs.stdenv.isLinux {
+        uxplay-mirror = {
+          name = "UxPlay Mirror";
+          comment = "AirPlay screen mirroring receiver for iPhone/iPad";
+          exec = "uxplay-mirror";
+          icon = "video-display";
+          terminal = false;
+          categories = [ "AudioVideo" "Video" "Network" ];
+        };
+      };
     };
 
   nixos.ifEnabled = { cfg, ... }:
