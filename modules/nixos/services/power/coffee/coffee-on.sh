@@ -85,7 +85,7 @@ fi
 if ((lock_ok)); then
   bid=$(boot_id)
   linger=$(linger_state)
-  # The marker proves coffee enabled linger, across reboots too (linger can be persisted).
+  # The marker proves coffee enabled linger, across reboots too if linger survives.
   # It is stale only when linger is no longer yes.
   if [[ -f $LINGER_MARKER && $linger != yes ]]; then
     rm -f "$LINGER_MARKER"

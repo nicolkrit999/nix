@@ -11,9 +11,8 @@ delib.host {
 
     fileSystems."/home".neededForBoot = true;
 
-    environment.persistence."/persist".directories = [
-      "/var/lib/systemd/linger"
-    ];
+    # Do NOT persist /var/lib/systemd/linger: a pre-login user manager starts an early
+    # passwordless gnome-keyring-daemon that breaks the login-keyring unlock.
 
     imports = [
       (import ../../templates/installer/hardware-select.nix {

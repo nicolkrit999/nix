@@ -12,7 +12,7 @@ COFFEE_USER=${COFFEE_USER:-${USER:-$(id -un)}}
 COFFEE_STATE_DIR=${COFFEE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/coffee}
 COFFEE_TRIES=${COFFEE_TRIES:-15}
 COFFEE_POLL=${COFFEE_POLL:-0.2}
-# Exists only while coffee-on enabled linger; survives reboots because linger itself may be persisted.
+# Exists only while coffee-on enabled linger; may survive a reboot if linger itself does.
 LINGER_MARKER="$COFFEE_STATE_DIR/linger-by-coffee"
 HYPRIDLE_RECORD="$COFFEE_STATE_DIR/hypridle-before"
 COSMIC_IDLE_DIR=${COFFEE_COSMIC_IDLE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/cosmic/com.system76.CosmicIdle/v1}
