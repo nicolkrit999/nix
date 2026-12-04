@@ -1,4 +1,10 @@
-{ delib, pkgs, lib, config, moduleSystem, ... }:
+{ delib
+, pkgs
+, lib
+, config
+, moduleSystem
+, ...
+}:
 delib.module {
   name = "services.tailscale";
   options = delib.moduleOptions {
@@ -13,7 +19,9 @@ delib.module {
 
   myconfig.always.services.tailscale.darwinCaskPresent =
     moduleSystem == "darwin"
-    && builtins.elem "tailscale-app" (map (c: if builtins.isString c then c else c.name) config.homebrew.casks);
+    && builtins.elem "tailscale-app" (
+      map (c: if builtins.isString c then c else c.name) config.homebrew.casks
+    );
 
   home.ifEnabled =
     { myconfig, ... }:
@@ -25,20 +33,32 @@ delib.module {
         tailscalenodeset() {
           local node
           node=$(tailscale exit-node suggest | grep -oE -m1 'exit-node=[^`[:space:]]+' | sed 's/^exit-node=//')
-          tailscale set --exit-node="$node" --exit-node-allow-lan-access=true
+          if [ -z "$node" ]; then
+            echo "failure, no exit node suggested" >&2
+            return 1
+          fi
+          if tailscale set --exit-node="$node" --exit-node-allow-lan-access=true; then
+            echo "success, exit node connected ($node)"
+          else
+            echo "failure, could not connect to exit node $node" >&2
+            return 1
+          fi
         }
 
         tailscalenoderemove() {
-          tailscale set --exit-node=
+          if tailscale set --exit-node=; then
+            echo "success, exit node disconnected"
+          else
+            echo "failure, could not disconnect exit node" >&2
+            return 1
+          fi
         }
       '';
 
       trayscaleNeeded =
         moduleSystem == "nixos"
         && (
-          myconfig.programs.hyprland.enable
-          || myconfig.programs.niri.enable
-          || myconfig.programs.mango.enable
+          myconfig.programs.hyprland.enable || myconfig.programs.niri.enable || myconfig.programs.mango.enable
         );
     in
     {
@@ -48,10 +68,25 @@ delib.module {
 
         fish.functions = lib.mkIf (currentShell == "fish") {
           tailscalenodeset = ''
-            tailscale set --exit-node=(tailscale exit-node suggest | string match -r -g 'exit-node=([^`\s]+)') --exit-node-allow-lan-access=true
+            set -l node (tailscale exit-node suggest | string match -r -g 'exit-node=([^`\s]+)')
+            if test -z "$node"
+              echo "failure, no exit node suggested" >&2
+              return 1
+            end
+            if tailscale set --exit-node=$node --exit-node-allow-lan-access=true
+              echo "success, exit node connected ($node)"
+            else
+              echo "failure, could not connect to exit node $node" >&2
+              return 1
+            end
           '';
           tailscalenoderemove = ''
-            tailscale set --exit-node=
+            if tailscale set --exit-node=
+              echo "success, exit node disconnected"
+            else
+              echo "failure, could not disconnect exit node" >&2
+              return 1
+            end
           '';
         };
       };
