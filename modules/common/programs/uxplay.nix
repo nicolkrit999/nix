@@ -104,9 +104,10 @@ delib.module {
         openFirewall = true;
         # libdns_sd compat (used by UxPlay's DNSServiceRegister) publishes as a
         # "user service"; without this avahi refuses it (kDNSServiceErr_Unknown).
-        publish = {
-          enable = true;
-          userServices = true;
+        settings.publish = {
+          disable-publishing = false;
+          disable-user-service-publishing = false;
+          publish-addresses = true;
         };
       };
 
