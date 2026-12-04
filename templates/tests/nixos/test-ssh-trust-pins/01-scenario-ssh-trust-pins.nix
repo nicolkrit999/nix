@@ -112,7 +112,7 @@ let
         bd = hmAliases.build-laptop-with-desktop or "";
         bt = hmAliases.swboot-laptop-with-desktop or "";
         pre = verb: "cd ~/${cfg.myconfig.constants.flakeDir} && git add -A && nh os ${verb} ";
-        flags = "--hostname nixos-laptop --build-host ${user}@nixos-desktop";
+        flags = "--hostname nixos-laptop --build-host ${user}@nixos-desktop; ssh ${user}@nixos-desktop \"sh -c '[ -L ~/result ] && readlink ~/result | grep -q ^/nix/store/ && rm -f ~/result; true'\"";
       in
       expect "remote-build"
         (if isLaptop

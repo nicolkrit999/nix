@@ -62,7 +62,13 @@ delib.module {
       hostType = n: myconfig.hosts.${n}.type;
       builders = lib.filter (n: hostType n == "desktop") peers;
       flakeDir = "~/${myconfig.constants.flakeDir}";
-      remoteBuild = verb: "cd ${flakeDir} && git add -A && nh os ${verb} ${flakeDir} --hostname ${myconfig.constants.hostname} --build-host ${peerUser myconfig (lib.head builders)}@${lib.head builders}";
+      # nh's remote build leaves a stray ~/result on the build host. Removed with `;` so it also runs on failure (alias exit status becomes ssh's, accepted). Only a symlink into /nix/store is deleted; run via sh -c because the remote login shell may be fish, and kept free of $ and inner quotes so every shell layer passes it through.
+      remoteBuild = verb:
+        let
+          buildHost = "${peerUser myconfig (lib.head builders)}@${lib.head builders}";
+          cleanup = "[ -L ~/result ] && readlink ~/result | grep -q ^/nix/store/ && rm -f ~/result; true";
+        in
+        "cd ${flakeDir} && git add -A && nh os ${verb} ${flakeDir} --hostname ${myconfig.constants.hostname} --build-host ${buildHost}; ssh ${buildHost} \"sh -c '${cleanup}'\"";
       buildAliases = lib.optionalAttrs
         (hostType myconfig.constants.hostname == "laptop" && builders != [ ] && myconfig.nh.enable)
         {
