@@ -11,9 +11,9 @@ delib.module {
     environment.persistence."/persist" = {
       hideMounts = true; # Remove mounts from commands like lsblk as they are not real separate devices, instead they are bind mounts to the same root filesystem
 
+      # /var/tmp must NOT be persisted: scratch space keeps stale build leftovers, temp files and locks across reboots
       directories = [
         "/etc/NetworkManager/system-connections"
-        "/etc/nixos"
         "/etc/ssh"
         "/var/cache/fscache"
         "/var/db/sudo/lectured"
@@ -25,13 +25,11 @@ delib.module {
         "/var/lib/nixos"
         "/var/lib/power-profiles-daemon"
         "/var/lib/sddm"
-        "/var/lib/snapper"
         "/var/lib/systemd/backlight"
         "/var/lib/systemd/rfkill"
         "/var/lib/systemd/timers"
         "/var/lib/systemd/timesync"
         "/var/lib/tailscale"
-        "/var/tmp"
       ];
 
       files = [

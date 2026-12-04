@@ -63,7 +63,6 @@ If you are moving from a standard installation to an Impermanent one, you must m
 
 Run these commands to sync the existing data to the persist point
 - Double check with an ls or similar that the data you need is actually there
-- `/var/tmp` is not needed to be synced the first time
 
 ```bash
 # 1. Ensure /persist is mounted (Auto-handled if using the 'impermanence' disko profile)
@@ -79,8 +78,6 @@ sudo mkdir -p /persist/var/cache/
 
 # 2. Copy the mandatory system files
 sudo rsync -a /etc/machine-id /persist/etc/ || true
-
-sudo rsync -a /etc/nixos /persist/etc/ || true
 
 sudo rsync -a /var/cache/fscache /persist/var/cache/ || true
 
@@ -105,7 +102,6 @@ sudo rsync -a /var/db/sudo/lectured /persist/var/db/sudo/ || true
 sudo rsync -a /var/lib/flatpak /persist/var/lib/ || true
 sudo rsync -a /var/lib/docker /persist/var/lib/ || true
 sudo rsync -a /var/lib/containers /persist/var/lib/ || true
-sudo rsync -a /var/lib/snapper /persist/var/lib/ || true
 ```
 ---
 
@@ -114,9 +110,6 @@ sudo rsync -a /var/lib/snapper /persist/var/lib/ || true
 ### **Directories**
 
 
-**`/etc/nixos`**: Stores your NixOS configuration files and flakes so you can rebuild your system after a reboot.
-
- 
 **`/etc/NetworkManager/system-connections`**: Saves your Wi-Fi passwords and wired network profiles.
  
 **`/etc/ssh`**: Stores permanent SSH host keys; essential for system identity and decrypting SOPS secrets before login.
@@ -140,9 +133,6 @@ sudo rsync -a /var/lib/snapper /persist/var/lib/ || true
 **`/var/db/sudo/lectured`**: Remembers if you have already seen the "first-time" sudo warning message.
 
  
-**`/var/tmp`**: Stores temporary files that need to survive a reboot, unlike `/tmp` which is usually cleared.
-
-
 **`/var/lib/sddm`**: Maintains state for the SDDM display manager, such as your last selected user or theme.
 
 
@@ -152,9 +142,6 @@ sudo rsync -a /var/lib/snapper /persist/var/lib/ || true
 
 
 **`/var/lib/containers`**: Maintains state for Podman containers and images.
-
-
-**`/var/lib/snapper`**: Keeps snapper's state (snapshot configs and metadata) across reboots.
 
 
 **`/var/lib/systemd/backlight`**: Remembers the screen brightness across reboots.
