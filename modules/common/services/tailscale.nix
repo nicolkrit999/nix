@@ -30,6 +30,15 @@ delib.module {
 
       posixHelpers = ''
         # TAILSCALE EXIT-NODE HELPERS
+        # Human label for an exit node DNS name: "Germany, Frankfurt (de-fra-wg-103)".
+        # Nodes without location data (non-Mullvad) fall back to their hostname.
+        _tailscalenodelabel() {
+          local label
+          label=$(tailscale status --json | ${lib.getExe pkgs.jq} -r --arg n "$1" '.Peer[] | select(.DNSName == $n) | if .Location then "\(.Location.Country), \(.Location.City) (\(.HostName))" else .HostName end' | head -n1)
+          [ -n "$label" ] || label=$1
+          echo "$label"
+        }
+
         tailscalenodeset() {
           local node
           node=$(tailscale exit-node suggest | grep -oE -m1 'exit-node=[^`[:space:]]+' | sed 's/^exit-node=//')
@@ -38,9 +47,9 @@ delib.module {
             return 1
           fi
           if tailscale set --exit-node="$node" --exit-node-allow-lan-access=true; then
-            echo "success, exit node connected ($node)"
+            echo "success, exit node connected: $(_tailscalenodelabel "$node")"
           else
-            echo "failure, could not connect to exit node $node" >&2
+            echo "failure, could not connect to exit node $(_tailscalenodelabel "$node")" >&2
             return 1
           fi
         }
@@ -67,6 +76,11 @@ delib.module {
         bash.initExtra = lib.mkIf (currentShell == "bash") (lib.mkAfter posixHelpers);
 
         fish.functions = lib.mkIf (currentShell == "fish") {
+          _tailscalenodelabel = ''
+            set -l label (tailscale status --json | ${lib.getExe pkgs.jq} -r --arg n $argv[1] '.Peer[] | select(.DNSName == $n) | if .Location then "\(.Location.Country), \(.Location.City) (\(.HostName))" else .HostName end' | head -n1)
+            test -n "$label"; or set label $argv[1]
+            echo $label
+          '';
           tailscalenodeset = ''
             set -l node (tailscale exit-node suggest | string match -r -g 'exit-node=([^`\s]+)')
             if test -z "$node"
@@ -74,9 +88,9 @@ delib.module {
               return 1
             end
             if tailscale set --exit-node=$node --exit-node-allow-lan-access=true
-              echo "success, exit node connected ($node)"
+              echo "success, exit node connected: "(_tailscalenodelabel $node)
             else
-              echo "failure, could not connect to exit node $node" >&2
+              echo "failure, could not connect to exit node "(_tailscalenodelabel $node) >&2
               return 1
             end
           '';
