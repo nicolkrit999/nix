@@ -2,7 +2,7 @@ name: "Update Flake Lockfile"
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 4 * * 5" # Runs every Friday at 04:00 UTC
+    - cron: "23 20 * * 4" # Thursday 20:23 UTC (21:23 CET). GitHub delays this cron by ~7-9 h, so the PR lands Friday early morning
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

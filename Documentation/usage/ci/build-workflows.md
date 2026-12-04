@@ -60,8 +60,10 @@ Caches: **`krit-nixos`** on Cachix (`CACHIX_NAME`, workflow-level env in both bu
 
 Triggers for the two build workflows are identical: `push` on `develop` and
 `main`, `pull_request` (any branch), `workflow_dispatch`, and `schedule` at
-`0 5 * * 5` (Fridays 05:00 UTC). `update-flake.yml` runs `0 4 * * 5` - an hour
-earlier, so the bump PR exists before the weekly builds. `tests-nixos.yml` and
+`0 5 * * 5` (Fridays 05:00 UTC). `update-flake.yml` runs `23 20 * * 4` (Thursdays 20:23 UTC) - GitHub
+delays this cron by roughly 7-9 h (observed Nov 2026: runs started 11:48-13:28 UTC for a
+04:00 UTC cron), so the evening slot is what gets the bump PR ready by late Friday
+morning, around the time of the weekly builds. `tests-nixos.yml` and
 `tests-darwin.yml` use the same push/pull_request/`workflow_dispatch` triggers
 with a Monday `0 6 * * 1` schedule; `check-workflows.yml` has its own path
 filters (§8).
@@ -744,7 +746,7 @@ Automation cannot resolve these. If one is blocking, it needs the repo owner.
 |---|---|---|
 | Cancelling a workflow run | The session token has no `actions: write`; `POST /actions/runs/:id/cancel` returns **403**. | Cancel from the Actions tab. |
 | **Triggering any `workflow_dispatch`** | Same missing permission: `POST /actions/workflows/:id/dispatches` returns **403**. An automated session cannot start `update-flake.yml`, nor manually dispatch `build.yml` / `build-darwin.yml` against a branch. | Actions tab → pick the workflow → **Run workflow**. |
-| Producing a `flake.lock` bump by hand | There is no Nix in the session container, so `nix flake update` cannot be run locally either. Combined with the row above, a flake bump is entirely owner-or-schedule driven. | Run **Update Flake Lockfile** from the Actions tab, or wait for the Friday 04:00 UTC cron. |
+| Producing a `flake.lock` bump by hand | There is no Nix in the session container, so `nix flake update` cannot be run locally either. Combined with the row above, a flake bump is entirely owner-or-schedule driven. | Run **Update Flake Lockfile** from the Actions tab, or wait for the Thursday 20:23 UTC cron (it actually starts in the early hours of Friday). |
 | Rotating `CACHIX_AUTH_TOKEN` or the Discord webhook secrets | Repository secrets are write-only to CI and unreadable from a session. | Update under Settings → Secrets. |
 | Cachix storage running out | The cache's quota is an account-level setting. | Raise the plan, or `cachix gc`. |
 | Widening the CI → NAS access | CI reaches the NAS only as an ephemeral `tag:ci` node, limited by the tailnet policy (portainer-templates `tailscale-policy.hujson`) to **tcp:8081 (Attic) on one IP**, with a push-only token for the `krit-nix` cache (2026-12-01 decision, supersedes "CI is not on the tailnet"). Do not add other grants, ssh or subnet access for `tag:ci`. | Policy changes go through that repo. |
@@ -895,8 +897,7 @@ compiles nothing**, and Nix never fires the post-build hook for a substituted pa
 
 The workflows now work well enough that the property cannot be observed on a healthy
 run. It can only be seen when something genuinely has to build - i.e. after a real
-cache miss, which in practice means a `flake.lock` bump. **The Friday 05:00 UTC
-update-flake cron is exactly that event**, and the summary step means the numbers
+cache miss, which in practice means a `flake.lock` bump. **The update-flake cron (Thursday 20:23 UTC) is exactly that event**, and the summary step means the numbers
 will be captured automatically when it happens. Do not chase this by hand again;
 read the summary line after the next dependency bump.
 
