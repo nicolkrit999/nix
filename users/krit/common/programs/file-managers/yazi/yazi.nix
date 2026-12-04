@@ -501,7 +501,12 @@ delib.module {
             ];
           };
 
-          pick.open_title = "Menu";
+          pick = {
+            open_title = "Menu";
+            open_origin = "hovered";
+            # (x, y, width, height), anchored just below the hovered file (yazi default is [0 1 50 7])
+            open_offset = [ 0 1 70 16 ];
+          };
 
           open = {
             rules = map (rule: if builtins.isList rule.use then rule // { use = withOpenWith rule.use; } else rule) [
