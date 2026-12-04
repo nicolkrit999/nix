@@ -42,6 +42,12 @@ let
       ${name} = { sopsFile = commonSecrets; inherit owner; };
     };
 
+  # Declared only once the key exists in the yaml, so hosts and builds without it keep evaluating.
+  mkVirustotalSecret = owner:
+    lib.optionalAttrs (lib.hasInfix "virustotal_api_key:" commonSecretsText) {
+      virustotal_api_key = { sopsFile = commonSecrets; } // lib.optionalAttrs (owner != null) { inherit owner; };
+    };
+
   cfImageSecretNames = [ "cf_account_id" "cf_api_token" ];
 
   mkCfImageSecrets = owner: personal:
@@ -110,7 +116,7 @@ delib.module {
           sopsFile = commonSecrets;
           owner = user;
         };
-      } // mkZapfastGiphySecret user myconfig.programs.zapfast) // mkClaudeMcpSecrets user myconfig.krit.programs.claude-code-personal
+      } // mkZapfastGiphySecret user myconfig.programs.zapfast // mkVirustotalSecret user) // mkClaudeMcpSecrets user myconfig.krit.programs.claude-code-personal
         // mkCfImageSecrets user myconfig.krit.programs.claude-code-personal;
     };
 
@@ -133,7 +139,8 @@ delib.module {
           path = "${homeDir}/.ssh/id_school.pub";
         };
       } // mkClaudeMcpSecrets user myconfig.krit.programs.claude-code-personal
-        // mkCfImageSecrets user myconfig.krit.programs.claude-code-personal;
+        // mkCfImageSecrets user myconfig.krit.programs.claude-code-personal
+        // mkVirustotalSecret user;
     };
 
   home.ifEnabled =
@@ -165,7 +172,8 @@ delib.module {
             github_general_ssh_pub.path = "${config.home.homeDirectory}/.ssh/id_github.pub";
             github_general_ssh_key.path = "${config.home.homeDirectory}/.ssh/id_github";
           } // mkGatewaySecrets config.home.homeDirectory null // mkClaudeMcpSecrets null myconfig.krit.programs.claude-code-personal
-          // mkCfImageSecrets null myconfig.krit.programs.claude-code-personal;
+          // mkCfImageSecrets null myconfig.krit.programs.claude-code-personal
+          // mkVirustotalSecret null;
         };
       })
     ];

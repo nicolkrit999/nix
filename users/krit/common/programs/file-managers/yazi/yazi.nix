@@ -2,6 +2,7 @@
 , pkgs
 , lib
 , moduleSystem
+, config
 , ...
 }:
 delib.module {
@@ -42,6 +43,7 @@ delib.module {
 
       # Misc
       trash-cli
+      vt-cli
     ]
     ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ xdg-utils ];
   };
@@ -161,10 +163,92 @@ delib.module {
           tailscale file cp -- "$@" "$host:"
         '';
       };
+      # Terminal-only VirusTotal check. API key: $VT_APIKEY, $VT_APIKEY_FILE or ~/.vt.toml (`vt init`).
+      # Without a key it opens the web report for the file hash (a never-seen file shows VirusTotal's upload page).
+      yaziVirustotal = pkgs.writeShellApplication {
+        name = "yazi-virustotal";
+        runtimeInputs = with pkgs; [ coreutils jq vt-cli ] ++ lib.optional isLinux xdg-utils;
+        text = ''
+          # Start and end with a cleared terminal (incl. scrollback) so back-to-back scans stay readable.
+          wipe() { printf '\033[H\033[2J\033[3J'; }
+          wipe
+          trap wipe EXIT
+          pause() { read -r -p "Press Enter to close" _ || true; }
+
+          if [ $# -lt 1 ] || [ ! -f "$1" ]; then
+            echo "yazi-virustotal: not a regular file: ''${1:-}" >&2
+            pause
+            exit 1
+          fi
+          file=$1
+          hash=$(sha256sum -- "$file" | cut -d' ' -f1)
+          echo "File:   $file"
+          echo "SHA256: $hash"
+
+          key=''${VT_APIKEY:-}
+          if [ -z "$key" ] && [ -n "''${VT_APIKEY_FILE:-}" ] && [ -r "$VT_APIKEY_FILE" ]; then
+            key=$(tr -d '[:space:]' < "$VT_APIKEY_FILE")
+          fi
+          args=()
+          if [ -n "$key" ]; then
+            args+=(--apikey "$key")
+          elif [ ! -r "$HOME/.vt.toml" ]; then
+            echo "No VirusTotal API key (VT_APIKEY / VT_APIKEY_FILE / ~/.vt.toml): opening the website."
+            ${if isDarwin then "open" else "xdg-open"} "https://www.virustotal.com/gui/file/$hash" >/dev/null 2>&1 || true
+            exit 0
+          fi
+
+          report() {
+            vt file "$hash" "''${args[@]}" --format json 2>/dev/null | jq -r '
+              .[0] as $f
+              | ($f.last_analysis_stats // {}) as $s
+              | "Verdict: \($s.malicious // 0) malicious, \($s.suspicious // 0) suspicious, \($s.harmless // 0) harmless, \($s.undetected // 0) undetected",
+                ($f.popular_threat_classification.suggested_threat_label // empty | "Label:   \(.)"),
+                ($f.last_analysis_results // {} | to_entries
+                  | map(select(.value.category == "malicious" or .value.category == "suspicious"))
+                  | .[] | "  \(.key): \(.value.result // .value.category)"),
+                "Report:  https://www.virustotal.com/gui/file/\($f.sha256 // "")"'
+          }
+
+          if ! out=$(report) || [ -z "$out" ]; then
+            echo "VirusTotal does not know this file yet."
+            read -r -p "Upload it for analysis (it becomes visible to VirusTotal customers)? [y/N] " ans || ans=n
+            case "$ans" in
+              y | Y) ;;
+              *) pause; exit 0 ;;
+            esac
+            echo "Uploading and waiting for the analysis (up to 5 minutes)..."
+            log=$(mktemp)
+            if timeout 300 vt scan file "$file" "''${args[@]}" --wait --format json >"$log" 2>&1; then
+              echo "Analysis finished."
+            else
+              echo "vt scan did not finish cleanly (timeout, bad key or quota). Its output:"
+              cat "$log"
+            fi
+            rm -f "$log"
+            out=$(report) || out=""
+            if [ -z "$out" ]; then
+              out="No result yet. Check later: https://www.virustotal.com/gui/file/$hash"
+            fi
+          fi
+          printf '%s\n' "$out"
+          pause
+        '';
+      };
+      # Declared by krit.commonSopsSecrets only when the key exists in the yaml.
+      vtKeyFile = lib.attrByPath [ "sops" "secrets" "virustotal_api_key" "path" ] null config;
+      virustotalRun =
+        if vtKeyFile == null then
+          "${lib.getExe yaziVirustotal} %s1"
+        else
+          "env VT_APIKEY_FILE=${lib.escapeShellArg vtKeyFile} ${lib.getExe yaziVirustotal} %s1";
+      # Menu order after the first opener: open-with, copy, paste, localsend, taildrop, virustotal,
+      # then the rest of the rule's own openers (Show EXIF, Reveal).
       openWithUse = lib.optionals isLinux [ "open-with" "copy" "paste" ]
         ++ lib.optional hasLocalsend "localsend"
-        ++ lib.optional hasTailscale "taildrop";
-      # open-with, copy and paste go after the first opener: Enter/o stays first
+        ++ lib.optional hasTailscale "taildrop"
+        ++ [ "virustotal" ];
+      # these go after the first opener: Enter/o stays first
       withOpenWith = use: if use == [ ] then use else [ (lib.head use) ] ++ openWithUse ++ lib.tail use;
     in
     {
@@ -314,6 +398,12 @@ delib.module {
 
             reveal = [
               {
+                run = ''clear; exiftool %s1; echo "Press enter to exit"; read _'';
+                desc = "Show EXIF";
+                block = true;
+                for = "unix";
+              }
+              {
                 run = "xdg-open %d1";
                 desc = "Reveal";
                 for = "linux";
@@ -322,12 +412,6 @@ delib.module {
                 run = "open -R %s1";
                 desc = "Reveal";
                 for = "macos";
-              }
-              {
-                run = ''clear; exiftool %s1; echo "Press enter to exit"; read _'';
-                desc = "Show EXIF";
-                block = true;
-                for = "unix";
               }
             ];
 
@@ -383,6 +467,16 @@ delib.module {
               {
                 run = "ya emit paste";
                 desc = "Paste";
+              }
+            ];
+          }
+          // {
+            virustotal = [
+              {
+                run = virustotalRun;
+                desc = "Scan with VirusTotal";
+                block = true;
+                for = "unix";
               }
             ];
           }

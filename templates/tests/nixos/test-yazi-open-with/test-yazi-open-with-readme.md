@@ -24,7 +24,7 @@ One flake eval of three small configs plus two `nix build`s: the helper (a `writ
 
 `01-scenario-yazi-open-with.nix` loads the real flake and builds three configurations, none of them a real host, with only `myconfig.krit.programs.yazi.enable` forced on (which hosts enable yazi is never asserted): the `template-host-minimal` NixOS host (Linux), the minimal Darwin fixture from `templates/tests/lib/fixture-host-darwin.nix` (Darwin, evaluated from Linux; loads just the yazi modules, stylix-darwin for the theme colours and the NAS identity module for `mountRoot`) and the standalone home `krit@template-host-minimal` (home-manager `moduleSystem == "home"`, Linux). It exposes one `"ok"` / `"FAIL: ..."` string per check plus the derivation path of the helper, taken from the string context of the opener's `run` (so the test builds exactly what the config would run), the `run` string itself and the derivation of the configured `programs.yazi.package`.
 
-The use lists are asserted against literal expectations: the pre-change lists per rule position (so the first opener, which Enter and `o` run, cannot drift) and the same lists with `open-with` inserted once at index 1. The `vfs/{absent,stale}` rule has a string `use` and must stay untouched. Existing opener definitions must be identical on Linux and Darwin, so adding the entry cannot have altered one. The Darwin config must not carry the entry and its settings must not reference the helper, `gtk` or `glib` store paths (string-context scan); the Linux config must (control that the scan can see them). The standalone home build is Linux, so it carries the entry too.
+The use lists are asserted against literal expectations: the pre-change lists per rule position (so the first opener, which Enter and `o` run, cannot drift) and the same lists with `open-with copy paste` (Linux only) and then `virustotal` (both platforms) inserted right after the first opener, before the rule's own remaining openers; Darwin gets only `virustotal` at index 1. A shape check pins the `virustotal` opener ("Scan with VirusTotal", `for = "unix"`, run `<yazi-virustotal> %s1`, optionally prefixed with `env VT_APIKEY_FILE=<path> ` once the sops secret `virustotal_api_key` is declared) on Linux, Darwin and the standalone home. The `vfs/{absent,stale}` rule has a string `use` and must stay untouched. Existing opener definitions (other than `virustotal`, whose run path differs per platform) must be identical on Linux and Darwin, so adding the entry cannot have altered one. The Darwin config must not carry the `open-with` entry and its settings must not reference the helper, `gtk` or `glib` store paths (string-context scan); the Linux config must (control that the scan can see them). The standalone home build is Linux, so it carries the entry too.
 
 `check-nixos-yazi-open-with.sh` builds the helper, deletes only its `export PATH=` line (so the stubs on `PATH` win) and runs the otherwise unmodified script in a scratch directory. The stubs: `gio info` prints the MIME type from `STUB_MIME` only if the file exists, `gio mime` prints a canned listing and records `LC_ALL`, `fzf` saves its stdin and arguments and answers with a canned pick (`pick:N`, Esc, no match, empty), `gtk-launch` records its arguments one per `<>` pair. The canned listing has the default app in the middle of the registered list, duplicates between "Registered" and "Recommended" and two Flatpak-style ids.
 
@@ -55,9 +55,9 @@ Controls: eval side, a planted `open-with` appended last or placed first, the ol
 | check-linux-pick-title-menu | `pick.open_title == "Menu"` on Linux |
 | check-linux-open-with-opener-shape | one `open-with` opener: desc `Open with`, `block = true`, `for = "linux"`, run is `<store>/bin/yazi-open-with %s1` (yazi placeholder, unquoted) |
 | check-linux-open-with-run-is-single-helper-closure | the opener settings reference exactly one `yazi-open-with` derivation |
-| check-linux-existing-openers-kept | opener names are `download edit extract open play reveal trash` plus `open-with` |
-| check-linux-existing-openers-identical-to-darwin | all openers except `open-with` equal the Darwin ones |
-| check-linux-open-rules-have-open-with-second | every list-valued `use` equals its literal old list with `open-with` inserted at index 1 (second; before `reveal` / `trash`); the vfs rule is the plain string `download`; 12 rules |
+| check-linux-existing-openers-kept | opener names are `download edit extract open play reveal trash` plus `virustotal` and `open-with` |
+| check-linux-existing-openers-identical-to-darwin | all openers except `open-with` and `virustotal` (its run path differs per platform) equal the Darwin ones |
+| check-linux-open-rules-have-open-with-second | every list-valued `use` equals its literal old list with `open-with copy paste virustotal` inserted after the first opener (before `reveal` / `trash`); the vfs rule is the plain string `download`; 12 rules |
 | check-linux-first-opener-unchanged | first opener per rule is `open edit open play extract edit edit edit download edit open open` |
 | check-linux-catch-all-rule-last | the last rule is the `*` catch-all |
 | check-linux-every-used-opener-resolves | every name in any `use` is a defined opener |
@@ -69,9 +69,11 @@ Controls: eval side, a planted `open-with` appended last or placed first, the ol
 | check-control-goto-twin-differs-from-default | the twin really differs from the default (11 vs 9 chords), so the unchanged-by-default checks can fail |
 | check-control-goto-extractor-flags-a-changed-run | the chord extractor reads a planted `gc` with another command and ignores non-`g` bindings |
 | check-standalone-home-has-open-with | standalone home (Linux): opener shape, use lists and the "Menu" title |
+| check-virustotal-opener-on-linux-and-darwin | Linux, Darwin and the standalone home define one `virustotal` opener ("Scan with VirusTotal", `for = "unix"`) whose run is the `yazi-virustotal` store binary with `%s1`, plain or prefixed with `env VT_APIKEY_FILE=<path> ` |
+| check-control-virustotal-shape-rejects-other-run | the shape check rejects a foreign run string (plain or env-prefixed) and a missing opener |
 | check-darwin-pick-title-menu | `pick.open_title == "Menu"` on Darwin |
-| check-darwin-no-open-with-opener | Darwin opener names are exactly the seven existing ones |
-| check-darwin-rules-unchanged | Darwin use lists equal the literal old lists |
+| check-darwin-no-open-with-opener | Darwin opener names are exactly the seven existing ones plus `virustotal` (no `open-with`) |
+| check-darwin-rules-unchanged | Darwin use lists equal the old lists with `virustotal` inserted at index 1 |
 | check-darwin-settings-do-not-reference-linux-helper | no `yazi-open-with` / `gtk` / `glib` in the string context of the Darwin settings |
 | check-darwin-every-used-opener-resolves | every Darwin `use` name is a defined opener |
 | check-darwin-keymap-leaves-O-alone | same as Linux |
@@ -79,6 +81,7 @@ Controls: eval side, a planted `open-with` appended last or placed first, the ol
 | check-control-lint-flags-open-with-last | the use-list lint rejects `open-with` appended last |
 | check-control-lint-flags-open-with-first | the lint and the first-opener literal reject `open-with` as the first opener |
 | check-control-old-desc-rejected | the desc check rejects the old `Open with...` |
+| check-control-lint-flags-virustotal-before-open-with | the use-list lint rejects `virustotal` placed before `open-with` |
 | check-control-lint-flags-missing-open-with | the lint rejects a rule without `open-with` |
 | check-control-lint-flags-changed-first-opener | the lint and the first-opener literal reject a swapped first opener |
 | check-control-lint-flags-download-rule-touched | the lint rejects `open-with` on the vfs download rule |

@@ -50,21 +50,24 @@ let
     [ "open" "reveal" ]
   ];
   expectedLinux = [
-    [ "open" "open-with" "copy" "paste" "reveal" ]
-    [ "edit" "open-with" "copy" "paste" "reveal" ]
-    [ "open" "open-with" "copy" "paste" "reveal" ]
-    [ "play" "open-with" "copy" "paste" "reveal" ]
-    [ "extract" "open-with" "copy" "paste" "reveal" ]
-    [ "edit" "open-with" "copy" "paste" "reveal" ]
-    [ "edit" "open-with" "copy" "paste" "reveal" ]
-    [ "edit" "open-with" "copy" "paste" "reveal" ]
+    [ "open" "open-with" "copy" "paste" "virustotal" "reveal" ]
+    [ "edit" "open-with" "copy" "paste" "virustotal" "reveal" ]
+    [ "open" "open-with" "copy" "paste" "virustotal" "reveal" ]
+    [ "play" "open-with" "copy" "paste" "virustotal" "reveal" ]
+    [ "extract" "open-with" "copy" "paste" "virustotal" "reveal" ]
+    [ "edit" "open-with" "copy" "paste" "virustotal" "reveal" ]
+    [ "edit" "open-with" "copy" "paste" "virustotal" "reveal" ]
+    [ "edit" "open-with" "copy" "paste" "virustotal" "reveal" ]
     "download"
-    [ "edit" "open-with" "copy" "paste" "reveal" ]
-    [ "open" "open-with" "copy" "paste" "trash" ]
-    [ "open" "open-with" "copy" "paste" "reveal" ]
+    [ "edit" "open-with" "copy" "paste" "virustotal" "reveal" ]
+    [ "open" "open-with" "copy" "paste" "virustotal" "trash" ]
+    [ "open" "open-with" "copy" "paste" "virustotal" "reveal" ]
   ];
+  insertVt = u: if builtins.isList u then [ (lib.head u) "virustotal" ] ++ lib.tail u else u;
+  expectedDarwin = map insertVt expectedBefore;
   expectedFirst = [ "open" "edit" "open" "play" "extract" "edit" "edit" "edit" "download" "edit" "open" "open" ];
   existingOpeners = [ "download" "edit" "extract" "open" "play" "reveal" "trash" ];
+  sansVt = lib.filterAttrs (n: _: n != "virustotal");
 
   firstOf = u: if builtins.isList u then lib.head u else u;
   rulesOf = y: y.settings.open.rules;
@@ -72,7 +75,7 @@ let
 
   useProblems = withEntry: rules:
     let
-      want = if withEntry then expectedLinux else expectedBefore;
+      want = if withEntry then expectedLinux else expectedDarwin;
       got = map (r: r.use) rules;
     in
     lib.optional (lib.length got != lib.length want) "rule count ${toString (lib.length got)} != ${toString (lib.length want)}"
@@ -123,6 +126,12 @@ let
     && (lib.head o).for == "linux"
     && runShape (runOf y);
   openWithShape = openWithShapeDesc "Open with";
+  vtShape = y:
+    let o = (openersOf y).virustotal or [ ]; in
+    lib.length o == 1
+    && (lib.head o).desc == "Scan with VirusTotal"
+    && (lib.head o).for == "unix"
+    && builtins.match "(env VT_APIKEY_FILE=('[^']+'|[^ ']+) )?/nix/store/[a-z0-9]{32}-yazi-virustotal/bin/yazi-virustotal %s1" (builtins.unsafeDiscardStringContext (lib.head o).run) != null;
   helperPathOf = run: lib.head (lib.splitString " " (builtins.unsafeDiscardStringContext run));
 
   checks = {
@@ -132,10 +141,10 @@ let
       "opener.open-with is ${show (builtins.unsafeDiscardStringContext (show (openersOf linux).open-with or null))}";
     check-linux-open-with-run-is-single-helper-closure = check (lib.length helperDrvs == 1)
       "the opener settings reference ${toString (lib.length helperDrvs)} yazi-open-with derivations, expected 1";
-    check-linux-existing-openers-kept = check (openerNames linux == lib.sort lib.lessThan (existingOpeners ++ [ "open-with" "copy" "paste" ]))
+    check-linux-existing-openers-kept = check (openerNames linux == lib.sort lib.lessThan (existingOpeners ++ [ "virustotal" "open-with" "copy" "paste" ]))
       "opener names ${show (openerNames linux)}";
     check-linux-existing-openers-identical-to-darwin = check
-      (builtins.removeAttrs (openersOf linux) [ "open-with" "copy" "paste" ] == openersOf darwin)
+      (sansVt (builtins.removeAttrs (openersOf linux) [ "open-with" "copy" "paste" ]) == sansVt (openersOf darwin))
       "an existing opener differs between linux and darwin, so the open-with change touched it";
     check-linux-open-rules-have-open-with-second = check (useProblems true (rulesOf linux) == [ ])
       "open.rules use lists: ${show (useProblems true (rulesOf linux))}";
@@ -170,9 +179,17 @@ let
       (openWithShape nas && useProblems true (rulesOf nas) == [ ] && nas.settings.pick.open_title == "Menu")
       "standalone home yazi: shape=${show (openWithShape nas)}, problems=${show (useProblems true (rulesOf nas))}, title=${show (nas.settings.pick.open_title or null)}";
 
+    check-virustotal-opener-on-linux-and-darwin = check (vtShape linux && vtShape darwin && vtShape nas)
+      "virustotal opener shape: linux=${show (vtShape linux)} darwin=${show (vtShape darwin)} standalone=${show (vtShape nas)}";
+    check-control-virustotal-shape-rejects-other-run = check
+      (!(vtShape { settings.opener.virustotal = [{ desc = "Scan with VirusTotal"; for = "unix"; run = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-other/bin/other %s1"; }]; })
+        && !(vtShape { settings.opener.virustotal = [{ desc = "Scan with VirusTotal"; for = "unix"; run = "env VT_APIKEY_FILE='/run/x' /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-other/bin/other %s1"; }]; })
+        && !(vtShape { settings.opener = { }; }))
+      "the virustotal shape check accepts a foreign run string (plain or env-prefixed) or a missing opener";
+
     check-darwin-pick-title-menu = check (darwin.settings.pick.open_title == "Menu")
       "darwin pick.open_title is ${show (darwin.settings.pick.open_title or null)}";
-    check-darwin-no-open-with-opener = check (openerNames darwin == existingOpeners)
+    check-darwin-no-open-with-opener = check (openerNames darwin == lib.sort lib.lessThan (existingOpeners ++ [ "virustotal" ]))
       "darwin opener names ${show (openerNames darwin)}";
     check-darwin-rules-unchanged = check (useProblems false (rulesOf darwin) == [ ])
       "darwin open.rules use lists: ${show (useProblems false (rulesOf darwin))}";
@@ -192,6 +209,9 @@ let
       (useProblems true (setUse 0 (_: [ "open-with" "open" "reveal" ]) (rulesOf linux)) != [ ]
         && map firstOf (setUse 0 (_: [ "open-with" "open" "reveal" ]) (rulesOf linux)) != expectedFirst)
       "the lint and the first-opener literal accept open-with as the first opener";
+    check-control-lint-flags-virustotal-before-open-with = check
+      (useProblems true (setUse 0 (_: [ "open" "virustotal" "open-with" "copy" "paste" "reveal" ]) (rulesOf linux)) != [ ])
+      "the use-list lint accepts virustotal before open-with";
     check-control-old-desc-rejected = check
       (openWithShape linux && !(openWithShapeDesc "Open with..." linux))
       "the desc check cannot tell Open with from the old Open with...";
