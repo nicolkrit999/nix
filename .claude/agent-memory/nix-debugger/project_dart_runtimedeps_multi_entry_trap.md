@@ -1,12 +1,13 @@
 ---
 name: dart-runtimedeps-multi-entry-trap
-description: buildDartApplication/buildFlutterApplication runtimeDependencies with >1 entry silently yields NO LD_LIBRARY_PATH (non-structuredAttrs string treated as one array element); localsend zlib override broke this way
+description: dart/flutter LD_LIBRARY_PATH wrapper traps - pre-2026-11 multi-entry runtimeDependencies string bug, and the 2026-11-30 structuredAttrs switch that quoted the path / left "$out" literal (localsend libz.so.1)
 metadata:
   type: project
 ---
 
-dart-fixup-hook.sh loops `"${runtimeDependencies[@]}"` and does `addToSearchPath ... "$dep/lib"`. Without `__structuredAttrs` (flutter/dart apps are false), the list is a single space-joined string, so with 2+ entries the hook tests `-d "/nix/store/a /nix/store/b/lib"`, fails, and the wrapper gets no LD_LIBRARY_PATH at all. Exactly one entry works.
+dart-fixup-hook.sh turns `runtimeDependencies` into `--suffix LD_LIBRARY_PATH` on the bin wrapper (dart:ffi ignores RUNPATH). Two historical breakages:
 
-Incident 2026-11-22: localsend.nix `overrideAttrs (old: runtimeDependencies = old ++ [zlib])` after upstream already had `[ zlib ]` -> `[zlib zlib]` -> libz.so.1 not found at start. Plain pkgs.localsend worked; override removed.
+1. Before nixpkgs 3650b5b0 (2026-11-30) dart/flutter apps were NOT structuredAttrs: a 2+ entry list became one space-joined string, the hook tested a bogus dir, wrapper got no LD_LIBRARY_PATH. Incident 2026-11-22: localsend `runtimeDependencies = old ++ [zlib]` -> libz.so.1 not found; override removed.
+2. 3650b5b0 made buildDartApplication default `__structuredAttrs = true` and extraWrapProgramArgs a list. The hook kept `\"$APPLICATION_LD_LIBRARY_PATH\"` -> literal quotes in the path, and packages' `"$out/..."` list entries stopped expanding. Fixed upstream by nixpkgs#597053 (merged 2026-12-03). Incident 2026-12-04: localsend exited 127 (libz.so.1); workaround in modules/nixos/services/localsend.nix (runtimeDependencies = [], explicit extraWrapProgramArgs with placeholder "out" + zlib).
 
-**How to apply:** for a dart/flutter app missing a dlopen'd lib, check the wrapper (`bin/<app>` LD_LIBRARY_PATH), not RUNPATH; never append to a non-empty runtimeDependencies - use `extraWrapProgramArgs = "--suffix LD_LIBRARY_PATH : ..."` instead. Related: [[python-structuredattrs-default]].
+**How to apply:** for a dart/flutter app failing to start, run the store bin and `grep LD_LIBRARY_PATH bin/<app>` - look for embedded `"` or literal `$out`. Never append to a non-empty runtimeDependencies; use a list `extraWrapProgramArgs` with `placeholder "out"`. Related: [[python-structuredattrs-default]].
