@@ -261,7 +261,7 @@ delib.host {
           hostPackages = [ ];
         };
         openlogi.enable = true;
-        prismlauncher.enable = true;
+        prismlauncher.enable = false;
         shell-aliases.enable = true;
         sidra.enable = true;
         skwdWall.enable = false;
@@ -785,7 +785,7 @@ delib.host {
           dolphin.enable = true;
           firefox.enable = false;
           gaming = {
-            enable = false;
+            enable = true;
             gpu = "intel";
             xone = false;
           };
