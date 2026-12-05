@@ -212,7 +212,7 @@ record "lint flags an indented heredoc terminator" "$detail"
 echo -e "\n${BOLD}python${NC}"
 pj="$(json_of language-specific/python)"
 if [[ -f "$pj" ]]; then
-  for pair in default:3.15 py-stable:3.13 py-lts:3.12; do
+  for pair in default:3.14 py-stable:3.13 py-lts:3.12 py-alpha:3.15; do
     shell="${pair%%:*}" want="${pair##*:}"
     got="$(jq -r --arg sh "$shell" '.["x86_64-linux"][$sh].postShellHook.v // "" | capture("rebuild for version (?<v>[^\\s]+)").v // ""' "$pj")"
     detail=""

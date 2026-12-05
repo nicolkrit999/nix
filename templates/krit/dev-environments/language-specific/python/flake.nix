@@ -121,14 +121,18 @@
             };
         in
         {
-          # Option 1: latest
-          default = mkPythonShell "315";
+          # Option 1: latest stable release
+          default = mkPythonShell "314";
 
-          # Option 2: latest stable
+          # Option 2: previous stable
           py-stable = mkPythonShell "313";
 
           # Option 3: python 3.12 (LTS)
           py-lts = mkPythonShell "312";
+
+          # Option 4: pre-release (3.15 alpha). Opt-in only: nixpkgs' build tooling
+          # (flit-core/build) currently fails to build on it (argparse HelpFormatter 'color' kwarg).
+          py-alpha = mkPythonShell "315";
         }
 
       );

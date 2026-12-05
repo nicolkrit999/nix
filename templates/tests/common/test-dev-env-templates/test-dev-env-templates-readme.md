@@ -50,7 +50,7 @@ All 19 templates are covered. `web-development/fullstack` is expected to use `gi
 
 | Check | Expected |
 |-------|----------|
-| python versions | default 3.15, py-stable 3.13, py-lts 3.12 (from the hook text); no py311 shell exists |
+| python versions | default 3.14, py-stable 3.13, py-lts 3.12, py-alpha 3.15 (from the hook text); no py311 shell exists |
 | sql | python env with pandas is the first package; litecli/pgcli still follow it |
 | c-cpp, rust | gdb absent on aarch64-darwin, present on x86_64-linux and aarch64-linux |
 | c-cpp | valgrind absent on aarch64-darwin, present on x86_64-linux and aarch64-linux |
