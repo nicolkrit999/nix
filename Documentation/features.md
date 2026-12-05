@@ -213,6 +213,10 @@ Three greeter themes, at most one enabled per host (`services.sddm-exclusive` fa
 
 ---
 
+## Gaming
+
+One toggle (`krit.programs.gaming`) sets up PC gaming on NixOS: Steam with Proton-GE, Lutris, Heroic, Bottles, Prism Launcher, Wine with winetricks, GameMode, Gamescope, MangoHud/GOverlay, Xbox (`xone`), DualSense/DualShock and Steam Controller support, and per-vendor GPU extras chosen by the required per-host `gpu` option (`amd` with optional LACT, `nvidia`, `intel`). Re-downloadable game data and runners are left out of the NAS backup while Proton/Wine prefixes, saves, mods and launcher configs are kept.
+
 ## Discord with Equicord (Nixcord)
 
 The official Discord client is installed and configured declaratively through the Nixcord flake (`programs.discord`, personal plugin set in `krit.programs.discord`). Equicord and its plugin settings come from the Nix configuration on all hosts, so the plugin list is the same everywhere; Vesktop stays a separate install.

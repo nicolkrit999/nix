@@ -134,6 +134,7 @@ let
   personalOff = mkOff [
     [ "krit" "home" "base" ]
     [ "krit" "programs" "dolphin" ]
+    [ "krit" "programs" "gaming" ]
     [ "krit" "programs" "proton-cli" ]
     [ "krit" "programs" "pwas" ]
     [ "krit" "services" "cloud" "googleDrive" ]

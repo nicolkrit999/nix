@@ -309,7 +309,6 @@ delib.host {
           hostPackages = [ ];
         };
         openlogi.enable = true;
-        prismlauncher.enable = true;
         shell-aliases.enable = true;
         sidra.enable = true;
         skwdWall.enable = false;
@@ -951,6 +950,11 @@ delib.host {
           discord.enable = true;
           dolphin.enable = true;
           firefox.enable = false;
+          gaming = {
+            enable = true;
+            gpu = "amd";
+            amdLact = true;
+          };
           helium.enable = false;
           kitty.enable = true;
           librewolf.enable = false;

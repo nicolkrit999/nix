@@ -784,6 +784,11 @@ delib.host {
           discord.enable = true;
           dolphin.enable = true;
           firefox.enable = false;
+          gaming = {
+            enable = false;
+            gpu = "intel";
+            xone = false;
+          };
           helium.enable = false;
           kitty.enable = true;
           librewolf.enable = false;

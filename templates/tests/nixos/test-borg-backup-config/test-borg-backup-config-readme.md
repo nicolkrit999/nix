@@ -1,6 +1,6 @@
 # test-borg-backup-config
 
-Evaluates the real `nixos-desktop` and `nixos-laptop` hosts and asserts their borgmatic backup config: exclude-list hygiene, sops wiring of passphrase and SSH key, repository path, persistent timer, timer-calendar reset, AC-power condition, persisted borg state, SSH hardening, NAS FQDN, check frequency and the empty-secret-path assertions, service and tailscale. Which hosts enable borgmatic is not asserted; the per-host backup time (`18:00` desktop, `10:00` laptop) is asserted only as the contract of the OnCalendar reset (an empty first entry cancels the packaged `daily`).
+Evaluates the real `nixos-desktop` and `nixos-laptop` hosts and asserts their borgmatic backup config: exclude-list hygiene, sops wiring of passphrase and SSH key, repository path, persistent timer, timer-calendar reset, AC-power condition, persisted borg state, SSH hardening, NAS FQDN, check frequency and the empty-secret-path assertions, service and tailscale, and the game-data keep/exclude policy of the exclude lists (run through a real `borg create --dry-run`). Which hosts enable borgmatic is not asserted; the per-host backup time (`18:00` desktop, `10:00` laptop) is asserted only as the contract of the OnCalendar reset (an empty first entry cancels the packaged `daily`).
 
 ## Run
 
@@ -18,7 +18,7 @@ From inside the directory:
 bash check-nixos-borg-backup-config.sh
 ```
 
-`FLAKE_ROOT=<path>` evaluates another copy of the repo; by default it is derived from the script location. Runtime is a few seconds (one eval, no builds).
+`FLAKE_ROOT=<path>` evaluates another copy of the repo; by default it is derived from the script location. Runtime is a few seconds (two evals, a borg dry-run, no host builds); the script pulls `borgbackup` and `jq` with `nix shell` when missing.
 
 ## How it works
 
@@ -33,6 +33,8 @@ The `lint-selftest-*` checks run the same lint functions on a planted bad list, 
 Edge whitespace in exclude patterns is flagged as a tidiness check, not a runtime defect: borgmatic strips every entry and borg trims each patterns-file line, so a stray space has no runtime effect, but the config is tidied anyway. Duplicates are checked both raw and after trimming.
 
 Known real findings (fixed in config, not by this test): the `.clouflared` typo and the `"/home/*/dotfiles "` trailing space.
+
+The game-policy checks (`02-excludes-export.nix` exports each host's `exclude_patterns`) build a scratch tree with sample save and re-downloadable paths under `home/u/`, run `borg create --dry-run --list` inside it with the real patterns unchanged (via `--exclude-from`, like borgmatic), and treat what disappears from the listing as excluded. Running real borg matters: borg matches `re:` patterns against the path WITHOUT its leading slash, so a pattern anchored as `re:^/home/...` silently never matches. Fixtures: saves that must stay backed up are Steam `compatdata`, `userdata` and `config`, the Bottles `bottles` prefixes dir, Heroic `Prefixes`, Prism `instances` and a non-Heroic `~/Games` install; re-downloadables that must go are Steam `common`/`shadercache`/`workshop`/`downloading`, lutris `runners`/`runtime`, Bottles `runners`/`runtimes` and a Heroic install (`~/Games/Heroic/<game>`, with `Prefixes` spared).
 
 ## Checks
 
@@ -67,6 +69,18 @@ Each row exists once per host (`desktop-` / `laptop-` prefix).
 | excludes-signing-key | if `myconfig.services.lanzaboote` is enabled on the host, its `pkiBundle` is under `/persist/` and is an entry of `exclude_patterns` (the Secure Boot signing keys never go to the NAS repository); vacuous only when the module is off, the selftest below proves the rule can fail |
 | service-exists | `services.borgmatic.enable` and `systemd.services.borgmatic` defined |
 | tailscale-enabled | `services.tailscale.enable` |
+
+### game data policy (per host)
+| Check | Expected |
+|-------|----------|
+| game-saves-not-excluded | none of the save-bearing sample paths is dropped by a real borg dry-run |
+| game-redownloadables-excluded | every re-downloadable sample path is dropped by a real borg dry-run |
+
+### selftest
+| Check | Expected |
+|-------|----------|
+| selftest-detects-saves-excluded | a planted blanket `/home/*/.local/share/Steam` exclude drops the Steam saves sample (the keep check can fail) |
+| selftest-detects-redownloadables-kept | an empty exclude list drops nothing (the exclude check can fail) |
 
 ### lint self-test
 | Check | Expected |

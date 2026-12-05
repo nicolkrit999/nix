@@ -84,7 +84,30 @@ delib.module {
             "/home/*/.config/whatsapp-electron" # WhatsApp cache
             "/home/*/.local/share/baloo" # KDE File Indexer (huge)
             "/home/*/.local/share/recent-documents"
-            "/home/*/.local/share/Steam" # Steam games (re-downloadable)
+            # Steam: games, downloads and client runtime are re-downloadable; compatdata
+            # (Proton prefixes with non-cloud saves), userdata, config and sourcemods stay
+            "/home/*/.local/share/Steam/steamapps/common"
+            "/home/*/.local/share/Steam/steamapps/downloading"
+            "/home/*/.local/share/Steam/steamapps/temp"
+            "/home/*/.local/share/Steam/steamapps/shadercache"
+            "/home/*/.local/share/Steam/steamapps/workshop"
+            "/home/*/.local/share/Steam/appcache"
+            "/home/*/.local/share/Steam/config/htmlcache"
+            "/home/*/.local/share/Steam/logs"
+            "/home/*/.local/share/Steam/package"
+            "/home/*/.local/share/Steam/steamrt64"
+            "/home/*/.local/share/Steam/ubuntu12_32"
+            "/home/*/.local/share/Steam/ubuntu12_64"
+            "/home/*/.local/share/Steam/linux32"
+            "/home/*/.local/share/Steam/linux64"
+            "/home/*/.local/share/Steam/bin"
+            "/home/*/.local/share/Steam/clientui"
+            "/home/*/.local/share/Steam/steamui"
+            "/home/*/.local/share/Steam/graphics"
+            "/home/*/.local/share/Steam/public"
+            "/home/*/.local/share/Steam/resource"
+            "/home/*/.local/share/Steam/tenfoot"
+            "/home/*/.local/share/Steam/legacycompat"
             "/home/*/.local/share/Trash"
             "/home/*/.local/state" # Often contains logs/history
             "/home/*/.wine/" # Wine Prefixes (re-create as needed)
@@ -175,6 +198,31 @@ delib.module {
             "/home/*/.local/share/PrismLauncher/cache"
             "/home/*/.local/share/PrismLauncher/libraries"
             "/home/*/.local/share/PrismLauncher/meta"
+
+            # Other game launchers: re-downloadable runners, runtimes and installs are
+            # skipped; Wine prefixes (non-cloud saves), mods and configs stay
+            "/home/*/.local/share/lutris/runners"
+            "/home/*/.local/share/lutris/runtime"
+            "/home/*/.local/share/lutris/covers"
+            "/home/*/.local/share/lutris/banners"
+            "/home/*/.local/share/lutris/coverart"
+            "/home/*/.local/share/bottles/runners"
+            "/home/*/.local/share/bottles/runtimes"
+            "/home/*/.local/share/bottles/dxvk"
+            "/home/*/.local/share/bottles/vkd3d"
+            "/home/*/.local/share/bottles/nvapi"
+            "/home/*/.local/share/bottles/latencyflex"
+            "/home/*/.local/share/bottles/temp"
+            "/home/*/.local/share/bottles/templates"
+            "/home/*/.local/share/bottles/winebridge"
+            "/home/*/.config/heroic/tools"
+            "/home/*/.config/heroic/store_cache"
+            "/home/*/.config/heroic/Cache"
+            "/home/*/.config/heroic/GPUCache"
+            "/home/*/.config/heroic/Code Cache"
+            # borg matches re: against the path without its leading slash
+            "re:^home/[^/]+/Games/Heroic/(?!Prefixes$)[^/]+$" # Heroic installs; Prefixes stay
+            "/home/*/.local/share/PrismLauncher/metacache"
 
             # Indexes and package stores
             "/home/*/.local/share/akonadi"
