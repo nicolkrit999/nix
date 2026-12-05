@@ -28,6 +28,7 @@ lib.mapAttrs
         ++ lib.optional x.windowManager.icewm.enable "icewm";
       hmPortal = hmOn;
       ryoku = c.programs.ryoku.enable or false;
+      steam = c.programs.steam.gamescopeSession.enable or false;
     };
     portalConfig = c.xdg.portal.config;
     hmPortalConfig = hm.xdg.portal.config;

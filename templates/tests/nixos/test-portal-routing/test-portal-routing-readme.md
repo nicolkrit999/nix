@@ -112,3 +112,5 @@ build and a 30/45 min timeout (runs 38135221346, 38275067935, 39159226790). Now:
   package.
 - The merge emulates `buildEnv`'s priority/first-wins rule but ignores `propagated-user-env-packages`
   and non-default `outputsToInstall`; a portal file reachable only that way would be missed.
+
+- **The steam session is a stand-in.** Hosts and specialisations that enable the krit gaming module get a `steam` session from `programs.steam.gamescopeSession`; the scenario records that as `case.steam` (part of the case id), so only the matching fake hosts carry it. The fake host adds a trivial stand-in package providing it (`portal-common.nix` `steamSession`) instead of building the unfree Steam closure; an eval assertion fails when nixpkgs `programs/steam.nix` stops declaring that session, so the drift check on `sessionNames` still catches real divergence.

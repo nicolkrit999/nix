@@ -74,6 +74,17 @@ let
       ''))
       ryokuSessionSpec;
 
+  steamSession =
+    let
+      upstream = builtins.readFile "${flake.inputs.nixpkgs}/nixos/modules/programs/steam.nix";
+      needed = "passthru.providedSessions = [ \"steam\" ];";
+    in
+    assert lib.assertMsg (lib.hasInfix needed upstream) "steam session stand-in: nixpkgs programs/steam.nix no longer declares the steam gamescope session";
+    pkgs.runCommandLocal "steam-session-standin" { passthru.providedSessions = [ "steam" ]; } ''
+      mkdir -p $out/share/wayland-sessions
+      printf '[Desktop Entry]\nName=steam\nExec=steam\nType=Application\n' > $out/share/wayland-sessions/steam.desktop
+    '';
+
   kinds = {
     xdg-desktop-portal-wlr = postFixupOnly [ "xdg-desktop-portal-wlr" ];
     mango = mesonInstallData [
@@ -93,7 +104,7 @@ let
   };
 in
 {
-  inherit stock standIn entry ryokuSessions;
+  inherit stock standIn entry ryokuSessions steamSession;
   names = ps: lib.sort lib.lessThan (lib.unique (map lib.getName ps));
   # entry plus the derivation, fake host only: instantiating every real-host entry costs
   # minutes of eval and the real hosts are never built

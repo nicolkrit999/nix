@@ -30,7 +30,7 @@ in
 
   services = {
     gnome.gnome-keyring.enable = true;
-    displayManager.sessionPackages = lib.mkIf ryoku common.ryokuSessions;
+    displayManager.sessionPackages = lib.optional (case.steam or false) common.steamSession ++ lib.optionals ryoku common.ryokuSessions;
     xserver = lib.mkIf (on "xfce" || on "icewm") {
       enable = true;
       desktopManager.xfce.enable = on "xfce";
