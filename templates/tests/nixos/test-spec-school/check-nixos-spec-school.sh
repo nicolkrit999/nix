@@ -29,6 +29,8 @@ fail() { printf "${RED}✗ fail${NC}\n"; FAIL=$((FAIL + 1)); FAILURES+=("$1|$2")
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+UNDEFINED="$WORK/undefined-commands"
+command_not_found_handle() { echo "$1" >>"$UNDEFINED"; echo "command not found: $1" >&2; return 127; }
 DEEP_TEXT=
 
 for h in "${HOSTS[@]}"; do
@@ -688,7 +690,6 @@ for h in "${HOSTS[@]}"; do
   if out_has "school-sqldeveloper-rpm-resolve" "$DEEP_TEXT" && out_lacks "compgen" "$DEEP_TEXT"; then pass; else fail "$h: deep helper" "deep check does not call the resolver or still globs itself"; fi
   deep_checks
   sync_checks
-  clone_checks
   repo_sync_checks school-dotfiles-sync dotfilessync dotfiles https://github.com/nicolkrit999/dotfiles main
   repo_sync_checks school-nix-sync nixsync "$(jq -r '.flakeDir' "$WORK/$h.drvs")" https://github.com/nicolkrit999/nix main
   same_helper_shape_check
@@ -707,6 +708,15 @@ if [[ $# -gt 5 ]]; then pass; else fail "control word splitting" "unquoted text 
 printf "  %-70s " "control: bash -n rejects a broken script"
 echo 'if then' >"$WORK/broken.sh"
 if bash -n "$WORK/broken.sh" 2>/dev/null; then fail "control bash -n" "broken script accepted"; else pass; fi
+
+printf "  %-70s " "control: the undefined-command guard records a missing command (also from a subshell)"
+: >"$UNDEFINED"
+( no_such_function_for_guard_control ) 2>/dev/null
+if [[ $(cat "$UNDEFINED") == no_such_function_for_guard_control ]]; then pass; else fail "control undefined guard" "missing command was not recorded"; fi
+: >"$UNDEFINED"
+
+printf "  %-70s " "no undefined function or command was called anywhere in this script"
+if [[ ! -s $UNDEFINED ]]; then pass; else fail "undefined commands" "called but not defined: $(sort -u "$UNDEFINED" | tr '\n' ' ')"; fi
 
 echo ""
 echo -e "${DIM}──────────────────────────────────────────────────────────────────────${NC}"
