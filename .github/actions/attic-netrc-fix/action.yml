@@ -34,6 +34,24 @@ runs:
           echo "::warning::could not read the effective netrc-file; Attic pulls may be unauthenticated."
           exit 0
         fi
+        # determinate-nixd rewrites that file a few seconds after the install
+        # (observed 5 s and 10 s later, plus once more at +60 min), which
+        # dropped our line while the first Nix commands of the job were already
+        # running: pre-warm jobs got `HTTP 401` on nix-cache-info (Nix then
+        # disables the substituter for 60 s) and once on a narinfo. Wait until
+        # the file has been quiet for 8 s (max 40 s) before merging, so the
+        # startup rewrites are over; the watchdog below covers the hourly one.
+        if [ "$EFFECTIVE" != /etc/attic-ci-netrc ] && [ -e "$EFFECTIVE" ]; then
+          mtime() { sudo stat -c %Y "$EFFECTIVE" 2>/dev/null || sudo stat -f %m "$EFFECTIVE" 2>/dev/null || echo 0; }
+          LAST=$(mtime); QUIET=0
+          for _ in $(seq 1 40); do
+            sleep 1
+            NOW=$(mtime)
+            if [ "$NOW" = "$LAST" ]; then QUIET=$((QUIET + 1)); else QUIET=0; LAST=$NOW; fi
+            [ "$QUIET" -ge 8 ] && break
+          done
+          echo "netrc quiet for ${QUIET}s before the merge."
+        fi
         if [ "$EFFECTIVE" != /etc/attic-ci-netrc ]; then
           sudo mkdir -p "$(dirname "$EFFECTIVE")"
           sudo touch "$EFFECTIVE"
@@ -61,7 +79,7 @@ runs:
         #!/usr/bin/env bash
         # $1 = effective netrc, $2 = source netrc with the Attic entry, $3 = runner user
         KEY=$(cut -d' ' -f2 "$2" | head -n1)
-        while sleep 5; do
+        while sleep 0.25; do
           if ! sudo grep -qF "$KEY" "$1" 2>/dev/null; then
             sudo mkdir -p "$(dirname "$1")"
             sudo sh -c "cat '$2' >> '$1'"

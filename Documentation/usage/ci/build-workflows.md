@@ -1953,6 +1953,11 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   therefore starts a detached watchdog (5 s loop,
   `$RUNNER_TEMP/attic-netrc-watchdog.log`) that re-appends the line whenever it
   is missing; in the test it re-added it in the same second as every rewrite.
+  A second symptom of the same rewrite hit the pre-warm legs right after the
+  install (2026-12-06: `HTTP 401` on `nix-cache-info`, once on a narinfo,
+  runs 47644181352 and 47651628969): the startup rewrites (+5 s, +10 s) dropped
+  the line while the first Nix commands ran, so the merge now waits until the
+  netrc has been quiet for 8 s (max 40 s) and the watchdog polls every 0.25 s.
   The notifier prints that log (and notes the count) so a run that outlived the
   hour shows it. Trap for any future probe: `nix store ping` stays OK without
   the netrc line (nix-cache-info needs no auth), so it is not an auth test -
