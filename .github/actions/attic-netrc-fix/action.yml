@@ -16,6 +16,10 @@ inputs:
   public-key:
     required: false
     default: "krit-nix:whY2oqegMU3c1dowH39O7Z7I3aAfwMpB/WZNy0/wykk="
+  watchdog:
+    description: "Start the re-add watchdog (only the attic-netrc-hourly-test workflow turns it off, as the control)"
+    required: false
+    default: "true"
 
 runs:
   using: composite
@@ -26,6 +30,7 @@ runs:
         ATTIC_URL: ${{ inputs.attic-url }}
         CACHE: ${{ inputs.cache }}
         PUBKEY: ${{ inputs.public-key }}
+        WATCHDOG: ${{ inputs.watchdog }}
       run: |
         [ -f /etc/attic-ci-netrc ] || { echo "No Attic netrc - nothing to merge."; exit 0; }
         EFFECTIVE=$(nix config show netrc-file 2>/dev/null || true)
@@ -55,7 +60,7 @@ runs:
         # watchdog re-appends the line within seconds whenever it is missing,
         # whatever the cause. Detached from the step (RUNNER_TRACKING_ID reset,
         # nohup) and ends with the job's runner.
-        if [ "$EFFECTIVE" != /etc/attic-ci-netrc ]; then
+        if [ "$EFFECTIVE" != /etc/attic-ci-netrc ] && [ "$WATCHDOG" = "true" ]; then
           WD="${RUNNER_TEMP:-/tmp}/attic-netrc-watchdog.sh"
           cat > "$WD" <<'EOF_WATCHDOG'
         #!/usr/bin/env bash
