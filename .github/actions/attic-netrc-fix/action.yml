@@ -7,6 +7,15 @@ description: >
   Nix install: it asks Nix which netrc is really in effect and appends the
   Attic entry there. Never fails the job.
 
+  determinate-nixd REWRITES that file (a few seconds after the install and
+  again at exactly +60 min), dropping the Attic entry each time, so the action
+  (1) waits until the file has been quiet for 8 s before merging and (2) starts
+  a detached watchdog (0.25 s loop, log in $RUNNER_TEMP/attic-netrc-watchdog.log)
+  that re-appends the entry whenever it is missing. Without it every Attic pull
+  returned HTTP 401 from minute 60 on, and pre-warm jobs got a 401 right after
+  the install. Details and evidence: Documentation/usage/ci/build-workflows.md,
+  section "Attic (self-hosted)".
+
 inputs:
   attic-url:
     required: true

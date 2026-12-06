@@ -173,6 +173,8 @@ jobs:
 
       # Non-critical: only used to speed up this job via the binary cache
       # substituter. A failed install must not fail the flake check.
+      # determinate-nixd rewrites the netrc (+5 s, +10 s, +60 min); this action waits
+      # for it to settle and keeps the Attic line alive - see build-workflows.md.
       - name: Attic netrc into the effective Nix netrc
         if: steps.attic_up.outputs.status == 'ok'
         continue-on-error: true
@@ -522,6 +524,8 @@ jobs:
             connect-timeout = 30
             ${{ steps.attic_up.outputs.conf }}
 
+      # determinate-nixd rewrites the netrc (+5 s, +10 s, +60 min); this action waits
+      # for it to settle and keeps the Attic line alive - see build-workflows.md.
       - name: Attic netrc into the effective Nix netrc
         if: steps.attic_up.outputs.status == 'ok'
         continue-on-error: true
@@ -1030,6 +1034,8 @@ jobs:
       # Non-critical: only used to speed up this job and to push the build
       # output below. A failed install must not fail the whole job - the
       # push step is separately gated on this step's outcome.
+      # determinate-nixd rewrites the netrc (+5 s, +10 s, +60 min); this action waits
+      # for it to settle and keeps the Attic line alive - see build-workflows.md.
       - name: Attic netrc into the effective Nix netrc
         if: steps.attic_up.outputs.status == 'ok'
         continue-on-error: true

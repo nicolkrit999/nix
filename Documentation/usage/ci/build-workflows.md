@@ -1941,6 +1941,16 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   closure or pulls silently fail). Jobs without a `watch.log` (flake-check, the
   kernel legs) are not covered. atticd itself logs no requests (only errors), so there is no
   NAS-side record of pulls.
+- **The Attic netrc is rewritten by determinate-nixd - why `attic-netrc-fix`
+  has a settle wait and a watchdog (2026-12-06).** Summary: (1) the netrc file
+  Nix reads (`/nix/var/determinate/netrc` on Determinate installs) is rewritten
+  ~5 s and ~10 s after the install and again at exactly +60 min; (2) every
+  rewrite drops the Attic line; (3) without it Nix sends unauthenticated
+  requests and atticd answers `401 Unauthorized`; (4) fix = wait for the file to
+  go quiet, then keep re-adding the line (watchdog); (5) the notifier prints the
+  watchdog log so a run that outlived the hour shows it; (6) a job is only
+  proof of the fix if it ran past 60 min after attic-connect, short runs prove
+  nothing. Evidence below.
 - **Pulls 401 after exactly 60 minutes (2026-12-06, runs 47392519325,
   47406649149, 47542238602, 47586577756, 47586584083):** every pull worked
   until 60 min after attic-connect, then 2.5k-4.4k downloads got
@@ -1950,7 +1960,7 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   macos-15):** determinate-nixd rewrites `/nix/var/determinate/netrc` shortly
   after install and again at exactly +60 min (mtime 11:31:13 -> 12:31:14), and
   each rewrite drops the Attic line `attic-netrc-fix` appended. `attic-netrc-fix`
-  therefore starts a detached watchdog (5 s loop,
+  therefore starts a detached watchdog (0.25 s loop,
   `$RUNNER_TEMP/attic-netrc-watchdog.log`) that re-appends the line whenever it
   is missing; in the test it re-added it in the same second as every rewrite.
   A second symptom of the same rewrite hit the pre-warm legs right after the
