@@ -58,6 +58,10 @@
               maven
               lombok
 
+              (writeShellScriptBin "rebuildmvn" ''
+                exec mvn clean install "$@"
+              '')
+
               # User Tools
               google-java-format
               gcc

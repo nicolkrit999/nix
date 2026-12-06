@@ -9,17 +9,8 @@ let
     # caelestia-shell
     ".config/caelestia" = "linux/linux-general/shells/quickshell/.config/caelestia";
 
-    # general-bash
-    ".bashrc_custom" = "general/shells/.bashrc_custom";
-
-    # general-fish
-    ".custom.fish" = "general/shells/.custom.fish";
-
     # general-nvim
     ".config/nvim" = "general/general-nvim/.config/nvim";
-
-    # general-zshrc
-    ".zshrc_custom" = "general/shells/.zshrc_custom";
 
     # profile-picture
     ".face" = "linux/linux-general/profile-picture/.face";

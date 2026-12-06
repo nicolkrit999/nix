@@ -91,7 +91,7 @@ delib.module {
   home.ifEnabled = {
     home.packages = lib.optionals (moduleSystem == "home") [ pkgs.wol ];
     home.shellAliases = {
-      wol-nas = "wol -i 192.168.1.255 6c:1f:f7:40:1e:d6";
+      wol-nas = "wol -i 192.168.1.255 6c:1f:f7:40:1e:d6"; # Wake the NAS via Wake-on-LAN
     };
   };
 }

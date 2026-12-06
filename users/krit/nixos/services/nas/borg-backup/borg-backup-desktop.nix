@@ -303,4 +303,11 @@ delib.module {
       };
       myconfig.services.tailscale.enable = true;
     };
+
+  home.ifEnabled.home.shellAliases = {
+    # --- Borg ---
+    borg-status = "journalctl -fu borgmatic"; # Follow the borgmatic journal
+    borg-manual = "sudo borgmatic --verbosity 1 --stats --progress"; # Run a manual backup with stats
+    borg-unlock = "sudo borgmatic break-lock"; # Break a stale borg lock
+  };
 }

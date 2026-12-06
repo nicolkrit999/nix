@@ -41,12 +41,6 @@ delib.module {
             fi
 
           ''
-          + ''
-            # LOAD USER CONFIG
-            if [ -f "$HOME/.bashrc_custom" ]; then
-              source "$HOME/.bashrc_custom"
-            fi
-          ''
           + lib.optionalString isDarwin ''
 
             # TMUX AUTOSTART

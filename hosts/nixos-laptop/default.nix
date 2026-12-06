@@ -263,7 +263,9 @@ delib.host {
         };
         openlogi.enable = true;
         prismlauncher.enable = false;
+        pay-respects.enable = true;
         shell-aliases.enable = true;
+        shell-env.javaHome = true;
         sidra.enable = true;
         skwdWall.enable = false;
         spotifyAdblock.enable = true;
@@ -398,6 +400,7 @@ delib.host {
           defaultMode = "light";
         };
         zoxide.enable = true;
+        nix-alias-browser.enable = true;
 
         # ---------------------------------------------------------------
         # 🐚 SHELLS
@@ -807,6 +810,7 @@ delib.host {
           proton-cli.enable = false;
           pwas.enable = true;
           ranger.enable = false;
+          shell-aliases.enable = true;
           yazi.enable = true;
           zen-browser.enable = true;
         };

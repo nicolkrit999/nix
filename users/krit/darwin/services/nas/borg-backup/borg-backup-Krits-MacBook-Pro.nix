@@ -118,7 +118,6 @@ delib.module {
         "${home}/.zsh_sessions"
         "${home}/.zshenv"
         "${home}/.zshrc"
-        "${home}/.zshrc_custom"
         "${home}/com.visualstudio.code.tunnel.plist"
       ];
     in

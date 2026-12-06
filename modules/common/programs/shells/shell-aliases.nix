@@ -132,120 +132,171 @@ delib.module {
 
       darwinSwitchWrapped = wrapCurrent darwinSwitchCmd;
       darwinUpdateWrapped = wrapCurrent darwinUpdateCmd;
+      darwinSwitchFallbackWrapped = wrapCurrent "${darwinSwitchCmd} --fallback";
 
-      commonAliases = {
-        dedup = "nix store optimise";
-        cg = "nix-collect-garbage -d";
-        nix-gc-roots = "nix-store --gc --print-roots";
-        deadnixfixall = "nix run github:astro/deadnix -- -e ${flakeDir}";
-        deadnixscanall = "nix run github:astro/deadnix -- ${flakeDir}";
-
-        fmt-dry = "cd ${flakeDir} && git add -A && nix fmt -- --check";
-        fmt = "cd ${flakeDir} && git add -A && nix fmt";
-        cdnix = "cd ${flakeDir}";
-
-        fzf-prev = ''fzf --preview="cat {}"'';
-        fzf-editor = "fzf -m --print0 --preview='cat {}' | xargs -0 -r -o $EDITOR";
-        zlist = "zoxide query -l -s";
-
-        sops-main = "cd ${flakeDir} && $EDITOR .sops.yaml";
-        sops-common = "cd ${flakeDir}/users/${sopsOwner}/common/sops && sops ${sopsOwner}-common-secrets-sops.yaml";
-        sops-host = "cd ${flakeDir} && sops hosts/${myconfig.constants.hostname}/${myconfig.constants.hostname}-secrets-sops.yaml";
-      }
-      // lib.optionalAttrs myconfig.nix-sweeps.enable {
-        cleanup = "nix-sweep -p default system";
-        cleanup-ask = "nix-sweep -p ask system";
-      }
-      // lib.optionalAttrs myconfig.programs.tmux.enable {
-        tksession = "tmux kill-session -t";
-        tks = "tmux kill-server";
-      };
-
-      nixosAliases = {
-        su = "su -l";
-        swboot = "cd ${flakeDir} && git add -A && ${nixosBootWrapped}";
-        swtest = "cd ${flakeDir} && git add -A && ${nixosTestCmd}";
-        swdry = "cd ${flakeDir} && git add -A && ${nixosDryCmd}";
-        sw = "cd ${flakeDir} && ${nixosSwitchWrapped}";
-        swfall = "cd ${flakeDir} && ${wrapCurrent "${nixosSwitchCmd} --fallback"}";
-        gsw = "cd ${flakeDir} && git add -A && ${nixosSwitchWrapped}";
-        gswfall = "cd ${flakeDir} && git add -A && ${wrapCurrent "${nixosSwitchCmd} --fallback"}";
-        gswoff = "cd ${flakeDir} && git add -A && ${nixosOfflineCmd}";
-        swsrc = "cd ${flakeDir} && git add -A && ${wrapCurrent "${nixosSwitchCmd} --option substitute false"}";
-        swoff = "cd ${flakeDir} && ${nixosOfflineCmd}";
-        tswsrc = "cd ${flakeDir} && git add -A && time ${wrapCurrent "${nixosSwitchCmd} --option substitute false"}";
-
-        nfc = "cd ${flakeDir} && git add -A && nix flake check";
-        nfcall = "cd ${flakeDir} && git add -A && nix flake check --all-systems";
-        upd = "cd ${flakeDir} && git add -A && ${nixosUpdateWrapped}";
-
-        swpure = "cd ${flakeDir} && git add -A && ${if myconfig.nh.enable then "nh os switch ${flakeDir}" else "sudo nixos-rebuild switch --flake ."}";
-        swimpure = "cd ${flakeDir} && git add -A && sudo nixos-rebuild switch --flake . --impure";
-
-        pkgs-home = "$EDITOR ${flakeDir}/modules/nixos/toplevel/home-packages-nixos.nix";
-        pkgs-host = "$EDITOR ${flakeDir}/hosts/${myconfig.constants.hostname}/local-packages.nix";
-
-        se = "sudoedit";
-        reb-uefi = "systemctl reboot --firmware-setup";
-      }
-      // pushAliases;
+      nixosSwitchFallbackWrapped = wrapCurrent "${nixosSwitchCmd} --fallback";
+      nixosSwitchNoSubstWrapped = wrapCurrent "${nixosSwitchCmd} --option substitute false";
+      nixosSwpureCmd =
+        if myconfig.nh.enable then "nh os switch ${flakeDir}" else "sudo nixos-rebuild switch --flake .";
 
       hmTarget = ".#${myconfig.constants.user}@${myconfig.constants.hostname}";
       hmImpure = lib.optionalString isImpure " --impure";
 
-      homeAliases = {
-        sw = "cd ${flakeDir} && home-manager switch -b hm-backup --flake ${hmTarget}${hmImpure}";
-        gsw = "cd ${flakeDir} && git add -A && home-manager switch -b hm-backup --flake ${hmTarget}${hmImpure}";
-        swdry = "cd ${flakeDir} && git add -A && home-manager build --flake ${hmTarget}${hmImpure}";
-        upd = "cd ${flakeDir} && git add -A && nix flake update && home-manager switch -b hm-backup --flake ${hmTarget}${hmImpure}";
-        hm-gens = "home-manager generations";
-        nfc = "cd ${flakeDir} && git add -A && nix flake check${hmImpure}";
-      };
-
-      darwinAliases = {
-        sw = "cd ${flakeDir} && ${darwinSwitchWrapped}";
-        swfall = "cd ${flakeDir} && ${wrapCurrent "${darwinSwitchCmd} --fallback"}";
-        gsw = "cd ${flakeDir} && git add -A && ${darwinSwitchWrapped}";
-        gswfall = "cd ${flakeDir} && git add -A && ${wrapCurrent "${darwinSwitchCmd} --fallback"}";
-        swdry = "cd ${flakeDir} && git add -A && ${darwinDryCmd}";
-        gswoff = "cd ${flakeDir} && git add -A && ${darwinOfflineCmd}";
-
-        nfc = "cd ${flakeDir} && git add -A && nix flake check --impure";
-        upd = "cd ${flakeDir} && git add -A && ${darwinUpdateWrapped}";
-
-        brew-upd = "brew update && brew upgrade";
-        brew-upd-res = "brew update-reset";
-        brew-inst = "brew install";
-        brew-inst-cask = "brew install --cask";
-        brew-search = "brew search";
-        brew-clean = "brew cleanup";
-
-        caff = "caffeinate";
-        xcodeaccept = "sudo xcodebuild -license accept";
-        changehosts = "sudo -e /etc/hosts";
-        cleardns = "sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder";
-
-        pkgs-home = "$EDITOR ${flakeDir}/modules/darwin/toplevel/home-packages-darwin.nix";
-        pkgs-host = "$EDITOR ${flakeDir}/hosts/${myconfig.constants.hostname}/local-packages.nix";
-      }
-      // pushAliases;
+      hasImpermanence = myconfig.services.impermanence.enable or false;
+      rootConfigName = if hasImpermanence then "persist" else "root";
+      shell = myconfig.constants.shell;
     in
-    {
-      home.packages = [ npu ] ++ lib.optionals isNixOS [ tpmReenroll ];
+    lib.mkMerge [
+      {
+        home.packages = [ npu ] ++ lib.optionals isNixOS [ tpmReenroll ];
 
-      home.shellAliases = commonAliases
-        // lib.optionalAttrs isNixOS nixosAliases
-        // lib.optionalAttrs isDarwin darwinAliases
-        // lib.optionalAttrs isHome homeAliases
-        // lib.optionalAttrs (myconfig.services.snapshots.enable or false) (
-        let
-          hasImpermanence = myconfig.services.impermanence.enable or false;
-          rootConfigName = if hasImpermanence then "persist" else "root";
-        in
-        {
-          snap-list-home = "snapper -c home list";
-          snap-list-root = "sudo snapper -c ${rootConfigName} list";
-        }
-      );
-    };
+        home.shellAliases = {
+          # --- Nix maintenance ---
+          dedup = "nix store optimise"; # Deduplicate the Nix store
+          cg = "nix-collect-garbage -d"; # Delete old generations and garbage-collect
+          nix-gc-roots = "nix-store --gc --print-roots"; # List Nix GC roots
+          deadnixfixall = "nix run github:astro/deadnix -- -e ${flakeDir}"; # Remove unused Nix code in the flake
+          deadnixscanall = "nix run github:astro/deadnix -- ${flakeDir}"; # Scan the flake for unused Nix code
+
+          # --- Flake & formatting ---
+          fmt-dry = "cd ${flakeDir} && git add -A && nix fmt -- --check"; # Check Nix formatting without changing files
+          fmt = "cd ${flakeDir} && git add -A && nix fmt"; # Format the flake with nix fmt
+          cdnix = "cd ${flakeDir}"; # Go to the flake directory
+
+          # --- Search & navigation ---
+          fzf-prev = "fzf --preview=\"cat {}\""; # fzf with a file preview
+          fzf-editor = "fzf -m --print0 --preview='cat {}' | xargs -0 -r -o $EDITOR"; # Multi-select files with fzf and open in $EDITOR
+          zlist = "zoxide query -l -s"; # List zoxide entries with scores
+
+          # --- Secrets ---
+          sops-main = "cd ${flakeDir} && $EDITOR .sops.yaml"; # Edit .sops.yaml
+          sops-common = "cd ${flakeDir}/users/${sopsOwner}/common/sops && sops ${sopsOwner}-common-secrets-sops.yaml"; # Edit the common secrets
+          sops-host = "cd ${flakeDir} && sops hosts/${myconfig.constants.hostname}/${myconfig.constants.hostname}-secrets-sops.yaml"; # Edit this hosts secrets
+        };
+      }
+
+      (lib.mkIf (shell == "bash") {
+        home.shellAliases = {
+          # --- Shell reload ---
+          bashrc = "source ~/.bashrc"; # Reload the shell rc file
+        };
+      })
+
+      (lib.mkIf (shell == "zsh") {
+        home.shellAliases = {
+          # --- Shell reload ---
+          zshrc = "source ~/.zshrc"; # Reload the shell rc file
+        };
+      })
+
+      (lib.mkIf (shell == "fish") {
+        home.shellAliases = {
+          # --- Shell reload ---
+          fishrc = "source ~/.config/fish/config.fish"; # Reload the shell rc file
+        };
+      })
+
+      (lib.mkIf myconfig.nix-sweeps.enable {
+        home.shellAliases = {
+          # --- Nix sweeps ---
+          cleanup = "nix-sweep -p default system"; # nix-sweep with the default policy
+          cleanup-ask = "nix-sweep -p ask system"; # nix-sweep, asking before removal
+        };
+      })
+
+      (lib.mkIf myconfig.programs.tmux.enable {
+        home.shellAliases = {
+          # --- Tmux ---
+          tksession = "tmux kill-session -t"; # Kill a tmux session by name
+          tks = "tmux kill-server"; # Kill the tmux server
+        };
+      })
+
+      (lib.mkIf (myconfig.services.snapshots.enable or false) {
+        home.shellAliases = {
+          # --- Snapshots ---
+          snap-list-home = "snapper -c home list"; # List snapper home snapshots
+          snap-list-root = "sudo snapper -c ${rootConfigName} list"; # List snapper root snapshots
+        };
+      })
+
+      (lib.mkIf (isNixOS || isDarwin) {
+        home.shellAliases = pushAliases;
+      })
+
+      (lib.mkIf isNixOS {
+        home.shellAliases = {
+          # --- System rebuild ---
+          su = "su -l"; # Login shell as another user
+          swboot = "cd ${flakeDir} && git add -A && ${nixosBootWrapped}"; # Rebuild for next boot
+          swtest = "cd ${flakeDir} && git add -A && ${nixosTestCmd}"; # Rebuild and activate without a boot entry
+          swdry = "cd ${flakeDir} && git add -A && ${nixosDryCmd}"; # Dry-run rebuild
+          sw = "cd ${flakeDir} && ${nixosSwitchWrapped}"; # Rebuild and switch
+          swfall = "cd ${flakeDir} && ${nixosSwitchFallbackWrapped}"; # Rebuild and switch with --fallback
+          gsw = "cd ${flakeDir} && git add -A && ${nixosSwitchWrapped}"; # Stage all, rebuild and switch
+          gswfall = "cd ${flakeDir} && git add -A && ${nixosSwitchFallbackWrapped}"; # Stage all, rebuild and switch with --fallback
+          gswoff = "cd ${flakeDir} && git add -A && ${nixosOfflineCmd}"; # Stage all, rebuild offline
+          swsrc = "cd ${flakeDir} && git add -A && ${nixosSwitchNoSubstWrapped}"; # Stage all, rebuild without substitutes
+          swoff = "cd ${flakeDir} && ${nixosOfflineCmd}"; # Rebuild offline
+          tswsrc = "cd ${flakeDir} && git add -A && time ${nixosSwitchNoSubstWrapped}"; # Timed rebuild without substitutes
+
+          nfc = "cd ${flakeDir} && git add -A && nix flake check"; # Stage all, nix flake check
+          nfcall = "cd ${flakeDir} && git add -A && nix flake check --all-systems"; # Flake check for all systems
+          upd = "cd ${flakeDir} && git add -A && ${nixosUpdateWrapped}"; # Update flake inputs and switch
+
+          swpure = "cd ${flakeDir} && git add -A && ${nixosSwpureCmd}"; # Pure rebuild and switch
+          swimpure = "cd ${flakeDir} && git add -A && sudo nixos-rebuild switch --flake . --impure"; # Impure rebuild and switch
+
+          pkgs-home = "$EDITOR ${flakeDir}/modules/nixos/toplevel/home-packages-nixos.nix"; # Edit the home packages list
+          pkgs-host = "$EDITOR ${flakeDir}/hosts/${myconfig.constants.hostname}/local-packages.nix"; # Edit this hosts local packages
+
+          se = "sudoedit"; # sudoedit
+          reb-uefi = "systemctl reboot --firmware-setup"; # Reboot into UEFI setup
+        };
+      })
+
+      (lib.mkIf isHome {
+        home.shellAliases = {
+          # --- Home-manager rebuild ---
+          sw = "cd ${flakeDir} && home-manager switch -b hm-backup --flake ${hmTarget}${hmImpure}"; # Rebuild and switch
+          gsw = "cd ${flakeDir} && git add -A && home-manager switch -b hm-backup --flake ${hmTarget}${hmImpure}"; # Stage all, rebuild and switch
+          swdry = "cd ${flakeDir} && git add -A && home-manager build --flake ${hmTarget}${hmImpure}"; # Dry-run rebuild
+          upd = "cd ${flakeDir} && git add -A && nix flake update && home-manager switch -b hm-backup --flake ${hmTarget}${hmImpure}"; # Update flake inputs and switch
+          hm-gens = "home-manager generations"; # List home-manager generations
+          nfc = "cd ${flakeDir} && git add -A && nix flake check${hmImpure}"; # Stage all, nix flake check
+        };
+      })
+
+      (lib.mkIf isDarwin {
+        home.shellAliases = {
+          # --- System rebuild ---
+          sw = "cd ${flakeDir} && ${darwinSwitchWrapped}"; # Rebuild and switch
+          swfall = "cd ${flakeDir} && ${darwinSwitchFallbackWrapped}"; # Rebuild and switch with --fallback
+          gsw = "cd ${flakeDir} && git add -A && ${darwinSwitchWrapped}"; # Stage all, rebuild and switch
+          gswfall = "cd ${flakeDir} && git add -A && ${darwinSwitchFallbackWrapped}"; # Stage all, rebuild and switch with --fallback
+          swdry = "cd ${flakeDir} && git add -A && ${darwinDryCmd}"; # Dry-run rebuild
+          gswoff = "cd ${flakeDir} && git add -A && ${darwinOfflineCmd}"; # Stage all, rebuild offline
+
+          nfc = "cd ${flakeDir} && git add -A && nix flake check --impure"; # Stage all, nix flake check
+          upd = "cd ${flakeDir} && git add -A && ${darwinUpdateWrapped}"; # Update flake inputs and switch
+
+          # --- Homebrew ---
+          brew-upd = "brew update && brew upgrade"; # Update Homebrew and upgrade packages
+          brew-upd-res = "brew update-reset"; # Reset-update Homebrew
+          brew-inst = "brew install"; # Install a brew formula
+          brew-inst-cask = "brew install --cask"; # Install a brew cask
+          brew-search = "brew search"; # Search Homebrew
+          brew-clean = "brew cleanup"; # Clean up Homebrew
+
+          # --- macOS ---
+          caff = "caffeinate"; # Prevent sleep (caffeinate)
+          xcodeaccept = "sudo xcodebuild -license accept"; # Accept the Xcode license
+          changehosts = "sudo -e /etc/hosts"; # Edit /etc/hosts
+          cleardns = "sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder"; # Flush the DNS cache
+
+          pkgs-home = "$EDITOR ${flakeDir}/modules/darwin/toplevel/home-packages-darwin.nix"; # Edit the home packages list
+          pkgs-host = "$EDITOR ${flakeDir}/hosts/${myconfig.constants.hostname}/local-packages.nix"; # Edit this hosts local packages
+        };
+      })
+    ];
 }

@@ -308,6 +308,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    nix-alias-browser = {
+      url = "github:rezadoz/nix-alias-browser";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Desktop shells and launchers
     caelestia-shell = {
       url = "github:caelestia-dots/shell";

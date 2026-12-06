@@ -4,6 +4,10 @@ delib.module {
   name = "programs.fzf";
   options = delib.singleEnableOption true;
 
+  myconfig.ifEnabled = { myconfig, ... }: {
+    stylix.targets.fzf.enable = !myconfig.constants.theme.catppuccin;
+  };
+
   home.ifEnabled =
     { myconfig
     , ...
@@ -12,6 +16,11 @@ delib.module {
       currentShell = myconfig.constants.shell;
     in
     {
+      catppuccin.fzf = {
+        enable = myconfig.constants.theme.catppuccin;
+        flavor = myconfig.constants.theme.catppuccinFlavor;
+      };
+
       programs.fzf = {
         enable = true;
         enableZshIntegration = currentShell == "zsh";

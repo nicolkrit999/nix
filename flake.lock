@@ -1336,6 +1336,26 @@
         "type": "github"
       }
     },
+    "nix-alias-browser": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796531220,
+        "narHash": "sha256-4scaE4cpFfMEGDM1S0pteKPvENDHrlPk367IjdBvBR8=",
+        "owner": "rezadoz",
+        "repo": "nix-alias-browser",
+        "rev": "5d29463e5e9cf42252a51251c5c196a7d38c8f61",
+        "type": "github"
+      },
+      "original": {
+        "owner": "rezadoz",
+        "repo": "nix-alias-browser",
+        "type": "github"
+      }
+    },
     "nix-alien": {
       "inputs": {
         "flake-compat": "flake-compat_3",
@@ -2009,6 +2029,7 @@
         "lanzaboote": "lanzaboote",
         "mango": "mango",
         "niri": "niri",
+        "nix-alias-browser": "nix-alias-browser",
         "nix-alien": "nix-alien",
         "nix-darwin": "nix-darwin",
         "nix-doom-emacs-unstraightened": "nix-doom-emacs-unstraightened",

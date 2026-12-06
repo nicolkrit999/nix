@@ -12,6 +12,11 @@ delib.module {
       devEnvBase = "${homeDir}/${myconfig.constants.flakeDir}/templates/krit/dev-environments";
     in
     {
+      home.shellAliases = {
+        drva = "direnv allow ."; # Allow the current .envrc
+        drvr = "direnv reload ."; # Reload the direnv environment
+      };
+
       programs.direnv.stdlib = ''
         use_dev_env() {
           use flake ${devEnvBase}/language-specific/$1

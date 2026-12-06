@@ -46,8 +46,8 @@ delib.module {
   home.ifEnabled = {
     home.packages = [ airplane ];
     home.shellAliases = {
-      airplane-on = "airplane full";
-      airplane-off = "airplane off";
+      airplane-on = "airplane full"; # Enable airplane mode
+      airplane-off = "airplane off"; # Disable airplane mode
     };
   };
 }

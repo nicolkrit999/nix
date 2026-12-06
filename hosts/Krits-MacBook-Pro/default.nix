@@ -72,6 +72,7 @@ delib.host {
         fzf.nix-search-tv.enable = true;
         television.enable = true;
         zoxide.enable = true;
+        nix-alias-browser.enable = true;
         headroom.enable = false;
         agent-reach = {
           enable = true;
@@ -118,7 +119,9 @@ delib.host {
           hostPackages = [ ];
         };
         prismlauncher.enable = false;
+        pay-respects.enable = true;
         shell-aliases.enable = true;
+        shell-env.javaHome = true;
         sidra.enable = false;
       };
 
@@ -156,6 +159,7 @@ delib.host {
           yazi.enable = false;
           proton-cli.enable = true;
           ranger.enable = false;
+          shell-aliases.enable = true;
           claude-code-personal.enable = true;
           claude-code-wrappers.enable = true;
           alacritty.enable = false;

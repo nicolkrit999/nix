@@ -23,6 +23,14 @@ delib.module {
 
   # Nothing exports here automatically; the dir is for manual `distrobox-export --export-path`
   home.ifEnabled = _: {
+    home.shellAliases = {
+      # --- Virtualisation ---
+      dbx = "DBX_CONTAINER_MANAGER=podman distrobox"; # distrobox using podman
+    } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
+      win-start = "docker start WinBoat && echo 'Winboat-windows-vm started'"; # Start the WinBoat Windows VM
+      win-stop = "docker stop WinBoat && echo 'Winboat-windows-vm stopped'"; # Stop the WinBoat Windows VM
+    };
+
     home.sessionPath = [ "$HOME/.distrobox-bin" ];
 
     home.activation.createDistroboxBin = inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''

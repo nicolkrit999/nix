@@ -32,10 +32,7 @@ delib.module {
 
           ''
           + ''
-            # LOAD USER CONFIG
-            if [ -f "$HOME/.zshrc_custom" ]; then
-              source "$HOME/.zshrc_custom"
-            fi
+            unsetopt beep
           ''
           + lib.optionalString isDarwin ''
             # TMUX AUTOSTART (always on Darwin)

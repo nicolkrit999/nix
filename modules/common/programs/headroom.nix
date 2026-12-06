@@ -104,7 +104,7 @@ let
   '';
 
   shellAliases = {
-    headroom-wrap = "headroom wrap claude";
+    headroom-wrap = "headroom wrap claude"; # Run claude through headroom
   };
 in
 delib.module {

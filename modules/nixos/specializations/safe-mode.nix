@@ -88,7 +88,7 @@ delib.module {
                 '';
               };
 
-              shellAliases.start-icewm = "startx";
+              shellAliases.start-icewm = "startx"; # Start the IceWM session (safe mode)
             };
           };
         };

@@ -29,11 +29,6 @@ delib.module {
 
           ''
           + ''
-            # LOAD USER CONFIG
-            if test -f "$HOME/.custom.fish"
-              source "$HOME/.custom.fish"
-            end
-
             # TMUX AUTOSTART (GUI only on NixOS, always on Darwin)
             ${if isDarwin then ''
               if command -v tmux > /dev/null
@@ -97,6 +92,11 @@ delib.module {
               ${splashCmd}
             end
           '';
+
+        shellAliases = {
+          nd = "nextd"; # Next directory in history
+          pd = "prevd"; # Previous directory in history
+        };
 
         functions = {
           fish_user_key_bindings = ''

@@ -771,7 +771,7 @@ delib.module {
             sessionPath = [ "$HOME/distrobox-bin" ];
 
             shellAliases = {
-              school = "cd ~";
+              school = "cd ~"; # Go to the home directory
             };
 
             packages = with pkgs; [

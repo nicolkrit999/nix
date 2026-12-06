@@ -191,6 +191,8 @@ delib.module {
         ];
       };
 
+      home.shellAliases.nvim-recent-files-clean = "rm ~/.local/state/nvim/shada/main.shada && echo 'Neovim recent files cleaned'"; # Clear Neovim recent files
+
       home.sessionVariables = {
         NVIM_BASE16_THEME = myconfig.constants.theme.base16Theme;
       };

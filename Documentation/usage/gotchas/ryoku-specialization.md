@@ -47,7 +47,7 @@
 6c1. SDDM cursor: a mouse cursor is visible on the laptop greeter (Bibata-Modern-Ice; weston kiosk with the generated weston.ini); `journalctl -b -u display-manager` shows no repeated sddm-helper exit code 1 crash/restart.
 6c2. Fastfetch greeting: a new herdr pane opens instantly (no hang); a plain kitty window shows the Hub-chosen logo; inside tmux under kitty the full hawk shows beside the info text (`allow-passthrough`); `type ryoku-fastfetch` resolves to the wrapper in the Nix profile (bash, zsh and fish).
 6c3. Power: `jq . ~/.config/ryoku/power.json ~/.config/ryoku/performance.json ~/.config/ryoku/power-profile.json` show the declared values; on the laptop unplugging switches to Power Saver (`powerprofilesctl get`) and plugging in restores `performance`; idle dims, locks, blanks and suspends at the declared times.
-6d1. Private dotfiles: `systemctl --user status ryoku-dotfiles-private-sync` is active (exited), `~/dotfiles-private` is cloned, `ls -l ~/.claude` links resolve, fish aliases (`.custom.fish`) and nvim work.
+6d1. Private dotfiles: `systemctl --user status ryoku-dotfiles-private-sync` is active (exited), `~/dotfiles-private` is cloned, `ls -l ~/.claude` links resolve, fish aliases (declarative, `home.shellAliases`) and nvim work.
 6d. dconf and gsettings tools work (`dconf dump /`); fwupd is available.
 7. Secret service: `busctl --user list | grep Secret` shows one provider (gnome-keyring); `ssh-add -l` works.
 8. Graphics: `vainfo`, `glxinfo -B`, a video playback and (laptop) the camera, to catch the mesa mix.

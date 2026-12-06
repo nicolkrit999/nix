@@ -1,18 +1,41 @@
 { delib
+, lib
 , pkgs
+, moduleSystem
 , ...
 }:
 let
+  cowask = pkgs.writeShellApplication {
+    name = "cowask";
+    runtimeInputs = [ pkgs.neo-cowsay ];
+    bashOptions = [ ];
+    text = ''
+      read -rp "What should the cow say? " input
+      cowsay "$input"
+    '';
+  };
+
+  pipesCmd = pkgs.writeShellApplication {
+    name = "pipes";
+    runtimeInputs = [ pkgs.pipes ];
+    bashOptions = [ ];
+    text = ''
+      exec pipes.sh -t "''${1:-1}"
+    '';
+  };
+
   sharedPackages = with pkgs; [
     asciinema # Record and share terminal sessions
     neo-cowsay # Cowsay reborn (ASCII art with text)
-    pay-respects
+    cowask # Prompts for a message and runs cowsay
     vscode # Microsoft visual studio code IDE
   ];
 in
 delib.module {
   name = "krit.services.local-packages-common";
   options = delib.singleEnableOption false;
+
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./local-packages-common.nix ];
 
   nixos.ifEnabled =
     { myconfig, ... }:
@@ -49,8 +72,17 @@ delib.module {
 
         # Fun
         pipes # Terminal pipes animation
+        pipesCmd # `pipes N`: pipes.sh with theme N (default 1)
       ]);
     };
+
+  home.ifEnabled = {
+    home.shellAliases = {
+      cowask = "${cowask}/bin/cowask"; # Prompt for a message and run cowsay
+    } // lib.optionalAttrs (moduleSystem != "darwin") {
+      pipes = "${pipesCmd}/bin/pipes"; # Pipes animation, optional theme number N
+    };
+  };
 
   darwin.ifEnabled =
     _:
