@@ -94,8 +94,13 @@ delib.module {
       shc = script: "sh -c ${lib.escapeShellArg script}";
 
       pushAliases =
-        lib.optionalAttrs atticEnabled { attic-push = shc (atticPush currentSystem); }
-        // lib.optionalAttrs cachixEnabled { cachix-push = shc (cachixPush currentSystem); };
+        lib.optionalAttrs atticEnabled
+          {
+            attic-push = shc (atticPush currentSystem); # Push the current system closure to Attic
+          }
+        // lib.optionalAttrs cachixEnabled {
+          cachix-push = shc (cachixPush currentSystem); # Push the current system closure to Cachix
+        };
 
       wrapCaches =
         path: cmd:

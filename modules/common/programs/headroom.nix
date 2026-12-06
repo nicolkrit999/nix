@@ -109,6 +109,7 @@ let
 in
 delib.module {
   name = "programs.headroom";
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./headroom.nix ];
 
   options = delib.singleEnableOption false;
 

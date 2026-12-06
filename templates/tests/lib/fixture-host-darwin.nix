@@ -19,6 +19,7 @@ let
     (src + "/modules/darwin/config/constants-darwin.nix")
     (src + "/modules/common/config/constants.nix")
     (src + "/modules/common/themes/catppuccin.nix")
+    (src + "/modules/common/programs/shells/nix-alias-browser.nix")
     (src + "/modules/darwin/toplevel/common-configuration-darwin.nix")
     (src + "/modules/darwin/toplevel/home-darwin.nix")
     (src + "/modules/darwin/toplevel/user-darwin.nix")

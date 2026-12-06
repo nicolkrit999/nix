@@ -1,6 +1,7 @@
 { delib, ... }:
 delib.module {
   name = "programs.eza";
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./alias-descriptions.txt ];
   options = delib.singleEnableOption false;
 
   home.ifEnabled =

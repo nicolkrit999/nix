@@ -5,6 +5,7 @@
 }:
 delib.module {
   name = "programs.fish";
+  myconfig.always.programs.nix-alias-browser.descriptionSources = [ ./fish.nix ];
 
   home.always =
     { myconfig, ... }:

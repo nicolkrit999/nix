@@ -5,6 +5,7 @@
 }:
 delib.module {
   name = "krit.services.nas.desktop-borg-backup";
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./borg-backup-desktop.nix ];
   options = with delib; moduleOptions {
     enable = boolOption false;
     passphraseFile = strOption "";

@@ -29,7 +29,7 @@ let
 
   validName = n: builtins.match "[A-Za-z0-9_.+:@%/-]+" n != null;
 
-  render = { aliases, descriptions }:
+  render = { aliases, descriptions, ghAliases ? { }, gitAliases ? { } }:
     let
       usable = lib.filterAttrs (n: v: validName n && builtins.isString v && v != "") aliases;
       skipped = lib.filter (n: !(usable ? ${n})) (lib.attrNames aliases);
@@ -39,13 +39,24 @@ let
         let d = (meta n).description; in
         "    \"${n}\" = \"${escape usable.${n}}\";${lib.optionalString (d != "") " # ${d}"}";
       section = c: "\n    # --- ${c} ---\n" + lib.concatMapStringsSep "\n" line byCategory.${c};
+      # git / gh aliases are emitted as their own options so the browser lists them with the same description comments.
+      nativeBlock = path: attrs:
+        lib.optionalString (attrs != { }) (
+          "  ${path} = {\n"
+          + lib.concatMapStringsSep "\n"
+            (n:
+              let d = (meta n).description; in
+              "    \"${n}\" = \"${escape attrs.${n}}\";${lib.optionalString (d != "") " # ${d}"}")
+            (lib.attrNames attrs)
+          + "\n  };\n"
+        );
     in
     ''
       # Generated: the evaluated aliases of the active shell (nix-alias-browser input).
       ${lib.optionalString (skipped != [ ]) "# Not representable, skipped: ${lib.replaceStrings [ "\n" ] [ " " ] (lib.concatStringsSep ", " skipped)}\n"}{
         home.shellAliases = {${lib.concatMapStrings section (lib.attrNames byCategory)}
         };
-      }
+      ${nativeBlock "programs.gh.settings.aliases" ghAliases}${nativeBlock "programs.git.settings.alias" gitAliases}}
     '';
 in
 delib.module {
@@ -66,7 +77,12 @@ delib.module {
             // config.programs.${shell}.shellAliases
             // lib.optionalAttrs (shell == "fish")
             (lib.filterAttrs (_: builtins.isString) config.programs.fish.shellAbbrs);
+          strAttrs = lib.filterAttrs (_: builtins.isString);
+          ghAliases = strAttrs (config.programs.gh.settings.aliases or { });
+          gitAliases = strAttrs (config.programs.git.settings.alias or { });
           descriptions = lib.foldl' (acc: f: parseSource (builtins.readFile f) // acc) { } cfg.descriptionSources;
+          shellNames = lib.attrNames (lib.filterAttrs (n: v: validName n && builtins.isString v && v != "") aliases);
+          undescribed = lib.filter (n: (descriptions.${n} or { description = ""; }).description == "") (shellNames ++ lib.attrNames ghAliases ++ lib.attrNames gitAliases);
           aliasFile = "${config.xdg.configHome}/nix-alias-browser/aliases.nix";
           wrapped = pkgs.symlinkJoin {
             name = "nix-alias-browser-${browser.version or "wrapped"}";
@@ -79,7 +95,12 @@ delib.module {
         {
           config = lib.mkIf cfg.enable {
             home.packages = [ wrapped ];
-            xdg.configFile."nix-alias-browser/aliases.nix".text = render { inherit aliases descriptions; };
+            xdg.configFile."nix-alias-browser/aliases.nix".text = render { inherit aliases descriptions ghAliases gitAliases; };
+            # Every alias the browser can show must carry a description (trailing `# comment` in a registered source file).
+            assertions = [{
+              assertion = undescribed == [ ];
+              message = "nix-alias-browser: aliases without a description (add a trailing `# comment` and register the file in programs.nix-alias-browser.descriptionSources): ${lib.concatStringsSep ", " undescribed}";
+            }];
           };
         })
     ];

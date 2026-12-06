@@ -57,6 +57,7 @@ let
 in
 delib.module {
   name = "krit.services.network-tools";
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./network-tools.nix ];
 
   options = delib.singleEnableOption false;
 

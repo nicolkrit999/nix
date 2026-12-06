@@ -6,23 +6,23 @@
 }:
 let
   openrouterAliases = {
-    cai-openrouter-geminipro = "cai-openrouter --model google/gemini-3.1-pro-preview[1m]";
-    cai-openrouter-geminiflash = "cai-openrouter --model google/gemini-3.1-flash-lite-preview[1m]";
-    cai-openrouter-gptpro = "cai-openrouter --model openai/gpt-5.5-pro[1m]";
+    cai-openrouter-geminipro = "cai-openrouter --model google/gemini-3.1-pro-preview[1m]"; # Claude Code via OpenRouter: Gemini 3.1 Pro
+    cai-openrouter-geminiflash = "cai-openrouter --model google/gemini-3.1-flash-lite-preview[1m]"; # Claude Code via OpenRouter: Gemini 3.1 Flash Lite
+    cai-openrouter-gptpro = "cai-openrouter --model openai/gpt-5.5-pro[1m]"; # Claude Code via OpenRouter: GPT-5.5 Pro
     cai-openrouter-gptmini = "cai-openrouter --model openai/gpt-5.5-mini[1m]"; # In reality support 400k but it does not recognize "k" nor "m" with decimals
-    cai-openrouter-opus = "cai-openrouter --model anthropic/claude-opus-4.7[1m]";
-    cai-openrouter-sonnet = "cai-openrouter --model anthropic/claude-sonnet-4.7[1m]";
-    cai-openrouter-maverick = "cai-openrouter --model meta-llama/llama-4-maverick[1m]";
-    cai-openrouter-scout = "cai-openrouter --model meta-llama/llama-4-scout[1m]";
-    cai-openrouter-glmturbo = "cai-openrouter --model z-ai/glm-5-turbo";
-    cai-openrouter-grokbeta = "cai-openrouter --model x-ai/grok-4.20-beta[1m]";
+    cai-openrouter-opus = "cai-openrouter --model anthropic/claude-opus-4.7[1m]"; # Claude Code via OpenRouter: Claude Opus 4.7
+    cai-openrouter-sonnet = "cai-openrouter --model anthropic/claude-sonnet-4.7[1m]"; # Claude Code via OpenRouter: Claude Sonnet 4.7
+    cai-openrouter-maverick = "cai-openrouter --model meta-llama/llama-4-maverick[1m]"; # Claude Code via OpenRouter: Llama 4 Maverick
+    cai-openrouter-scout = "cai-openrouter --model meta-llama/llama-4-scout[1m]"; # Claude Code via OpenRouter: Llama 4 Scout
+    cai-openrouter-glmturbo = "cai-openrouter --model z-ai/glm-5-turbo"; # Claude Code via OpenRouter: GLM-5 Turbo
+    cai-openrouter-grokbeta = "cai-openrouter --model x-ai/grok-4.20-beta[1m]"; # Claude Code via OpenRouter: Grok 4.20 beta
     cai-openrouter-grokmulti = "cai-openrouter --model x-ai/grok-4.20-multi-agent-beta[1m]"; # In reality support 2M but it does not allow anything more than 1m
-    cai-openrouter-free-step = "cai-openrouter --model stepfun/step-3.5-flash:free";
-    cai-openrouter-free-hunter = "cai-openrouter --model openrouter/hunter-alpha[1m]";
-    cai-openrouter-mistralsmall = "cai-openrouter --model mistralai/mistral-small-2603";
-    cai-openrouter-kimi = "cai-openrouter --model moonshotai/kimi-k2.5";
-    cai-openrouter-qwen = "cai-openrouter --model qwen/qwen3.5-397b-a17b";
-    cai-openrouter-minimax = "cai-openrouter --model minimax/minimax-m2.5";
+    cai-openrouter-free-step = "cai-openrouter --model stepfun/step-3.5-flash:free"; # Claude Code via OpenRouter: Step 3.5 Flash (free)
+    cai-openrouter-free-hunter = "cai-openrouter --model openrouter/hunter-alpha[1m]"; # Claude Code via OpenRouter: Hunter Alpha (free)
+    cai-openrouter-mistralsmall = "cai-openrouter --model mistralai/mistral-small-2603"; # Claude Code via OpenRouter: Mistral Small
+    cai-openrouter-kimi = "cai-openrouter --model moonshotai/kimi-k2.5"; # Claude Code via OpenRouter: Kimi K2.5
+    cai-openrouter-qwen = "cai-openrouter --model qwen/qwen3.5-397b-a17b"; # Claude Code via OpenRouter: Qwen 3.5 397B
+    cai-openrouter-minimax = "cai-openrouter --model minimax/minimax-m2.5"; # Claude Code via OpenRouter: MiniMax M2.5
   };
 
   claude = "${pkgs.claude-code}/bin/claude";
@@ -291,6 +291,7 @@ delib.module {
   };
 
   myconfig.ifEnabled = { cfg, ... }: {
+    programs.nix-alias-browser.descriptionSources = [ ./claude-code-wrappers.nix ];
     programs.npm = {
       enable = lib.mkDefault true;
       packages = npmPackages;

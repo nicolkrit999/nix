@@ -11,6 +11,7 @@ let
     (src + "/modules/nixos/config/constants-nixos.nix")
     (src + "/modules/common/config/constants.nix")
     (src + "/modules/nixos/services/airplane.nix")
+    (src + "/modules/common/programs/shells/nix-alias-browser.nix")
   ];
 
   host = (denix.lib.configurations {

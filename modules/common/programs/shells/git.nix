@@ -6,6 +6,7 @@
 }:
 delib.module {
   name = "programs.git";
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./git.nix ];
   options =
     with delib;
     moduleOptions {
@@ -21,7 +22,7 @@ delib.module {
           run ${pkgs.git}/bin/git -C "$HOME/${myconfig.constants.flakeDir}" config core.hooksPath .githooks
         fi
       '';
-      home.packages = [ pkgs.gh ] ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.github-desktop;
+      home.packages = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.github-desktop;
 
       programs.git = {
         enable = true;
@@ -74,6 +75,15 @@ delib.module {
           smudge = lib.mkForce "git-lfs smudge -- %f";
           process = lib.mkForce "git-lfs filter-process";
           required = lib.mkForce true;
+        };
+      };
+
+      # GitHub CLI. Credential helper off: it was not enabled before (plain pkgs.gh), keep git's auth unchanged.
+      programs.gh = {
+        enable = true;
+        gitCredentialHelper.enable = false;
+        settings.aliases = {
+          co = "pr checkout"; # Check out a pull request branch locally
         };
       };
 

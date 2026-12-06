@@ -1,6 +1,7 @@
 { delib, pkgs, lib, inputs, ... }:
 delib.module {
   name = "krit.system.virtualisation";
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./virtualisation.nix ];
   options = delib.singleEnableOption false;
 
   nixos.ifEnabled = {

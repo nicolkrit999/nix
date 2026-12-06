@@ -8,10 +8,10 @@
 let
   # Deliberately unpinned `@latest`: a manual escape hatch, not a managed tool.
   templateAliases = {
-    caitempplugins = "npx claude-code-templates@latest --plugins";
-    caitemphealt = "npx claude-code-templates@latest --health-check";
-    caitempchat = "npx claude-code-templates@latest --chats";
-    caitempanalytics = "npx claude-code-templates@latest --analytics";
+    caitempplugins = "npx claude-code-templates@latest --plugins"; # Browse Claude Code plugin templates
+    caitemphealt = "npx claude-code-templates@latest --health-check"; # Run the Claude Code health check
+    caitempchat = "npx claude-code-templates@latest --chats"; # Browse Claude Code chats
+    caitempanalytics = "npx claude-code-templates@latest --analytics"; # Show Claude Code usage analytics
   };
 in
 delib.module {
@@ -102,6 +102,7 @@ delib.module {
       );
     in
     {
+      programs.nix-alias-browser.descriptionSources = [ ./claude-code-personal.nix ];
       programs.claude-code = {
         extraEnv = cfg.mcpEnv;
         extraPackages = mcpLaunchers;

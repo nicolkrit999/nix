@@ -404,6 +404,7 @@ let
 in
 delib.module {
   name = "krit.specializations.school";
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./school.nix ];
   options = delib.singleEnableOption false;
 
   nixos.always = {

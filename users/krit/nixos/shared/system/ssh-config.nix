@@ -48,6 +48,7 @@ let
 in
 delib.module {
   name = "krit.system.ssh-config";
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./ssh-config.nix ];
   options =
     with delib;
     moduleOptions {
@@ -72,9 +73,9 @@ delib.module {
       buildAliases = lib.optionalAttrs
         (hostType myconfig.constants.hostname == "laptop" && builders != [ ] && myconfig.nh.enable)
         {
-          sw-laptop-with-desktop = remoteBuild "switch";
-          swboot-laptop-with-desktop = remoteBuild "boot";
-          build-laptop-with-desktop = remoteBuild "build";
+          sw-laptop-with-desktop = remoteBuild "switch"; # Switch the laptop, building on the desktop
+          swboot-laptop-with-desktop = remoteBuild "boot"; # Build on the desktop, activate on next laptop boot
+          build-laptop-with-desktop = remoteBuild "build"; # Build the laptop config on the desktop only
         };
     in
     {

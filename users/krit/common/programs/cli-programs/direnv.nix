@@ -1,6 +1,7 @@
 { delib, moduleSystem, ... }:
 delib.module {
   name = "krit.programs.direnv";
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./direnv.nix ];
   options = delib.singleEnableOption false;
 
   myconfig.ifEnabled.programs.direnv.enable = true;

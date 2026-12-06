@@ -149,6 +149,7 @@ let
       (src + "/modules/nixos/config/constants-nixos.nix")
       (src + "/modules/common/config/constants.nix")
       (src + "/modules/common/programs/claude-code.nix")
+      (src + "/modules/common/programs/shells/nix-alias-browser.nix")
     ];
     exclude = [ ];
   };

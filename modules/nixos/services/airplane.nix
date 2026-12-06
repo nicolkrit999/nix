@@ -21,6 +21,7 @@ let
 in
 delib.module {
   name = "services.airplane";
+  myconfig.ifEnabled.programs.nix-alias-browser.descriptionSources = [ ./airplane.nix ];
 
   options = delib.moduleOptions {
     enable = delib.boolOption (config.networking.networkmanager.enable or false);
