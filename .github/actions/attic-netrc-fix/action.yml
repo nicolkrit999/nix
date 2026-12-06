@@ -46,6 +46,37 @@ runs:
           sudo chown "$(id -un)" "$EFFECTIVE"
           sudo chmod 600 "$EFFECTIVE"
         fi
+        # Keep the entry in place. Runs 47392519325, 47406649149, 47542238602,
+        # 47586577756, 47586584083: every pull worked for exactly 60 minutes
+        # after attic-connect, then ~3000 downloads got HTTP 401 until the
+        # build left its pull-heavy phase. Pushes (own attic login) kept
+        # working, so the token is fine; the netrc line is what disappears,
+        # most likely when determinate-nixd rewrites its netrc hourly. The
+        # watchdog re-appends the line within seconds whenever it is missing,
+        # whatever the cause. Detached from the step (RUNNER_TRACKING_ID reset,
+        # nohup) and ends with the job's runner.
+        if [ "$EFFECTIVE" != /etc/attic-ci-netrc ]; then
+          WD="${RUNNER_TEMP:-/tmp}/attic-netrc-watchdog.sh"
+          cat > "$WD" <<'EOF_WATCHDOG'
+        #!/usr/bin/env bash
+        # $1 = effective netrc, $2 = source netrc with the Attic entry, $3 = runner user
+        KEY=$(cut -d' ' -f2 "$2" | head -n1)
+        while sleep 5; do
+          if ! sudo grep -qF "$KEY" "$1" 2>/dev/null; then
+            sudo mkdir -p "$(dirname "$1")"
+            sudo sh -c "cat '$2' >> '$1'"
+            sudo chown "$3" "$1"
+            sudo chmod 600 "$1"
+            echo "$(date -u +%FT%TZ) Attic netrc entry was gone from $1 - re-added"
+          fi
+        done
+        EOF_WATCHDOG
+          chmod +x "$WD"
+          RUNNER_TRACKING_ID="" nohup "$WD" "$EFFECTIVE" /etc/attic-ci-netrc "$(id -un)" \
+            >"${RUNNER_TEMP:-/tmp}/attic-netrc-watchdog.log" 2>&1 &
+          disown || true
+          echo "Attic netrc watchdog started (log: ${RUNNER_TEMP:-/tmp}/attic-netrc-watchdog.log)."
+        fi
         # Self-test as the runner user, the way the Cachix-setup step hit the 401.
         if nix store ping --store "http://nicol-nas.tail9b9ae8.ts.net:8081/krit-nix" >/dev/null 2>netrc-selftest.err; then
           echo "Attic client self-test: authenticated OK."

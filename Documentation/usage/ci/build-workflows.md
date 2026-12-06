@@ -1941,6 +1941,17 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   closure or pulls silently fail). Jobs without a `watch.log` (flake-check, the
   kernel legs) are not covered. atticd itself logs no requests (only errors), so there is no
   NAS-side record of pulls.
+- **Pulls 401 after exactly 60 minutes (2026-12-06, runs 47392519325,
+  47406649149, 47542238602, 47586577756, 47586584083):** every pull worked
+  until 60 min after attic-connect, then 2.5k-4.4k downloads got
+  `HTTP 401 {"message":"Unauthorized."}` for ~12 min (until the pull-heavy
+  phase ended); pushes (own attic login) kept working, so the token is fine.
+  Most likely determinate-nixd rewrites `/nix/var/determinate/netrc` hourly and
+  drops the Attic line `attic-netrc-fix` appended once (cause inferred from
+  timing, not observed directly). `attic-netrc-fix` now starts a detached
+  watchdog (5 s loop, `$RUNNER_TEMP/attic-netrc-watchdog.log`) that re-appends
+  the line whenever it is missing. If the warning still appears after this,
+  read that log: empty = the netrc was not the cause.
 - **Scope assertion:** attic-connect warns if `tag:ci` can reach NAS port 9000,
   i.e. if the policy was widened.
 - Not continuous like `watch-exec`: a run killed mid-build only has in attic
