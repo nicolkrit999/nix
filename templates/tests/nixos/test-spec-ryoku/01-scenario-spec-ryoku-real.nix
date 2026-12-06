@@ -432,8 +432,15 @@ let
     "personal: user.fish carries the eza aliases when eza is on" =
       if !(hm.programs.fish.enable && hm.programs.eza.enable) then "ok"
       else
-        let t = builtins.readFile hmF."fish/user.fish".source; in
-        yes "eza aliases missing from user.fish" (lib.hasInfix "alias ls eza" t && lib.hasInfix "alias ll 'eza -l'" t);
+        let
+          linesOf = f: map lib.trim (lib.splitString "\n" (builtins.readFile f));
+          userLines = linesOf hmF."fish/user.fish".source;
+          baseLines = linesOf baseHmF."fish/config.fish".source;
+          aliasLine = n: lib.findFirst (l: lib.hasPrefix "alias ${n} " l) null baseLines;
+          want = map aliasLine [ "ls" "ll" ];
+        in
+        yes "eza aliases of the base config.fish ${builtins.toJSON want} missing from user.fish"
+          (lib.all (l: l != null && lib.hasInfix "eza" l && lib.elem l userLines) want);
     "personal: yazi.toml is forced off and YAZI_CONFIG_HOME points at the link farm in home.sessionVariables and environment.sessionVariables (when yazi is on)" =
       if !hm.programs.yazi.enable then "ok"
       else
