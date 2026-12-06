@@ -20,6 +20,7 @@ let
     editor = "2";
     entertainment = "6";
     fileManager = "3";
+    games = "8";
     other = "10";
     terminal = "4";
     vm = "7";
@@ -495,6 +496,16 @@ delib.host {
               "^(org.telegram.desktop)$"
               "^(whatsapp-electron)$"
               "^(zapfast)$"
+            ]
+            ++ workspaceRules (silent appWorkspaces.games) [
+              "^(steam)$"
+              "^(steam_app_.*)$"
+              "^(gamescope)$"
+              "^(net\\.lutris\\.Lutris)$"
+              "^(heroic)$"
+              "^(com\\.usebottles\\.bottles)$"
+              "^(org\\.prismlauncher\\.PrismLauncher)$"
+              "^(goverlay)$"
             ]
             ++ [
               {
