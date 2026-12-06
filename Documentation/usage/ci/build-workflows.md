@@ -1946,12 +1946,17 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   until 60 min after attic-connect, then 2.5k-4.4k downloads got
   `HTTP 401 {"message":"Unauthorized."}` for ~12 min (until the pull-heavy
   phase ended); pushes (own attic login) kept working, so the token is fine.
-  Most likely determinate-nixd rewrites `/nix/var/determinate/netrc` hourly and
-  drops the Attic line `attic-netrc-fix` appended once (cause inferred from
-  timing, not observed directly). `attic-netrc-fix` now starts a detached
-  watchdog (5 s loop, `$RUNNER_TEMP/attic-netrc-watchdog.log`) that re-appends
-  the line whenever it is missing. If the warning still appears after this,
-  read that log: empty = the netrc was not the cause.
+  **Cause confirmed (2026-12-06, throwaway idle test on ubuntu-latest and
+  macos-15):** determinate-nixd rewrites `/nix/var/determinate/netrc` shortly
+  after install and again at exactly +60 min (mtime 11:31:13 -> 12:31:14), and
+  each rewrite drops the Attic line `attic-netrc-fix` appended. `attic-netrc-fix`
+  therefore starts a detached watchdog (5 s loop,
+  `$RUNNER_TEMP/attic-netrc-watchdog.log`) that re-appends the line whenever it
+  is missing; in the test it re-added it in the same second as every rewrite.
+  The notifier prints that log (and notes the count) so a run that outlived the
+  hour shows it. Trap for any future probe: `nix store ping` stays OK without
+  the netrc line (nix-cache-info needs no auth), so it is not an auth test -
+  pull a narinfo/nar to test auth.
 - **Scope assertion:** attic-connect warns if `tag:ci` can reach NAS port 9000,
   i.e. if the policy was widened.
 - Not continuous like `watch-exec`: a run killed mid-build only has in attic
