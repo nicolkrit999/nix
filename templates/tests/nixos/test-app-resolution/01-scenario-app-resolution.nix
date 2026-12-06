@@ -26,6 +26,7 @@ let
         (src + "/modules/nixos/toplevel/home-manager.nix")
         (src + "/modules/nixos/config/constants-nixos.nix")
         (src + "/modules/common/config/constants.nix")
+        (src + "/modules/common/programs/shells/nix-alias-browser.nix")
         (src + "/modules/nixos/toplevel/home-packages-nixos.nix")
         (src + "/modules/nixos/toplevel/mime.nix")
         (src + "/modules/common/programs/zen-browser.nix")

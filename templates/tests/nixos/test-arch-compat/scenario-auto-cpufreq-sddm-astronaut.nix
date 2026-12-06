@@ -17,6 +17,7 @@ let
     (src + "/modules/nixos/toplevel/home-manager.nix")
     (src + "/modules/nixos/config/constants-nixos.nix")
     (src + "/modules/common/config/constants.nix")
+    (src + "/modules/common/programs/shells/nix-alias-browser.nix")
     (src + "/modules/nixos/toplevel/nix-nixos.nix")
     (src + "/modules/common/themes/catppuccin.nix")
 

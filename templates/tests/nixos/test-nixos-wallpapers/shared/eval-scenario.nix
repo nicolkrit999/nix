@@ -26,6 +26,7 @@ let
     # Constants schema (declares myconfig.constants.* options including wallpapers)
     (src + "/modules/nixos/config/constants-nixos.nix")
     (src + "/modules/common/config/constants.nix")
+    (src + "/modules/common/programs/shells/nix-alias-browser.nix")
 
     # Catppuccin: adds catppuccin.* home-manager options (needed by hyprland-main)
     (src + "/modules/common/themes/catppuccin.nix")
