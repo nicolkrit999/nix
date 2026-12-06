@@ -8,8 +8,13 @@ name: Attic netrc hourly test
 # Two legs: watchdog=true (the fix) and watchdog=false (the control; it must
 # reproduce the 401 and show the line disappearing, otherwise the netrc was not
 # the cause). Costs two idle runners for ~80 minutes, nothing is built or pushed.
+# workflow_dispatch needs the file on the default branch (main is only a
+# backup here), so a push that edits THIS file also starts it.
 on:
   workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: [".github/workflows/attic-netrc-hourly-test.yml"]
 
 permissions:
   contents: read
