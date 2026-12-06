@@ -407,6 +407,16 @@ jobs:
           if [ "${{ steps.cachix_setup.outcome }}" = "failure" ]; then
             warn "Cachix CLI setup failed - nothing could be pushed this run"
           fi
+          # attic-netrc-fix's watchdog re-adds the Attic netrc line when Nix's
+          # netrc is rewritten (pulls used to 401 after exactly 60 min). Show
+          # what it did, so a run that outlived the hour proves the fix.
+          WDLOG="${RUNNER_TEMP:-/tmp}/attic-netrc-watchdog.log"
+          if [ -s "$WDLOG" ]; then
+            echo "::group::Attic netrc watchdog repaired the netrc $(wc -l < "$WDLOG") time(s)"; cat "$WDLOG"; echo "::endgroup::"
+            if type note >/dev/null 2>&1; then note "Attic netrc watchdog re-added the Attic entry $(wc -l < "$WDLOG") time(s) (Nix's netrc was rewritten mid-job)"; fi
+          elif [ -f "${RUNNER_TEMP:-/tmp}/attic-netrc-watchdog.sh" ]; then
+            echo "Attic netrc watchdog ran; the netrc entry was never lost."
+          fi
           # Pull health, from the build's own log (only jobs that tee a
           # watch.log: prewarm, host builds, darwin). Attic must have what
           # Cachix has, because everything we build is pushed to both.
