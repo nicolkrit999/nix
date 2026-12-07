@@ -256,7 +256,7 @@
     # Core
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     # Permanent second nixpkgs input for per-package pins (pkgsStable); currently unused.
-    nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.11";
 
     denix = {
       url = "github:yunfachi/denix";

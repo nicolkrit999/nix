@@ -1,6 +1,6 @@
 # Pinning a package to the stable nixpkgs (`pkgsStable`)
 
-The config tracks `nixos-unstable`. A second, permanent input, `nixpkgs-stable` (`github:nixos/nixpkgs/nixos-26.05` in `flake.nix`), exists so a single package can be pinned to a release branch when unstable breaks it. No package uses it at the moment; the input and the plumbing stay defined on purpose so a pin is a one-line change.
+The config tracks `nixos-unstable`. A second, permanent input, `nixpkgs-stable` (`github:nixos/nixpkgs/nixos-26.11` in `flake.nix`), exists so a single package can be pinned to a release branch when unstable breaks it. No package uses it at the moment; the input and the plumbing stay defined on purpose so a pin is a one-line change.
 
 ## How it is exposed
 
