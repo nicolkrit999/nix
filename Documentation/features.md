@@ -214,7 +214,7 @@ Three greeter themes, at most one enabled per host (`services.sddm-exclusive` fa
 
 ## Gaming
 
-One toggle (`krit.programs.gaming`) sets up PC gaming on NixOS: Steam with Proton-GE, Lutris, Heroic, Bottles, Prism Launcher, Wine with winetricks, GameMode, Gamescope, MangoHud/GOverlay, Xbox (`xone`), DualSense/DualShock and Steam Controller support, and per-vendor GPU extras chosen by the required per-host `gpu` option (`amd` with optional LACT, `nvidia`, `intel`). Re-downloadable game data and runners are left out of the NAS backup while Proton/Wine prefixes, saves, mods and launcher configs are kept.
+One toggle (`krit.programs.gaming`) sets up PC gaming on NixOS: Steam with Proton-GE, Lutris, Heroic, Bottles, Prism Launcher, Wine with winetricks, GameMode, Gamescope, MangoHud/GOverlay, Xbox (`xone`), DualSense/DualShock and Steam Controller support, and per-vendor GPU extras chosen by the required per-host `gpu` option (`amd` with optional LACT, `nvidia`, `intel`). Re-downloadable game data and runners are left out of the NAS backup while Proton/Wine prefixes, saves, mods and launcher configs are kept. On btrfs hosts where snapper manages `/home` (overridable per host with `gamesSubvolume`), Steam's `steamapps/common` lives in its own nested subvolume, so snapshots of `/home` never pin deleted games while `compatdata` and `shadercache` stay snapshotted; an existing directory is migrated by reflink copy (not while Steam runs) and the subvolume is never deleted automatically (manual `btrfs subvolume delete`).
 
 ## Discord with Equicord (Nixcord)
 

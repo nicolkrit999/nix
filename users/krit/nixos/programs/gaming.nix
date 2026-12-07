@@ -11,78 +11,178 @@ delib.module {
     };
     amdLact = delib.boolOption false;
     xone = delib.boolOption true;
+    gamesSubvolume = lib.mkOption {
+      type = lib.types.bool;
+      default =
+        (config.myconfig.services.snapshots.enable or false)
+        && ((config.fileSystems."/home" or config.fileSystems."/" or { }).fsType or "") == "btrfs";
+      defaultText = lib.literalMD "snapper manages /home on this host and the home filesystem is btrfs";
+      description = "Keep Steam's steamapps/common in its own nested btrfs subvolume so snapper snapshots of /home do not pin deleted games. The subvolume is never deleted automatically.";
+    };
   };
 
-  nixos.ifEnabled = { cfg, ... }: {
-    assertions = [
-      {
-        assertion = cfg.gpu != null;
-        message = "krit.programs.gaming.gpu is not set: set it to \"amd\", \"nvidia\" or \"intel\" in the host file (hosts/<host>/default.nix).";
-      }
-      {
-        assertion = !cfg.amdLact || cfg.gpu == "amd";
-        message = "krit.programs.gaming.amdLact needs krit.programs.gaming.gpu = \"amd\".";
-      }
-      {
-        assertion = cfg.gpu != "nvidia" || builtins.elem "nvidia" config.services.xserver.videoDrivers;
-        message = "krit.programs.gaming.gpu = \"nvidia\" needs the host to configure the NVIDIA driver itself (services.xserver.videoDrivers = [ \"nvidia\" ] and hardware.nvidia in the host system.nix).";
-      }
-    ];
+  nixos.ifEnabled = { cfg, myconfig, ... }:
+    let
+      user = myconfig.constants.user;
+      userCfg = config.users.users.${user};
+      script = pkgs.writeShellScript "steam-games-subvolume" ''
+        export PATH=${lib.makeBinPath [ pkgs.btrfs-progs pkgs.coreutils pkgs.procps pkgs.util-linux ]}
+        home=${lib.escapeShellArg userCfg.home}
+        user=${lib.escapeShellArg user}
+        group=${lib.escapeShellArg userCfg.group}
+        steam="$home/.local/share/Steam"
+        target="$steam/steamapps/common"
+        old="$target.migrating-old"
 
-    myconfig.programs.prismlauncher.enable = lib.mkDefault true;
+        log() { echo "steam-games-subvolume: $*"; }
 
-    programs = {
-      steam = {
-        enable = true;
-        remotePlay.openFirewall = true;
-        localNetworkGameTransfers.openFirewall = true;
-        gamescopeSession.enable = true;
-        extest.enable = true;
-        extraCompatPackages = [ pkgs.proton-ge-bin ];
-        protontricks.enable = true;
-      };
-      gamemode = {
-        enable = true;
-        settings = {
-          general.renice = 10;
-          gpu.apply_gpu_optimisations = "accept-responsibility";
+        is_subvol() { [ "$(stat -f -c %T "$1")" = btrfs ] && [ "$(stat -c %i "$1")" = 256 ]; }
+
+        if [ ! -d "$home" ]; then
+          log "home $home missing, skipping"
+          exit 0
+        fi
+        if [ "$(stat -f -c %T "$home")" != btrfs ]; then
+          log "$home is not on btrfs, skipping"
+          exit 0
+        fi
+
+        if pgrep -x steam >/dev/null || pgrep -x steamwebhelper >/dev/null; then
+          if [ -e "$old" ] || { [ -d "$target" ] && ! is_subvol "$target"; }; then
+            log "Steam is running, cannot migrate $target now; will retry on next run"
+            exit 0
+          fi
+        fi
+
+        if [ -d "$old" ]; then
+          if [ ! -e "$target" ]; then
+            log "restoring $old from an interrupted migration"
+            mv "$old" "$target"
+          elif is_subvol "$target"; then
+            log "removing leftover $old (migration already done)"
+            rm -rf "$old"
+          else
+            log "both $target (plain dir) and $old exist, refusing to touch anything"
+            exit 0
+          fi
+        fi
+
+        if [ -d "$target" ] && is_subvol "$target"; then
+          exit 0
+        fi
+
+        if [ -d "$target" ]; then
+          log "migrating existing $target into a subvolume"
+          mv "$target" "$old"
+          if ! btrfs subvolume create "$target"; then
+            log "subvolume creation failed, restoring"
+            mv "$old" "$target"
+            exit 0
+          fi
+          if ! cp -a --reflink=always "$old"/. "$target"/; then
+            log "reflink copy failed, restoring original data"
+            btrfs subvolume delete "$target"
+            mv "$old" "$target"
+            exit 0
+          fi
+          chown "$user:$group" "$target"
+          rm -rf "$old"
+          log "migration done"
+          exit 0
+        fi
+
+        for d in "$home/.local" "$home/.local/share" "$steam" "$steam/steamapps"; do
+          if [ ! -d "$d" ]; then
+            mkdir "$d"
+            chown "$user:$group" "$d"
+          fi
+        done
+        btrfs subvolume create "$target"
+        chown "$user:$group" "$target"
+        log "created $target"
+      '';
+    in
+    {
+      systemd.services.steam-games-subvolume = lib.mkIf cfg.gamesSubvolume {
+        description = "Nested btrfs subvolume for Steam game installs";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "local-fs.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = false;
+          ExecStart = script;
         };
       };
-      gamescope = {
-        enable = true;
-        capSysNice = true;
+
+      assertions = [
+        {
+          assertion = cfg.gpu != null;
+          message = "krit.programs.gaming.gpu is not set: set it to \"amd\", \"nvidia\" or \"intel\" in the host file (hosts/<host>/default.nix).";
+        }
+        {
+          assertion = !cfg.amdLact || cfg.gpu == "amd";
+          message = "krit.programs.gaming.amdLact needs krit.programs.gaming.gpu = \"amd\".";
+        }
+        {
+          assertion = cfg.gpu != "nvidia" || builtins.elem "nvidia" config.services.xserver.videoDrivers;
+          message = "krit.programs.gaming.gpu = \"nvidia\" needs the host to configure the NVIDIA driver itself (services.xserver.videoDrivers = [ \"nvidia\" ] and hardware.nvidia in the host system.nix).";
+        }
+      ];
+
+      myconfig.programs.prismlauncher.enable = lib.mkDefault true;
+
+      programs = {
+        steam = {
+          enable = true;
+          remotePlay.openFirewall = true;
+          localNetworkGameTransfers.openFirewall = true;
+          gamescopeSession.enable = true;
+          extest.enable = true;
+          extraCompatPackages = [ pkgs.proton-ge-bin ];
+          protontricks.enable = true;
+        };
+        gamemode = {
+          enable = true;
+          settings = {
+            general.renice = 10;
+            gpu.apply_gpu_optimisations = "accept-responsibility";
+          };
+        };
+        gamescope = {
+          enable = true;
+          capSysNice = true;
+        };
       };
-    };
 
-    hardware = {
-      graphics = {
-        enable = true;
-        enable32Bit = true;
-        extraPackages =
-          lib.optional (cfg.gpu == "intel") pkgs.intel-media-driver
-          ++ lib.optional (cfg.gpu == "nvidia") pkgs.nvidia-vaapi-driver;
+      hardware = {
+        graphics = {
+          enable = true;
+          enable32Bit = true;
+          extraPackages =
+            lib.optional (cfg.gpu == "intel") pkgs.intel-media-driver
+            ++ lib.optional (cfg.gpu == "nvidia") pkgs.nvidia-vaapi-driver;
+        };
+        xone.enable = cfg.xone;
+        steam-hardware.enable = true;
+        amdgpu.overdrive.enable = cfg.amdLact;
       };
-      xone.enable = cfg.xone;
-      steam-hardware.enable = true;
-      amdgpu.overdrive.enable = cfg.amdLact;
+
+      services = {
+        udev.packages = [ pkgs.game-devices-udev-rules ];
+        lact.enable = cfg.amdLact;
+      };
+
+      boot.kernel.sysctl."vm.max_map_count" = 2147483642;
+
+      environment.systemPackages = with pkgs; [
+        wineWow64Packages.stagingFull
+        winetricks
+        lutris
+        heroic
+        bottles
+        mangohud
+        goverlay
+        vulkan-tools
+      ];
     };
-
-    services = {
-      udev.packages = [ pkgs.game-devices-udev-rules ];
-      lact.enable = cfg.amdLact;
-    };
-
-    boot.kernel.sysctl."vm.max_map_count" = 2147483642;
-
-    environment.systemPackages = with pkgs; [
-      wineWow64Packages.stagingFull
-      winetricks
-      lutris
-      heroic
-      bottles
-      mangohud
-      goverlay
-      vulkan-tools
-    ];
-  };
 }
