@@ -384,7 +384,7 @@ jobs:
       # list returning non-zero, which aborts the step - the notifier would
       # stop at the first finding that did not apply.
       - name: Notify (darwin)
-        if: always() && env.WEBHOOK_ID != ''
+        if: ${{ !cancelled() && env.WEBHOOK_ID != '' }}
         continue-on-error: true
         env:
           WEBHOOK_URL: https://discord.com/api/webhooks/${{ secrets.DISCORD_WEBHOOK_ID }}/${{ secrets.DISCORD_WEBHOOK_TOKEN }}

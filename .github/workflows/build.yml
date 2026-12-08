@@ -323,7 +323,7 @@ jobs:
       # list returning non-zero, which aborts the step - the notifier would
       # stop at the first finding that did not apply.
       - name: Notify (flake-check)
-        if: always() && env.WEBHOOK_ID != ''
+        if: ${{ !cancelled() && env.WEBHOOK_ID != '' }}
         continue-on-error: true
         env:
           WEBHOOK_URL: https://discord.com/api/webhooks/${{ secrets.DISCORD_WEBHOOK_ID }}/${{ secrets.DISCORD_WEBHOOK_TOKEN }}
@@ -729,7 +729,7 @@ jobs:
       # in the workflow result too. Reports per matrix leg, and only when
       # there is something wrong - a warm leg with nothing to push is silent.
       - name: Notify (pre-warm ${{ matrix.attr }})
-        if: always() && env.WEBHOOK_ID != ''
+        if: ${{ !cancelled() && env.WEBHOOK_ID != '' }}
         continue-on-error: true
         env:
           WEBHOOK_URL: https://discord.com/api/webhooks/${{ secrets.DISCORD_WEBHOOK_ID }}/${{ secrets.DISCORD_WEBHOOK_TOKEN }}
@@ -1394,7 +1394,7 @@ jobs:
       # list returning non-zero, which aborts the step - the notifier would
       # stop at the first finding that did not apply.
       - name: Notify (${{ matrix.host }})
-        if: always() && env.WEBHOOK_ID != ''
+        if: ${{ !cancelled() && env.WEBHOOK_ID != '' }}
         continue-on-error: true
         env:
           WEBHOOK_URL: https://discord.com/api/webhooks/${{ secrets.DISCORD_WEBHOOK_ID }}/${{ secrets.DISCORD_WEBHOOK_TOKEN }}
@@ -1569,7 +1569,7 @@ jobs:
       WEBHOOK_ID: ${{ secrets.DISCORD_WEBHOOK_ID }}
     steps:
       - name: Notify on job-level failure
-        if: always() && env.WEBHOOK_ID != ''
+        if: ${{ !cancelled() && env.WEBHOOK_ID != '' }}
         continue-on-error: true
         env:
           WEBHOOK_URL: https://discord.com/api/webhooks/${{ secrets.DISCORD_WEBHOOK_ID }}/${{ secrets.DISCORD_WEBHOOK_TOKEN }}

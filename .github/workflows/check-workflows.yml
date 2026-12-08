@@ -106,7 +106,7 @@ jobs:
         # WEBHOOK_ID guard: on a fork without secrets the URL is malformed and
         # this would curl a broken endpoint every run. continue-on-error: a
         # Discord outage must not be the reason this check goes red.
-        if: always() && env.WEBHOOK_ID != ''
+        if: ${{ !cancelled() && env.WEBHOOK_ID != '' }}
         continue-on-error: true
         env:
           WEBHOOK_URL: https://discord.com/api/webhooks/${{ secrets.DISCORD_WEBHOOK_ID }}/${{ secrets.DISCORD_WEBHOOK_TOKEN }}

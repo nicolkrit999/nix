@@ -443,6 +443,13 @@ So a cancellation may or may not give you a window. Design for the worst case:
 unnecessary cancellation matters** - every push to a branch with a run in flight
 discards that run's remaining work.
 
+**Discord stays silent on cancellation.** Every Discord notifier in `build.yml`,
+`build-darwin.yml` and `check-workflows.yml` (including the job-level backstop) uses
+`if: ${{ !cancelled() && env.WEBHOOK_ID != '' }}`, so a run superseded by a newer push
+(or manually cancelled) sends nothing. Failures, step timeouts and a dead runner still
+notify. The test workflows get the same result from `test-report.py` (cancelled and
+nothing failed = silent).
+
 It also does **not** cover the runner itself dying. There is nothing left to run the
 step. The signature is unmistakable: the job's conclusion is `failure`, the build
 step is still marked `in_progress`, and the push step is still marked `pending`.
