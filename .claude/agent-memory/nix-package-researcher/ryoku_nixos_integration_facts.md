@@ -32,7 +32,7 @@ Key facts:
 - ryoku update = `sudo nix flake update <updateInput> --flake <updateFlake>` (nix/scripts/ryoku-nix-update:621-624), default updateFlake /etc/nixos (ryoku.nix:1155-1163). Pointing it at /home/krit/nix edits our flake.lock as root.
 - Lock growth: Ryoku adds ~25 nodes, 4 extra nixpkgs revs (c59305 2026-10-01, 56c02bc 2026-08-23, 9fbb54 2026-08-26, 0954f7 2026-07-29) plus hermes subtree (home-manager, flake-parts, uv2nix).
 - ryoku.dev: /, /nixos and /docs/nixos all return the same 146209-byte SPA shell; NixOS section not retrievable without JS.
-- Impermanence risk (conditional): /var/lib/ryoku (SDDM payload, network state) and ~/.local/state/ryoku are not in modules/nixos/services/impermanence.nix persist list (grep found only /var/lib/sddm).
+- Impermanence: /var/lib/ryoku is now persisted by the spec (modules/nixos/specializations/ryoku.nix `environment.persistence."/persist"`, when impermanence is enabled); ~/.local/state/ryoku is not persisted by any repo module (not re-verified at runtime).
 
 **Why:** integration research for the Ryoku adoption decision (now adopted as a specialisation).
 **How to apply:** use as upstream-behaviour reference when touching specializations/ryoku.nix (HM-owned niri/hypr/kitty/fish collisions, niri/hyprland/SDDM plain overrides, logind drop-in vs users/krit/nixos/specializations/home.nix:45-47); check the gotcha doc first.

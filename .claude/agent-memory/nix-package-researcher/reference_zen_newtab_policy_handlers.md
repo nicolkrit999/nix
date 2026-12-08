@@ -16,4 +16,6 @@ Zen-native: `zen.urlbar.replace-newtab` (default true) makes Ctrl+T open a float
 
 Why: user wants search-only new tab/home. Why source-checked: policy keys are not typed by the HM module, so typos fail silently.
 
+Repo use (2026-12-08): users/krit/common/programs/gui-programs/zen-browser/settings.nix sets the `Homepage` policy (URL, StartPage "homepage", Locked) and `zen.urlbar.behavior = "float"`; no FirefoxHome/NewTabPage policy is set yet. The zen-browser lock rev has moved since 1.24b.
+
 How to apply: for any future Zen homepage/newtab question, start here rather than re-extracting omni.ja. Re-verify if the locked zen-browser rev moves past 1.24b.

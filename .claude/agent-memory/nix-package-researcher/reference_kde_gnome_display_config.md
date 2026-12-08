@@ -7,6 +7,7 @@ metadata:
 
 Locked inputs at research time (2026-10-28): plasma-manager a19a2a02, nixpkgs (repo root `nixpkgs` = nixpkgs_2, rev 31ecbaca) with Plasma/KWin 6.8.1, libkscreen 6.8.1, Mutter 50.5, gnome-shell 50.4.
 
+- Repo status (2026-12-08): the repo now implements both itself: GNOME writes `environment.etc."xdg/monitors.xml"` from `programs.gnome.monitors` (modules/nixos/programs/de-wm/gnome/gnome-main.nix), KDE applies a plan with `kscreen-doctor` at session start (modules/nixos/programs/de-wm/kde/kde-main.nix, no kwinoutputconfig.json seed). The line below describes upstream option availability at research time.
 - No declarative output option exists: plasma-manager has no kscreen/outputs/kwin-output module (only kscreenlocker, kwin effects, startup scripts); nixpkgs plasma6 module only ships kscreen/libkscreen as packages; no HM or NixOS option writes monitors.xml.
 - KWin persists to `~/.config/kwinoutputconfig.json` (QStandardPaths ConfigLocation, load via locate, save via plain QFile WriteOnly). Top level is a JSON array of `{"name":"outputs","data":[...]}` and `{"name":"setups","data":[...]}`. No `version` key, no `outputOrder` key.
 - outputs[].data keys: edidIdentifier, edidHash, mstPath, connectorName, mode `{flags, basic:{width,height,refreshRate(mHz)}}`, scale, transform (Normal/Rotated90/Rotated180/Rotated270/Flipped*), vrrPolicy (Never/Automatic/Always), plus many colour/HDR keys.

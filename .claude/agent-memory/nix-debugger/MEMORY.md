@@ -22,7 +22,6 @@
 - [polkit_gnome XDG autostart dup](project_polkit_gnome_xdg_autostart_dup.md) - systemPackages polkit_gnome autostarts in every session next to WM spawns; test blind spot; XFCE guest keeps it
 - [LibreWolf pref precedence + Marionette](project_librewolf_pref_precedence_marionette.md) - mozilla.cfg pref() beats user.js; overrides.cfg + profile marker; harness needs remote.prefs.recommended=false
 - [Twin scenario RSS CI OOM](project_twin_scenario_rss_ci_oom.md) - many extendModules twins in one eval = ~300 MB each, never freed; 22 GB on a 16 GB runner = empty-log timeout; split per group
-- [ibus Wayland notification](project_ibus_wayland_notification_uwsm.md) - ibus Wayland popup = ibus-ui-gtk3 check_wayland(); fixed by Hidden=true autostart override in gnome.nix (test-ibus-autostart-hidden), never add pkill
 - [CI store snapshot is not a closure](project_ci_store_snapshot_not_closure.md) - CI-only "store path bin missing": GC-trimmed snapshot; realise getContext drvs in the test
 - [gitea assets CI 403 = cachix eviction](project_gitea_assets_ci_403_cachix_eviction.md) - gitea.nicolkrit.ch (Cloudflare) returns 403 to GitHub runners; CI never fetched wallpaper media from it, always from krit-nixos cachix, so eviction exposes it (2026-10-17); 2026-11-06 DNS variant times out instead
 - [Portal test cache-listing design](project_portal_test_cache_listing_design.md) - test-portal-routing (heavy-a, cap 25 min) uses fake hosts plus cache.nixos.org NAR listings plus an empty-store guard; structuredAttrs and transient-404 traps
@@ -37,6 +36,6 @@
 - [Test controls coupled to host toggles](project_test_controls_host_toggle_coupling.md) - red "control:" check after a host disables a module = test coupling; move control onto a mkForce variant
 - [Fixture paths miss new krit layer](project_fixture_paths_miss_new_krit_layer.md) - generic->krit refactor adds a new users/krit file; hand-listed fake-host paths drop it (app-resolution neovim-mime)
 - [nixcord darwin openasar patch](project_nixcord_darwin_openasar_patch.md) - darwin discord = nixcord pkgs/discord + its openasar.patch vs nixpkgs postPatch --replace-fail; Linux never builds it; repro on Linux
-- [appstream wayland darwin regression](project_appstream_wayland_darwin_regression.md) - appstream 1.2.3 unconditional wayland breaks zathura eval on darwin (availableOn blind); latex/typst templates gate zathura
+- [appstream wayland darwin regression](project_appstream_wayland_darwin_regression.md) - appstream 1.2.3 unconditional wayland breaks zathura eval on darwin (availableOn blind); the isLinux zathura gate is no longer in the latex/typst templates
 - [optionalAttrs leaf guard trap](project_optionalattrs_leaf_guard_trap.md) - `a.b.c = optionalAttrs false {..}` still defines a.b.c={} -> "option does not exist" in fixtures; guard via imports module
 - [Dart LD_LIBRARY_PATH wrapper traps](project_dart_runtimedeps_multi_entry_trap.md) - multi-entry runtimeDeps (pre-11-30) + structuredAttrs quoted path/literal $out (nixpkgs#597053); grep bin wrapper
