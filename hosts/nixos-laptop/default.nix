@@ -660,7 +660,7 @@ delib.host {
               width = 3200;
               height = 2000;
               refresh = 120;
-              scale = 1.25;
+              scale = 1.50;
               x = 0;
               y = 0;
             }
