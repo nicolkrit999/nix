@@ -263,12 +263,12 @@ delib.module {
         shellWrapperName = "y";
 
         plugins = {
-          # nurl https://github.com/alberti42/faster-piper.yazi v1.1.1
+          # nurl https://github.com/alberti42/faster-piper.yazi v1.1.2
           faster-piper = pkgs.fetchFromGitHub {
             owner = "alberti42";
             repo = "faster-piper.yazi";
-            tag = "v1.1.1";
-            hash = "sha256-a7/KTIoIU9idxhYmYFsp6/ezmiBK/mEYfEz9zqZZiEU=";
+            tag = "v1.1.2";
+            hash = "sha256-oTISgTkX2RjAN5CYiK/YRaXKd5+/9fGobxtMsOR1Vqg=";
           };
 
           # nurl https://github.com/ndtoan96/ouch.yazi v0.7.2

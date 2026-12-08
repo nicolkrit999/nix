@@ -311,9 +311,9 @@ delib.host {
           apps = [
             {
               pname = "actual";
-              version = "26.11.0";
-              url = "https://github.com/actualbudget/actual/releases/download/v26.11.0/Actual-linux-x86_64.AppImage";
-              hash = "sha256-zE1VWoveb3Sj3Q60wN2pwT1E1pgGh0hh1ZW1Hh5LIIA=";
+              version = "26.12.0";
+              url = "https://github.com/actualbudget/actual/releases/download/v26.12.0/Actual-linux-x86_64.AppImage";
+              hash = "sha256-m6w9qasvkhqSVc+rGsMQ+2sww6iGSPM+XN1KKbB4jf0=";
               extraPkgs = [ ];
             }
           ];
@@ -349,41 +349,41 @@ delib.host {
           extraRayCastExtensions = [
             {
               name = "downloads-manager";
-              hash = "sha256-MAFaV70275Yee8RNnEirFUsbaiSl1VOit46JE+kWTls=";
+              hash = "sha256-iEDrYdSLidgDl4ST6wRMUEmoZJZVnRAEfcKJN0ESsTE=";
             }
             {
               name = "gif-search";
-              hash = "sha256-/wNmtb0ZG7zfMfxO10rjBCb4ZzeGXtwj0TKWb8cpDcw=";
+              hash = "sha256-OZeq/Jw7ln6x2QemuIAdMQCdydeNRIgkxCZHD6pYwB0=";
             }
             {
               name = "google-search";
-              hash = "sha256-w+bWw1v2MHzcToDEI4fLmT8gCDyaIfIl0A8Kg8xJLGY=";
+              hash = "sha256-BLtYLJ6NgDjpmuPBrMFzt+OOSNz3QFG8o9BWdTXUNZg=";
             }
             {
               name = "google-translate";
               installName = "translate";
-              hash = "sha256-1FiE4KE04/hH1b3YfvQXrLwA5rsnNb221cpAVLuncUU=";
+              hash = "sha256-U6m/ozKZQCAiHJuRSjXp69dHAFvTN3MTpr6lx2p2qqE=";
             }
             {
               name = "lorem-ipsum";
-              hash = "sha256-J/eJP/MbSLSFYCKZsljlJOHaC5Lg5VhWj99++bsJLOc=";
+              hash = "sha256-8te9uKHurkSnlzFuyyTC4w1N3b9byton1Zr6llwOuVY=";
             }
             {
               name = "notion";
-              hash = "sha256-MZr0GiQ3ytM3hIclxTSFhUpoEBwwt68BfiwZQ+VDViQ=";
+              hash = "sha256-s0ys6eIg11+U2rIGYGaVj2LK9PXvHHSf2hvThZlk+QI=";
             }
             {
               name = "remove-paywall";
-              hash = "sha256-/tOWoyD5wX1chHciy4PGcO9LfXIY3GZvyRYwE0/yK5c=";
+              hash = "sha256-OIi07ZdBv0ncqUbRke4iGBnF0Z8OnpXsXi/ZVoxLat0=";
             }
             {
               name = "video-downloader";
-              hash = "sha256-5Zkr2pBSYolUidYySTG9uRttuNYR0ab8f3gdVW/C9RA=";
+              hash = "sha256-EsyV1+zfbcRovQIte7EYKuk2k9Rekqyd+nwRtvK6X8c=";
             }
             {
               name = "visual-studio-code-recent-projects";
               installName = "visual-studio-code";
-              hash = "sha256-i2w2i1XYmbMNys488NnpJ1r4Kq/jIT6SwKZOJ095pU0=";
+              hash = "sha256-699MOCPSMLqCSMuA+zoCO3z/d1aO0eFMVcBZekHkqeA=";
             }
           ];
           extraPackages = [
