@@ -1035,7 +1035,7 @@ delib.host {
 
           windows-mount = {
             enable = true;
-            uuid = "7E70DDB470DD737F";
+            partuuid = "82697293-fc85-4fa4-9924-4f21eecc8b28";
           };
         };
 
