@@ -876,7 +876,7 @@ delib.host {
 
           windows-mount = {
             enable = true;
-            partuuid = "5c3ee6b5-4d54-4ca5-9bb7-cee5b774cbf1"; # nvme0n1p3, 2T BitLocker Windows C:; set keyFile (sops path) to unlock
+            partuuid = "5c3ee6b5-4d54-4ca5-9bb7-cee5b774cbf1"; # nvme0n1p3, 2T Windows C: (plain NTFS now; BitLocker needs keyFile)
             readOnly = true;
           };
         };
