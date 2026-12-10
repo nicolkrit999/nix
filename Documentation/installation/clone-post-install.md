@@ -61,7 +61,7 @@ The clone is the original's config. Disk and boot hardware were replaced by the 
 |---|---|
 | Monitors | connector names, resolutions, positions and per-monitor wallpapers/workspaces in `hosts/<host>/` and the compositor settings; fix them in the host config |
 | GPU settings | GPU-specific kernel parameters, video/driver options and environment variables in `hosts/<host>/`; adjust or remove for a different GPU |
-| Windows volume mount | the `windows-mount` service points to the original's Windows partition by UUID. It is `nofail`, so a wrong UUID only means `/mnt/windows` is not mounted. Set the new Windows volume UUID (`lsblk -f`) or disable it |
+| Windows volume mount | the `windows-mount` service points to the original's Windows partition by PARTUUID (`partuuid`, or the legacy filesystem `uuid`; `lsblk -o NAME,PARTUUID,PARTLABEL`). It is a lazy automount that fails fast, so a wrong id only means `/mnt/windows` is not mounted. Set the new Windows partition PARTUUID, set `keyFile` if it is BitLocker-encrypted, or disable it |
 | Other by-UUID or by-path references | grep the host directory for `by-uuid`, `by-path` and device names (printers, extra disks, NAS mounts) |
 | Hardware quirks | per-host workarounds written for the original's hardware (firmware patches, EC quirks, camera, audio) may not apply or may misbehave |
 

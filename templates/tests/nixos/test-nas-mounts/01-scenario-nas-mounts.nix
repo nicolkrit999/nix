@@ -31,10 +31,14 @@ let
   davPrefix = "/mnt/nicol_nas/webdav/opencloud/";
   spaces = my.krit.services.nas.opencloud-mount.spaces;
 
-  winUuid = my.krit.services.windows-mount.uuid;
-  win = fs."/mnt/windows";
+  winOpt = my.krit.services.windows-mount;
+  winId = winOpt.partuuid != "" || winOpt.uuid != "";
+  winUnit = lib.findFirst (m: m.where == "/mnt/windows") null cfg.systemd.mounts;
+  winAuto = lib.findFirst (a: a.where == "/mnt/windows") null cfg.systemd.automounts;
+  winPrep = cfg.systemd.services.windows-mount-prepare;
+  winOpts = lib.splitString "," winUnit.options;
   noUuid = (sys.extendModules {
-    modules = [{ myconfig.krit.services.windows-mount.uuid = lib.mkForce ""; }];
+    modules = [{ myconfig.krit.services.windows-mount = { uuid = lib.mkForce ""; partuuid = lib.mkForce ""; }; }];
   }).config;
   emptySecret = opt: val: (sys.extendModules {
     modules = [
@@ -89,7 +93,7 @@ let
       (optVal "uid=" sshfsFs.options == uidOf withSshfs && optVal "gid=" sshfsFs.options == gidOf withSshfs && uidOf withSshfs != "")
       "sshfs uid=/gid= differ from the user's configured uid / primary group gid";
     check-windows-uid-gid = check
-      (optVal "uid=" win.options == uidOf cfg && optVal "gid=" win.options == gidOf cfg && uidOf cfg != "")
+      (optVal "uid=" winOpts == uidOf cfg && optVal "gid=" winOpts == gidOf cfg && uidOf cfg != "")
       "ntfs3 uid=/gid= differ from the user's configured uid / primary group gid";
     check-davfs-uid-gid = check
       (lib.all (v: optVal "uid=" v.options == user) (lib.attrValues dav))
@@ -159,15 +163,29 @@ let
     check-davfs-university-0700 = check (has "d ${lib.removeSuffix "/" davPrefix}/University 0700 ${user} ${userCfg.group} -" cfg.systemd.tmpfiles.rules)
       "University dir not 0700";
 
-    check-windows-uuid = check (winUuid != "" && win.device == "/dev/disk/by-uuid/${winUuid}" && win.fsType == "ntfs3")
-      "windows device=${win.device} fsType=${win.fsType}";
-    check-windows-lazy-no-force = check
-      (has "noauto" win.options && has "x-systemd.automount" win.options && has "nofail" win.options && !(has "force" win.options))
-      "ntfs3 /mnt/windows must be noauto + x-systemd.automount + nofail and never use force (dirty volume must not fail activation)";
+    check-windows-unit-shape = check
+      (winId && winUnit != null && winUnit.type == "ntfs3" && winUnit.what == "/run/windows-mount/device"
+        && winAuto != null && builtins.elem "windows-mount-prepare.service" winUnit.requires)
+      "windows mount must be a systemd ntfs3 mount fed by the prepare service via /run/windows-mount/device, with an automount";
+    check-windows-no-force-lazy = check
+      (!(has "force" winOpts) && !(lib.hasAttr "/mnt/windows" fs))
+      "no 'force' option and no fstab fileSystems entry for /mnt/windows (it would use the 90 s device timeout)";
+    check-windows-fast-fail-wiring = check
+      (winUnit.mountConfig.TimeoutSec == "15s" && winPrep.serviceConfig.TimeoutStartSec == "30s"
+        && winPrep.serviceConfig.Type == "oneshot" && has "mnt-windows.mount" winPrep.unitConfig.PartOf
+        && winPrep.serviceConfig ? ExecStop)
+      "short mount/prepare timeouts, oneshot prepare, PartOf mount and an ExecStop closing the mapping are required";
+    check-windows-prepare-script = check
+      (
+        let sc = builtins.readFile winPrep.serviceConfig.ExecStart; in
+        lib.hasInfix "BitLocker" sc && lib.hasInfix "--type bitlk" sc && lib.hasInfix "not set" sc && lib.hasInfix "not present" sc
+        && !(lib.hasInfix "force" sc)
+      )
+      "prepare script must handle ntfs/BitLocker and fail fast with messages for missing device/key";
     check-windows-assertion-passes = check (winFailing cfg == [ ])
       "windows-mount assertion failing on the real host";
-    check-windows-assertion-fires-on-empty-uuid = check (builtins.length (winFailing noUuid) == 1)
-      "windows-mount assertion did not fire for an empty windows-mount.uuid";
+    check-windows-assertion-fires-on-empty-id = check (builtins.length (winFailing noUuid) == 1)
+      "windows-mount assertion did not fire for an empty windows-mount partuuid and uuid";
     check-nas-secret-assertions = check
       (nasFailing "krit.services.nas." cfg == [ ]
         && builtins.length (nasFailing "smb.credentialsFile is empty" (emptySecret "smb" "credentialsFile")) == 1

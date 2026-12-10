@@ -66,9 +66,12 @@ Values are compared against independent sources (sops secret paths, `users.users
 
 | Check | Expected |
 |-------|----------|
-| windows-uuid | `/mnt/windows` device is `/dev/disk/by-uuid/<krit.services.windows-mount.uuid>` (non-empty), ntfs3 |
+| windows-unit-shape | `/mnt/windows` is a systemd ntfs3 mount (what `/run/windows-mount/device`) requiring `windows-mount-prepare.service`, plus an automount; a partuuid or uuid is set |
+| windows-no-force-lazy | no `force` option and no fstab `fileSystems."/mnt/windows"` entry (that would use the 90 s device timeout) |
+| windows-fast-fail-wiring | mount TimeoutSec 15s, prepare oneshot TimeoutStartSec 30s, PartOf the mount, ExecStop closes the mapping |
+| windows-prepare-script | prepare script handles ntfs and BitLocker (`--type bitlk`) and fails with messages for missing device / missing key |
 | windows-assertion-passes | no failing windows-mount assertion on the real host |
-| windows-assertion-fires-on-empty-uuid | assertion fires when the uuid option is empty |
+| windows-assertion-fires-on-empty-id | assertion fires when partuuid and uuid are both empty |
 | nas-secret-assertions | no `krit.services.nas.*` assertion fails on the real host; empty smb `credentialsFile` and empty sshfs `identityFile` each fire exactly one |
 
 ### rclone
