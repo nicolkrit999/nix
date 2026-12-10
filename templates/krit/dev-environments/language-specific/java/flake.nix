@@ -62,6 +62,72 @@
                 exec mvn clean install "$@"
               '')
 
+              # Generates Javadoc for the current project: auto-detects source roots
+              # (Maven/Gradle layout, multi-module, plain src/, or loose files),
+              # resolves the classpath, runs delombok when Lombok is used.
+              # Usage: create-javadoc [extra javadoc options]   (output: target/javadoc)
+              (writeShellScriptBin "create-javadoc" ''
+                set -euo pipefail
+                out="target/javadoc"
+                excl=(-not -path '*/test/*' -not -path '*/target/*' -not -path '*/build/*' -not -path '*/.direnv/*' -not -path '*/.git/*' -not -name module-info.java)
+
+                # 1. Source roots
+                roots=()
+                if [ -d src/main/java ]; then
+                  roots=(src/main/java)
+                else
+                  while IFS= read -r d; do roots+=("$d"); done < <(find . -type d -path '*/src/main/java' -not -path '*/target/*' -not -path '*/build/*' | sort)
+                fi
+                if [ "''${#roots[@]}" -eq 0 ]; then
+                  if [ -d src ]; then roots=(src); else roots=(.); fi
+                fi
+                echo "Source roots: ''${roots[*]}"
+
+                # 2. Lombok: javadoc cannot see generated members, so delombok first
+                if grep -rlqE '^import lombok' --include='*.java' "''${roots[@]}" 2>/dev/null; then
+                  echo "Lombok detected: running delombok"
+                  rm -rf target/delombok
+                  i=0; newroots=()
+                  for r in "''${roots[@]}"; do
+                    i=$((i + 1))
+                    env -u JAVA_TOOL_OPTIONS java -jar ${pkgs.lombok}/share/java/lombok.jar delombok "$r" -d "target/delombok/$i" --encoding=UTF-8
+                    newroots+=("target/delombok/$i")
+                  done
+                  roots=("''${newroots[@]}")
+                fi
+
+                # 3. Source files (tests, build output and module-info excluded)
+                files="$(mktemp)"
+                cpfile="$(mktemp)"
+                trap 'rm -f "$files" "$cpfile"' EXIT
+                find "''${roots[@]}" -name '*.java' "''${excl[@]}" | sort > "$files"
+                if [ ! -s "$files" ]; then echo "No .java files found" >&2; exit 1; fi
+                echo "Files: $(wc -l < "$files")"
+
+                # 4. Classpath: Maven deps, lib/*.jar, compiled classes
+                cp=""
+                if [ -f pom.xml ]; then
+                  if env -u JAVA_TOOL_OPTIONS mvn -q -B dependency:build-classpath -Dmdep.outputFile="$cpfile" >/dev/null 2>&1; then
+                    cp="$(cat "$cpfile")"
+                  else
+                    echo "warning: could not resolve Maven classpath (offline?), continuing without it" >&2
+                  fi
+                fi
+                if [ -d lib ]; then
+                  libs="$(find lib -name '*.jar' | paste -sd: -)"
+                  [ -n "$libs" ] && cp="''${cp:+$cp:}$libs"
+                fi
+
+                cpargs=()
+                [ -n "$cp" ] && cpargs=(-classpath "$cp")
+
+                # 5. Run (-Xdoclint:none: malformed comments must not abort generation)
+                rm -rf "$out"
+                env -u JAVA_TOOL_OPTIONS javadoc -private -encoding UTF-8 -docencoding UTF-8 -charset UTF-8 \
+                  -quiet -Xdoclint:none -d "$out" "''${cpargs[@]}" "$@" @"$files"
+                echo "Javadoc: $out/index.html"
+              '')
+
               # User Tools
               google-java-format
               gcc

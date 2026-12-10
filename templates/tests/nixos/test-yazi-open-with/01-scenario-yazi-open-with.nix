@@ -50,18 +50,18 @@ let
     [ "open" "reveal" ]
   ];
   expectedLinux = [
-    [ "open" "open-with" "copy" "paste" "virustotal" "reveal" ]
-    [ "edit" "open-with" "copy" "paste" "virustotal" "reveal" ]
-    [ "open" "open-with" "copy" "paste" "virustotal" "reveal" ]
-    [ "play" "open-with" "copy" "paste" "virustotal" "reveal" ]
-    [ "extract" "open-with" "copy" "paste" "virustotal" "reveal" ]
-    [ "edit" "open-with" "copy" "paste" "virustotal" "reveal" ]
-    [ "edit" "open-with" "copy" "paste" "virustotal" "reveal" ]
-    [ "edit" "open-with" "copy" "paste" "virustotal" "reveal" ]
+    [ "open" "open-with" "copy" "paste" "print" "virustotal" "reveal" ]
+    [ "edit" "open-with" "copy" "paste" "print" "virustotal" "reveal" ]
+    [ "open" "open-with" "copy" "paste" "print" "virustotal" "reveal" ]
+    [ "play" "open-with" "copy" "paste" "print" "virustotal" "reveal" ]
+    [ "extract" "open-with" "copy" "paste" "print" "virustotal" "reveal" ]
+    [ "edit" "open-with" "copy" "paste" "print" "virustotal" "reveal" ]
+    [ "edit" "open-with" "copy" "paste" "print" "virustotal" "reveal" ]
+    [ "edit" "open-with" "copy" "paste" "print" "virustotal" "reveal" ]
     "download"
-    [ "edit" "open-with" "copy" "paste" "virustotal" "reveal" ]
-    [ "open" "open-with" "copy" "paste" "virustotal" "trash" ]
-    [ "open" "open-with" "copy" "paste" "virustotal" "reveal" ]
+    [ "edit" "open-with" "copy" "paste" "print" "virustotal" "reveal" ]
+    [ "open" "open-with" "copy" "paste" "print" "virustotal" "trash" ]
+    [ "open" "open-with" "copy" "paste" "print" "virustotal" "reveal" ]
   ];
   insertVt = u: if builtins.isList u then [ (lib.head u) "virustotal" ] ++ lib.tail u else u;
   expectedDarwin = map insertVt expectedBefore;
@@ -141,10 +141,10 @@ let
       "opener.open-with is ${show (builtins.unsafeDiscardStringContext (show (openersOf linux).open-with or null))}";
     check-linux-open-with-run-is-single-helper-closure = check (lib.length helperDrvs == 1)
       "the opener settings reference ${toString (lib.length helperDrvs)} yazi-open-with derivations, expected 1";
-    check-linux-existing-openers-kept = check (openerNames linux == lib.sort lib.lessThan (existingOpeners ++ [ "virustotal" "open-with" "copy" "paste" ]))
+    check-linux-existing-openers-kept = check (openerNames linux == lib.sort lib.lessThan (existingOpeners ++ [ "virustotal" "open-with" "copy" "paste" "print" ]))
       "opener names ${show (openerNames linux)}";
     check-linux-existing-openers-identical-to-darwin = check
-      (sansVt (builtins.removeAttrs (openersOf linux) [ "open-with" "copy" "paste" ]) == sansVt (openersOf darwin))
+      (sansVt (builtins.removeAttrs (openersOf linux) [ "open-with" "copy" "paste" "print" ]) == sansVt (openersOf darwin))
       "an existing opener differs between linux and darwin, so the open-with change touched it";
     check-linux-open-rules-have-open-with-second = check (useProblems true (rulesOf linux) == [ ])
       "open.rules use lists: ${show (useProblems true (rulesOf linux))}";

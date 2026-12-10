@@ -242,9 +242,9 @@ delib.module {
           "${lib.getExe yaziVirustotal} %s1"
         else
           "env VT_APIKEY_FILE=${lib.escapeShellArg vtKeyFile} ${lib.getExe yaziVirustotal} %s1";
-      # Menu order after the first opener: open-with, copy, paste, localsend, taildrop, virustotal,
+      # Menu order after the first opener: open-with, copy, paste, print, localsend, taildrop, virustotal,
       # then the rest of the rule's own openers (Show EXIF, Reveal).
-      openWithUse = lib.optionals isLinux [ "open-with" "copy" "paste" ]
+      openWithUse = lib.optionals isLinux [ "open-with" "copy" "paste" "print" ]
         ++ lib.optional hasLocalsend "localsend"
         ++ lib.optional hasTailscale "taildrop"
         ++ [ "virustotal" ];
@@ -467,6 +467,15 @@ delib.module {
               {
                 run = "ya emit paste";
                 desc = "Paste";
+              }
+            ];
+            # Okular's --print opens its print dialog straight away (no viewer window) and exits afterwards.
+            print = [
+              {
+                run = "${lib.getExe' pkgs.kdePackages.okular "okular"} --print %s1";
+                desc = "Print";
+                orphan = true;
+                for = "linux";
               }
             ];
           }
