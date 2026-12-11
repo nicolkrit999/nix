@@ -9,7 +9,8 @@
 let
   baseUserName = config.myconfig.constants.user;
   baseHome = config.users.users.${baseUserName}.home;
-  schoolUserName = "krit-school";
+  schoolUserName = "${baseUserName}-school";
+  outerHiddenHomes = config.myconfig.home.hiddenHomes;
   commonSecrets = ../../common/sops/krit-common-secrets-sops.yaml;
   c = config.myconfig.constants;
   term = c.terminal.name;
@@ -412,6 +413,8 @@ delib.module {
   };
 
   nixos.ifEnabled = {
+    myconfig.home.hiddenHomes = [ schoolUserName ];
+
     specialisation.school.configuration = { config, ... }:
       let
         user = config.myconfig.constants.user;
@@ -421,6 +424,8 @@ delib.module {
       in
       {
         system.nixos.tags = [ "school" ];
+
+        myconfig.home.hiddenHomes = lib.mkForce (lib.unique (lib.filter (n: n != schoolUserName) (outerHiddenHomes ++ [ baseUserName ])));
 
         # TEMPORARY: pandoc-crossref 0.3.21 is jailbroken onto pandoc 3.11 and its golden
         # test-integrative suite fails on writer output; remove when nixpkgs ships a pandoc-crossref matching its pandoc.

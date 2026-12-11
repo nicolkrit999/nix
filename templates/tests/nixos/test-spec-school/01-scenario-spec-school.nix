@@ -327,7 +327,7 @@ let
     let atHome = lib.filter (r: rulePath r == home) rules;
     in u.homeMode != "" && u.home == home && lib.length atHome == 1
       && (let r = lib.head atHome; in ruleTok r 0 == "d" && ruleTok r 2 == u.homeMode && ruleTok r 3 == userName && ruleTok r 4 == u.group);
-  homeLevelRules = rules: lib.filter (r: lib.hasPrefix "/home/" (rulePath r)) rules;
+  homeLevelRules = rules: lib.filter (r: lib.hasPrefix "/home/" (rulePath r) && rulePath r != "/home/.hidden") rules;
   homeIsParent = rules: let rs = homeLevelRules rules; in lib.length rs > 1 && lib.any (r: rulePath r == home) rs && lib.all (r: rulePath r == home || lib.hasPrefix "${home}/" (rulePath r)) rs;
   homeFsOk = fs: fs ? "/home" && fs."/home".fsType != "tmpfs" && fs."/home".neededForBoot && lib.hasPrefix "/home/" home;
 
@@ -369,6 +369,7 @@ let
           && destructiveOnHome [ "d ${home}/opencloud 0700 ${userName} ${schoolGroup} -" "R! /etc/passwd.lock - - - - -" "r /lib/x - - - - -" ] == [ ]
         ) "destructive probe misses a rule or flags a harmless one")
     ]
+    [ "hidden homes: /home/.hidden in the spec omits the school home and lists the base user, base lists the school home" (chk (let hl = r: lib.splitString "\\n" (lib.last (lib.splitString " - " r)); sr = lib.filter (lib.hasPrefix "f+ /home/.hidden ") c.systemd.tmpfiles.rules; br = lib.filter (lib.hasPrefix "f+ /home/.hidden ") base.systemd.tmpfiles.rules; in lib.length sr == 1 && lib.length br == 1 && !(lib.elem userName (hl (lib.head sr))) && lib.elem baseUser (hl (lib.head sr)) && lib.elem userName (hl (lib.head br)) && !(lib.elem baseUser (hl (lib.head br)))) "spec ${toString (lib.filter (lib.hasInfix ".hidden") c.systemd.tmpfiles.rules)} base ${toString (lib.filter (lib.hasInfix ".hidden") base.systemd.tmpfiles.rules)}") ]
     [ "tmpfiles: the school home rule is the parent of every other /home rule (oneDrive, opencloud, University, .ssh)" (chk (homeIsParent realRules) "/home rules: ${toString (homeLevelRules realRules)}") ]
     [
       "control: the parent probe rejects a /home rule outside the school home (real mutant), a missing home rule and a lone home rule"

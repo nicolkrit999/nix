@@ -145,6 +145,7 @@ A secure, non-persistent account for visitors, implemented as a **NixOS speciali
 
 - **Credentials**: username and password are both `guest`.
 - **Autologin** the guest is already logged in after booting into the generation.
+- **Hidden homes**: every boot writes `/home/.hidden` (`myconfig.home.hiddenHomes`) listing the home directories of the other boot modes (guest, ryoku, school) so file managers show only the current user's home.
 - **Restricted**: no `sudo`, no access to the NixOS config.
 - **Pre-loaded apps**: Firefox, file manager, text editor (Mousepad), screenshot tool and archive manager (File Roller).
 - **Forced DE**: only XFCE is accessible; all other WMs/DEs are disabled by the specialization.

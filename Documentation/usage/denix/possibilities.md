@@ -138,6 +138,7 @@ These modules are always active on NixOS hosts and handle platform integration. 
 
 #### System
 
+* **`home.hiddenHomes`** (NixOS-only): Option (list of strings, default empty) naming home directories under `/home` written to `/home/.hidden` on every boot (`f+` tmpfiles rule), so GTK and KDE file managers hide them. The guest, ryoku and school specialisations register their own home in the base and override the list inside the spec so a boot lists only the other modes' homes (ryoku and school also hide the base user, whose home does not exist there).
 * **`home-packages`** (toggle, enabled by default): Installs the host's chosen browser, terminal, editor, and file manager from `constants` as system packages, plus shared GUI utilities (cliphist). A role is looked up in `pkgs`, then `pkgs.kdePackages`; it is skipped when a program module already provides the package. There is no fallback package: when nothing resolves a role (for example the `zen-beta` browser, which comes from a flake) and no enabled module or home-manager package provides it, an evaluation warning is emitted instead of installing something unrelated.
   * **Warning:** Disabling this means the system does not automatically install the chosen browser, editor, file manager, and terminal based on the host preferences.
 

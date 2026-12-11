@@ -8,6 +8,14 @@
 delib.module {
   name = "home";
 
+  options = delib.moduleOptions {
+    hiddenHomes = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Home directory names under /home listed in /home/.hidden (hidden by GTK/KDE file managers) in this boot.";
+    };
+  };
+
   home.always =
     { myconfig, ... }:
     let
@@ -32,6 +40,9 @@ delib.module {
   nixos.always =
     { myconfig, ... }:
     {
+      systemd.tmpfiles.rules = lib.optional (myconfig.home.hiddenHomes != [ ])
+        "f+ /home/.hidden 0644 root root - ${lib.concatStringsSep "\\n" (lib.unique myconfig.home.hiddenHomes)}";
+
       home-manager = {
         sharedModules = [
           {

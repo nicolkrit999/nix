@@ -56,6 +56,7 @@ secure-travel keeps tailscale on (it is the VPN, an exit node is picked by hand)
 | groups | guest not in `wheel`; `extraGroups` are `audio` and `video` only |
 | packages | no `zenity` in `systemPackages`; `guest-welcome` autostart still exists |
 | AccountsService tmpfiles rule | contains escaped `[User]\nSession=xfce\n`, no real newline, session equals `defaultSession` |
+| guest hidden home | the guest spec's `/home/.hidden` does not list `guest`; the base lists it |
 | DEs | hyprland, niri, mango, gnome, kde, cosmic all `false` |
 | stylix, bluetooth | `false` |
 | tags / controls | tags contain `guest`; base has no guest user |

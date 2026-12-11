@@ -53,6 +53,7 @@ An `x86_64` gate: the assertion alone is not enough upstream (the Ryoku module t
 | sops | no secret or template owned by or placed under the base user's home; controls: the base has some, the claim probe flags synthetic owners/paths |
 | tmpfiles / mounts | no rule or `fileSystems` entry names the base user's home; control: the probe flags a synthetic base rule |
 | home rule | exactly one rule creates `/home/<ryoku user>`, type `d`, the account's `homeMode`, owned by the ryoku user |
+| hidden homes | `/home/.hidden` in the spec lists the base user and not the ryoku home; the base lists the ryoku home and not the base user |
 | `/home` mount | not tmpfs, `neededForBoot`, ryoku home under `/home/` |
 | source | the generic module text has no occurrence of the base user's name; control: the user layer text does |
 | force-off list | for each of the 27 options (17 `programs.*`, 8 `services.*`, `qt`, `bluetooth`): the option is declared on this host (a rename fails instead of being skipped by the module's filter) and false in the spec, even when the host never enables it (27 rows per host) |

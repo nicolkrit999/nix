@@ -11,6 +11,7 @@ let
   baseCatppuccin = config.myconfig.constants.theme.catppuccin;
   ryokuUser = "${baseUser}-ryoku";
   ryokuHome = "/home/${ryokuUser}";
+  outerHiddenHomes = config.myconfig.home.hiddenHomes;
   ryokuUid = 1002;
   ryokuSubId = 231072;
   isX86 = pkgs.stdenv.hostPlatform.isx86_64;
@@ -252,6 +253,8 @@ delib.module {
   };
 
   nixos.ifEnabled = {
+    myconfig.home.hiddenHomes = [ ryokuUser ];
+
     myconfig.specializations.ryoku.settings.desktop.desktop.apps = lib.mapAttrs (_: lib.mkDefault) {
       browser = constants.browser;
       terminal = constants.terminal.name;
@@ -319,6 +322,8 @@ delib.module {
             myconfig.services.media-idle-inhibit.ryokuSession = true;
           })
         ];
+
+        myconfig.home.hiddenHomes = lib.mkForce (lib.unique (lib.filter (n: n != ryokuUser) (outerHiddenHomes ++ [ baseUser ])));
 
         myconfig.constants = {
           user = lib.mkForce ryokuUser;

@@ -219,7 +219,7 @@ delib.host {
       bluetooth = {
         enable = true;
         autoEnableOnBoot = true;
-        publicAddress = "00:41:0E:2C:53:0D"; # Sony WH-1000XM4
+        publicAddress = "00:41:0E:2C:53:0D"; # adapter MAC under NixOS (real/Windows one is ...53:0C); not the headphones (WH-1000XM4 = F8:4E:17:BF:E5:CE)
       };
 
       cachix = {

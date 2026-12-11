@@ -9,6 +9,7 @@ let
   myUserName = config.myconfig.constants.user;
   guestUid = 2000;
   guestUidStr = toString guestUid;
+  outerHiddenHomes = config.myconfig.home.hiddenHomes;
   isLaptop = config.networking.hostName == "nixos-laptop";
   excludedPersistDirs = [
     "/var/lib/containers"
@@ -44,8 +45,12 @@ delib.module {
   options = delib.singleEnableOption false;
 
   nixos.ifEnabled = {
+    myconfig.home.hiddenHomes = [ "guest" ];
+
     specialisation.guest.configuration = {
       system.nixos.tags = [ "guest" ];
+
+      myconfig.home.hiddenHomes = lib.mkForce (lib.filter (n: n != "guest") outerHiddenHomes);
 
       imports = [ moduleOff ];
 
@@ -183,7 +188,6 @@ delib.module {
         tmpfiles.rules = [
           "d /var/lib/AccountsService/users 0755 root root -"
           "f /var/lib/AccountsService/users/guest 0644 root root - [User]\\nSession=xfce\\n"
-          "f /home/.hidden 0644 root root - guest"
         ];
         slices."user-${guestUidStr}".sliceConfig = {
           MemoryMax = "75%";

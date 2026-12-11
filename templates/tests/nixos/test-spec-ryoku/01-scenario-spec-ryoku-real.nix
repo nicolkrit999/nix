@@ -184,6 +184,15 @@ let
     "ryoku: exactly one tmpfiles rule creates the ryoku home /home/<user>, owned by the ryoku user with the account's homeMode" =
       yes "home ${home}, rules ${builtins.toJSON homeRules}"
         (home == "/home/${ryokuUser}" && lib.length homeRules == 1 && lib.hasPrefix "d ${home} ${ryokuU.homeMode} ${ryokuUser} " (lib.head homeRules));
+    "ryoku: /home/.hidden in the spec omits the ryoku home and lists the base user; the base lists the ryoku home but not the base user" =
+      let
+        hl = r: lib.splitString "\\n" (lib.last (lib.splitString " - " r));
+        sr = lib.filter (lib.hasPrefix "f+ /home/.hidden ") tmp;
+        br = lib.filter (lib.hasPrefix "f+ /home/.hidden ") base.systemd.tmpfiles.rules;
+      in
+      yes "spec ${builtins.toJSON sr} base ${builtins.toJSON br}"
+        (lib.length sr == 1 && lib.length br == 1 && !(lib.elem ryokuUser (hl (lib.head sr))) && lib.elem baseUser (hl (lib.head sr))
+          && lib.elem ryokuUser (hl (lib.head br)) && !(lib.elem baseUser (hl (lib.head br))));
     "ryoku: /home is a real filesystem needed for boot and the ryoku home is under it" =
       yes "fs ${builtins.toJSON (spec.fileSystems."/home".fsType or null)}"
         (spec.fileSystems."/home".fsType != "tmpfs" && spec.fileSystems."/home".neededForBoot && lib.hasPrefix "/home/" home);

@@ -134,6 +134,14 @@ let
       yes "rule=${builtins.toJSON tmpRule}" (inRule "[User]\\nSession=xfce\\n" tmpRule && !(inRule "\n" tmpRule));
     "guest: AccountsService session matches defaultSession" =
       yes "session mismatch" (inRule "Session=${g.services.displayManager.defaultSession}\\n" tmpRule);
+    "guest: /home/.hidden in the spec omits guest and the base lists it" =
+      let
+        hl = r: lib.splitString "\\n" (lib.last (lib.splitString " - " r));
+        sr = lib.filter (lib.hasPrefix "f+ /home/.hidden ") g.systemd.tmpfiles.rules;
+        br = lib.filter (lib.hasPrefix "f+ /home/.hidden ") base.systemd.tmpfiles.rules;
+      in
+      yes "spec ${builtins.toJSON sr} base ${builtins.toJSON br}"
+        (!(lib.any (r: lib.elem "guest" (hl r)) sr) && lib.length br == 1 && lib.elem "guest" (hl (lib.head br)));
     "guest: stylix disabled" = eq "stylix" g.myconfig.stylix.enable false;
     "guest: bluetooth disabled" = eq "bluetooth" g.myconfig.bluetooth.enable false;
     "guest: tags contain guest" = yes "tags" (builtins.elem "guest" g.system.nixos.tags);
