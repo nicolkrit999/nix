@@ -10,6 +10,12 @@ delib.module {
       description = "GPU vendor of the host; required when gaming is enabled, selects the vendor-specific gaming extras.";
     };
     amdLact = delib.boolOption false;
+    steamSessionOutput = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "DP-2";
+      description = "DRM connector the \"Steam\" (gamescope) SDDM session renders on, passed as gamescope --prefer-output. Only affects that session, not Steam started inside a normal desktop. null lets gamescope pick.";
+    };
     xone = delib.boolOption true;
     xpadneo = delib.boolOption true;
     gamesSubvolume = lib.mkOption {
@@ -137,7 +143,10 @@ delib.module {
           enable = true;
           remotePlay.openFirewall = true;
           localNetworkGameTransfers.openFirewall = true;
-          gamescopeSession.enable = true;
+          gamescopeSession = {
+            enable = true;
+            args = lib.optionals (cfg.steamSessionOutput != null) [ "--prefer-output" cfg.steamSessionOutput ];
+          };
           extest.enable = true;
           extraCompatPackages = [ pkgs.proton-ge-bin ];
           protontricks.enable = true;

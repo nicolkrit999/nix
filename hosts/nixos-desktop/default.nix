@@ -971,6 +971,7 @@ delib.host {
           firefox.enable = false;
           gaming = {
             enable = true;
+            steamSessionOutput = "DP-1";
             gpu = "amd";
             amdLact = true;
           };

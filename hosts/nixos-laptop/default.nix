@@ -804,6 +804,7 @@ delib.host {
           firefox.enable = false;
           gaming = {
             enable = true;
+            steamSessionOutput = "eDP-1";
             gpu = "intel";
             xone = false;
           };
