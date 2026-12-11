@@ -10,7 +10,7 @@
 - [test stylix stub targets](project_test_stylix_stub_targets.md) - stylix stubs in templates/tests (arch-compat, spec-contract) must forward myconfig.stylix.targets (// cfg.targets) or tests diverge from real hosts; app-resolution stub is options-only
 - [KDE text-scale dconf leak](project_kde_textscale_dconf_leak.md) - Plasma login wrote dconf text-scaling-factor from kcmfonts forceFontDPI (Zen/GTK 1.25x too big); kde-files.nix now pins forceFontDPI=0; diagnose via dconf read
 - [CI lazy-trees virtual input paths](project_ci_lazy_trees_virtual_input_paths.md) - Determinate CI: noContext "${flake.inputs.X}" is never realised (hash differs from local); wrap in a built drv
-- [Input glibc vs /run/opengl-driver](project_input_glibc_vs_opengl_driver.md) - GUI flake input with its own older nixpkgs can't dlopen system mesa (glibc mismatch, EGL/glutin failures); fix = inputs.nixpkgs.follows; C++ follows may need gcc15Stdenv override (vicinae.nix)
+- [Input glibc vs /run/opengl-driver](project_input_glibc_vs_opengl_driver.md) - GUI flake input with an older nixpkgs can't dlopen system mesa when system glibc is newer ("EGL not available"); fix = inputs.nixpkgs.follows; watch hardpinned gccNStdenv after follows
 - [HM sessionVariables leak into all sessions](project_hm_sessionvars_leak_all_sessions.md) - home.sessionVariables from one WM module leak into every SDDM session; mango no longer sets desktop-identity vars there (fixed, test-theming-guards)
 - [HM hyprland uwsm PropagatesStopTo](project_hm_hyprland_uwsm_propagatesstop.md) - HM start-hook `stop hyprland-session.target` now stops graphical-session -> uwsm Hyprland exits RC 0 after 2s
 - [mango config value 255 truncation](project_mango_config_value_255_truncation.md) - mango silently cuts values >255 chars; long exec_once -> broken sh -c, never runs, mango -p passes
@@ -32,11 +32,8 @@
 - [glibc bare locale names](project_glibc_locale_bare_name_supported.md) - en_IN/hi_IN are `xx_YY/UTF-8` in SUPPORTED: extraLocaleSettings needs bare `en_IN`; all spellings resolve; Python getlocale quirk
 - [tmpfs root: /home not neededForBoot](project_tmpfs_root_home_not_needed_for_boot.md) - new users get root-owned home (initrd activation before @home); HM "no profile dir", Hyprland segv, Plasma empty
 - [OVMF SB "Not Found" = VM artifact](project_ovmf_sb_notfound_vm_artifact.md) - clone-installer VM: lanzaboote boots fine SB-enforcing; Not Found = NVMe PCI slot drift + empty pexpect logs
-- [cargoSetupHook forces system libs](project_cargo_setup_hook_system_libs.md) - AWS_LC_SYS_USE_SYSTEM etc. forced for all Rust pkgs; opt-out: dontCargoUseSystemLibs
 - [Test controls coupled to host toggles](project_test_controls_host_toggle_coupling.md) - red "control:" check after a host disables a module = test coupling; move control onto a mkForce variant
 - [Fixture paths miss new krit layer](project_fixture_paths_miss_new_krit_layer.md) - generic->krit refactor adds a new users/krit file; hand-listed fake-host paths drop it (app-resolution neovim-mime)
-- [nixcord darwin openasar patch](project_nixcord_darwin_openasar_patch.md) - darwin discord = nixcord pkgs/discord + its openasar.patch vs nixpkgs postPatch --replace-fail; Linux never builds it; repro on Linux
-- [appstream wayland darwin regression](project_appstream_wayland_darwin_regression.md) - appstream 1.2.3 unconditional wayland breaks zathura eval on darwin (availableOn blind); the isLinux zathura gate is no longer in the latex/typst templates
 - [optionalAttrs leaf guard trap](project_optionalattrs_leaf_guard_trap.md) - `a.b.c = optionalAttrs false {..}` still defines a.b.c={} -> "option does not exist" in fixtures; guard via imports module
 - [Dart LD_LIBRARY_PATH wrapper traps](project_dart_runtimedeps_multi_entry_trap.md) - multi-entry runtimeDeps (pre-11-30) + structuredAttrs quoted path/literal $out (nixpkgs#597053); grep bin wrapper
 - [stdenv.isLinux warning tracing](project_stdenv_deprecation_warning_sources.md) - 2026-12-11: all 6 desktop warnings cleared (uxplay fixed, concord locally patched); bisect recipe when abort-on-warn is blocked by the stylix warning

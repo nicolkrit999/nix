@@ -12,4 +12,4 @@
 - [Ryoku-on-NixOS integration facts](ryoku_nixos_integration_facts.md) - Ryoku-on-NixOS upstream behaviour reference (pre-adoption research 2026-11-12): forced options, materializer writes, HM collisions; now adopted as specializations.ryoku, see gotcha doc
 - [PAM service per lock screen](reference_pam_service_per_lock_screen.md) - login/lock PAM names per DE/shell (kde, cosmic-greeter, gdm-password, login, passwd, ryoku-lock) and the defining flag, for u2f gating
 - [GNOME lock needs gdm daemon](reference_gnome_lock_needs_gdm_daemon.md) - GNOME 51 unlock uses org.gnome.DisplayManager reauth (no local PAM); do not add gdm-password/sddm u2f
-- [flake.lock root nixpkgs node](reference_flake_lock_root_nixpkgs_node.md) - root nixpkgs is nixpkgs_2 (2786a2a7), not the top-level cab778 node; resolve root.inputs first
+- [flake.lock root nixpkgs node](reference_flake_lock_root_nixpkgs_node.md) - root nixpkgs is nixpkgs_2, not the top-level cab778 node; resolve root.inputs first

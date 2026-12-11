@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-`polkit_gnome`'s `etc/xdg/autostart/polkit-gnome-authentication-agent-1.desktop` has only `AutostartCondition=GNOME3 unless-session gnome` (OnlyShowIn commented out). Once it is in `environment.systemPackages`, systemd-xdg-autostart-generator starts it in Hyprland (uwsm), niri, KDE, COSMIC; the compositor exec_once/spawn copy wins the race and the autostart unit fails with "An authentication agent already exists for the given subject". Removed from common-configuration-nixos.nix 2026-10-14; hyprland/niri/mango spawn it by `${pkgs.polkit_gnome}` path.
+`polkit_gnome`'s `etc/xdg/autostart/polkit-gnome-authentication-agent-1.desktop` has only `AutostartCondition=GNOME3 unless-session gnome` (OnlyShowIn commented out). Once it is in `environment.systemPackages`, systemd-xdg-autostart-generator starts it in Hyprland (uwsm), niri, KDE, COSMIC; the compositor exec_once/spawn copy wins the race and the autostart unit fails with "An authentication agent already exists for the given subject". Removed from modules/nixos/toplevel/common-configuration-nixos.nix 2026-10-14; hyprland/niri/mango spawn it by `${pkgs.polkit_gnome}` path.
 
 **Why:** test-wm-session-services counts agents from niri spawns/units/HM services only; XDG autostart agents are a blind spot.
 
