@@ -32,7 +32,7 @@
 - [glibc bare locale names](project_glibc_locale_bare_name_supported.md) - en_IN/hi_IN are `xx_YY/UTF-8` in SUPPORTED: extraLocaleSettings needs bare `en_IN`; all spellings resolve; Python getlocale quirk
 - [tmpfs root: /home not neededForBoot](project_tmpfs_root_home_not_needed_for_boot.md) - new users get root-owned home (initrd activation before @home); HM "no profile dir", Hyprland segv, Plasma empty
 - [OVMF SB "Not Found" = VM artifact](project_ovmf_sb_notfound_vm_artifact.md) - clone-installer VM: lanzaboote boots fine SB-enforcing; Not Found = NVMe PCI slot drift + empty pexpect logs
-- [cargoSetupHook forces system libs](project_cargo_setup_hook_system_libs.md) - AWS_LC_SYS_USE_SYSTEM etc. forced for all Rust pkgs; opt-out: dontCargoUseSystemLibs in zapfast.nix
+- [cargoSetupHook forces system libs](project_cargo_setup_hook_system_libs.md) - AWS_LC_SYS_USE_SYSTEM etc. forced for all Rust pkgs; opt-out: dontCargoUseSystemLibs
 - [Test controls coupled to host toggles](project_test_controls_host_toggle_coupling.md) - red "control:" check after a host disables a module = test coupling; move control onto a mkForce variant
 - [Fixture paths miss new krit layer](project_fixture_paths_miss_new_krit_layer.md) - generic->krit refactor adds a new users/krit file; hand-listed fake-host paths drop it (app-resolution neovim-mime)
 - [nixcord darwin openasar patch](project_nixcord_darwin_openasar_patch.md) - darwin discord = nixcord pkgs/discord + its openasar.patch vs nixpkgs postPatch --replace-fail; Linux never builds it; repro on Linux

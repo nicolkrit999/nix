@@ -38,11 +38,7 @@ delib.module {
       inherit (myconfig.constants) theme;
       isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
 
-      zapfastBuilt =
-        let upstream = inputs.zapfast.packages.${pkgs.stdenv.hostPlatform.system}.default;
-        in
-        if upstream.dontCargoUseSystemLibs or false then upstream
-        else upstream.overrideAttrs { dontCargoUseSystemLibs = true; };
+      zapfastBuilt = inputs.zapfast.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
       # rfd dlopens libdbus-1.so for the xdg-portal file picker; upstream's wrapper omits it (picker silently fails).
       zapfastPackage =
