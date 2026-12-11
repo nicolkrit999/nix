@@ -52,13 +52,6 @@ echo -e "${BOLD}=== Workaround guards ===${NC}"
 echo -e "${DIM}Each momentary workaround must stay effective; WARN means it became removable.${NC}"
 echo ""
 
-echo -e "${BOLD}vicinae (gcc15Stdenv override)${NC}"
-run_check "check-vicinae-hm-stdenv-follows-system"              "HM package cc version == system stdenv cc"
-run_check "check-vicinae-input-server-stdenv-follows-system"    "input-server cc version == system stdenv cc"
-run_check "check-vicinae-hm-and-input-server-same-package"      "HM and input-server use the same package"
-run_check "warn-vicinae-override-still-needed"                  "upstream gcc15 differs from our stdenv (override needed)"
-
-echo ""
 echo -e "${BOLD}tgt (TDLib pinned to the tdlib-rs version)${NC}"
 run_check "check-tgt-single-package"          "exactly one tgt in systemPackages (minimal fixture, tgt on)"
 run_check "check-tgt-absent-when-disabled"    "no tgt in systemPackages when disabled (control)"

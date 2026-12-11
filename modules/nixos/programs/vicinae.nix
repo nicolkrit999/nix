@@ -5,11 +5,6 @@
 , config
 , ...
 }:
-let
-  vicinaePackage = inputs.vicinae.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
-    gcc15Stdenv = pkgs.stdenv;
-  };
-in
 delib.module {
   name = "programs.vicinae";
   options = with delib; moduleOptions {
@@ -24,7 +19,7 @@ delib.module {
     imports = [ inputs.vicinae.nixosModules.default ];
     programs.vicinae.input-server = {
       inherit (cfg) enable;
-      package = vicinaePackage;
+      package = inputs.vicinae.packages.${pkgs.stdenv.hostPlatform.system}.default;
     };
   };
 
@@ -80,7 +75,7 @@ delib.module {
     {
       programs.vicinae = {
         enable = true;
-        package = vicinaePackage;
+        package = inputs.vicinae.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
         systemd = {
           enable = true;
@@ -131,7 +126,6 @@ delib.module {
               base = builtins.removeAttrs ext [ "installName" ];
             in
             mkRayCastExtension ({ rev = raycastRev; } // base // {
-              nativeBuildInputs = [ (pkgs.writeShellScriptBin "xdg-open" "exit 0") ];
               installPhase = ''
                 runHook preInstall
                 mkdir -p $out

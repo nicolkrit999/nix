@@ -1,6 +1,6 @@
 # test-workaround-guards
 
-Guards for the momentary workarounds (vicinae gcc15Stdenv override, tgt TDLib pin): each must stay effective, and the test says when one has become removable.
+Guards for the momentary workarounds (tgt TDLib pin): each must stay effective, and the test says when one has become removable.
 
 ## Run
 
@@ -18,18 +18,9 @@ bash check-common-workaround-guards.sh
 
 ## How it works
 
-`01-scenario-workaround-guards.nix` loads the real flake and builds fresh fixtures from `template-host-minimal` through `templates/tests/lib/fixture-host.nix`: one with only vicinae enabled, one with only tgt enabled. The TDLib pin check reads `myconfig.programs.tgt.package` from the plain minimal fixture without enabling tgt. No real host is read. `check-common-workaround-guards.sh` runs `nix eval --raw` per attribute: `ok` is PASS, `FAIL: ...` or an eval error is FAIL. Attributes named `warn-*` are staleness controls comparing the workaround against the plain upstream value; they report WARN (never fail) with the memory file to update when the upstream gap is closed. Effectiveness checks compare against independent sources (`pkgs.stdenv`, plain `legacyPackages`, the locked `tgt` input's `Cargo.lock`). Only the final result is non-zero on FAIL. Runtime about 25 s warm.
+`01-scenario-workaround-guards.nix` loads the real flake and builds fresh fixtures from `template-host-minimal` through `templates/tests/lib/fixture-host.nix`: one with only tgt enabled. The TDLib pin check reads `myconfig.programs.tgt.package` from the plain minimal fixture without enabling tgt. No real host is read. `check-common-workaround-guards.sh` runs `nix eval --raw` per attribute: `ok` is PASS, `FAIL: ...` or an eval error is FAIL. Attributes named `warn-*` are staleness controls comparing the workaround against the plain upstream value; they report WARN (never fail) with the memory file to update when the upstream gap is closed. Effectiveness checks compare against independent sources (`pkgs.stdenv`, plain `legacyPackages`, the locked `tgt` input's `Cargo.lock`). Only the final result is non-zero on FAIL. Runtime about 25 s warm.
 
 ## Checks
-
-### vicinae (memory: vicinae-gcc15stdenv-override)
-
-| Check | Expected |
-|-------|----------|
-| HM package cc version | equals the minimal fixture's own `pkgs.stdenv.cc.version` |
-| input-server package cc version | equals the minimal fixture's own `pkgs.stdenv.cc.version` |
-| HM and input-server package | same drvPath |
-| warn: upstream vicinae cc version | differs from ours, else override removable |
 
 ### tgt (memory: project-tgt-tdlib-pin)
 

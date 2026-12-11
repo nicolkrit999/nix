@@ -4,7 +4,6 @@ let
 
   hasNixos = flake.nixosConfigurations != { };
   fx = import ../../lib/fixture-host.nix flake;
-  sys = "x86_64-linux";
   inherit (flake.inputs.nixpkgs) lib;
 
   guard = body: if hasNixos then body else "ok";
@@ -13,13 +12,8 @@ let
     if actual == expected then "ok"
     else "FAIL: ${name}: expected ${builtins.toJSON expected}, got ${builtins.toJSON actual}";
 
-  vicHost = fx.mkNixos [{ myconfig.programs.vicinae.enable = lib.mkForce true; }];
   tgtHost = fx.mkNixos [{ myconfig.programs.tgt.enable = lib.mkForce true; }];
-  inherit (vicHost) pkgs;
-  vicRaw = flake.inputs.vicinae.packages.${sys}.default;
-  vicHm = (fx.hmOf vicHost).programs.vicinae.package;
-  vicSys = vicHost.config.programs.vicinae.input-server.package;
-  ccv = p: p.stdenv.cc.version;
+  inherit (tgtHost) pkgs;
 
   tgtPinnedTdlib = "1.8.61";
   tgtPinnedTdlibRs = "1.4.0";
@@ -30,21 +24,6 @@ let
   tgtTdlibRs = map (p: p.version) (builtins.filter (p: p.name == "tdlib-rs") tgtLock.package);
 in
 {
-  check-vicinae-hm-stdenv-follows-system = guard (
-    expect "vicinae HM package cc version" (ccv vicHm) pkgs.stdenv.cc.version);
-
-  check-vicinae-input-server-stdenv-follows-system = guard (
-    expect "vicinae input-server package cc version" (ccv vicSys) pkgs.stdenv.cc.version);
-
-  check-vicinae-hm-and-input-server-same-package = guard (
-    expect "vicinae HM vs input-server drvPath" vicHm.drvPath vicSys.drvPath
-  );
-
-  warn-vicinae-override-still-needed = guard (
-    if ccv vicRaw != pkgs.stdenv.cc.version then "ok"
-    else "WARN: vicinae's own gcc15Stdenv now equals our stdenv cc (${ccv vicRaw}); the override is removable (memory: vicinae-gcc15stdenv-override)"
-  );
-
   check-tgt-single-package = guard (
     expect "tgt package count (minimal fixture, only tgt enabled)" (builtins.length tgtPkgs) 1);
 

@@ -18,7 +18,7 @@ delib.module {
       distrobox # Allow to use other os package manager
       distroshelf # Gui manager for distrobox
       boxbuddy # Unofficial GUI for managing your Distroboxes
-      openssl_oqs # Used to generate post-quantum certificates
+      openssl # Used to generate post-quantum certificates (ML-DSA/ML-KEM)
     ] ++ lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [ winboat ];
   };
 
