@@ -101,7 +101,6 @@ let
       "identity.fxaccounts.enabled" = false;
       "datareporting.policy.dataSubmissionEnabled" = false;
 
-      "browser.newtabpage.activity-stream.discoverystream.enabled" = false;
       "browser.newtabpage.activity-stream.showSearch" = false;
       "browser.newtabpage.activity-stream.feeds.section.topstories" = false;
       "browser.newtabpage.activity-stream.showSponsored" = false;

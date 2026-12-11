@@ -184,7 +184,6 @@ let
           "browser.contextual-password-manager.enabled" = false;
           "extensions.formautofill.addresses.enabled" = false;
           "extensions.formautofill.creditCards.enabled" = false;
-          "browser.newtabpage.activity-stream.discoverystream.enabled" = false;
           "browser.newtabpage.activity-stream.feeds.section.topstories" = false;
           "browser.newtabpage.activity-stream.showSponsored" = false;
           "browser.newtabpage.activity-stream.system.showSponsored" = false;
