@@ -42,7 +42,7 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 - Update the `# nurl ... <version>` comment above each. faster-piper needs Yazi >= the assertion value in the same file: check the plugin's stated minimum and report if it rose above the packaged yazi. Previewer rules in the same file depend on the plugin CLI: report any breaking change.
 
 ### J - ranger plugins (`users/krit/common/programs/file-managers/ranger.nix`)
-- ranger-archives (maximtrp), ranger-devicons2 (cdump), ranger_tmux (joouha), ranger_udisk_menu (SL-RU), ranger-fzf-marks (laggardkernel): rev (latest tag else HEAD) + hash each. The embedded `commands.py` imports udisk_menu and fzf-marks (`fzm`): sanity check names still exist.
+- ranger-archives (maximtrp), ranger-devicons2 (cdump), ranger_tmux (joouha), ranger_udisk_menu (SL-RU), ranger-fzf-marks (laggardkernel): rev + hash each: latest tag only if it is NEWER than the pinned rev, else HEAD (ranger_tmux and ranger-fzf-marks: newest tag is older than the pinned HEAD, keep HEAD, never downgrade). The embedded `commands.py` imports udisk_menu and fzf-marks (`fzm`): sanity check names still exist.
 
 ### K - helium CRX extensions (`users/krit/nixos/programs/gui-programs/helium.nix`)
 - 9 Chrome Web Store ids (listed in the file). URL is unversioned; content changes in place. Re-prefetch each, update `hash` only if different. Never change `prodversion=120.0.0.0`.
@@ -52,7 +52,7 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 - officeNodeModules: no hash (`npmDeps = importNpmLock`, reads the lock directly). Bump = run `office-node-update` (or `npm update --package-lock-only --ignore-scripts` in `users/krit/common/programs/claude-code/office-node`) and commit the lock; nothing else to compute. Keep sharp native optional deps and `--ignore-scripts`.
 
 ### M - qvh (`modules/nixos/programs/usb-mirror.nix`)
-- danielpaulus/quicktime_video_hack: `rev` (no tags besides v0.6; bump to default-branch HEAD) + `hash` + `vendorHash` (fake-hash recipe; `go.mod` pulls go-ios, gst, glib). Version string `0.6-unstable-<date>` follows the rev. cgo build needs libusb1/glib/gstreamer; `postInstall` renames the binary to `qvh`.
+- danielpaulus/quicktime_video_hack: `rev` (no v0.6 tag exists, only v0.5-beta and older; always bump to default-branch HEAD, 2023-05-04 at last check) + `hash` + `vendorHash` (fake-hash recipe; `go.mod` pulls go-ios, gst, glib). Version string `0.6-unstable-<date>` is a label; its date (2021-08-20) does not match the pinned commit date, left as is because changing it changes the derivation name. cgo build needs libusb1/glib/gstreamer; `postInstall` renames the binary to `qvh`.
 
 ### REPORT-ONLY
 - `flake.nix` lanzaboote input tag (currently v1.2.0): say if a newer tag exists, never edit (Secure Boot live on both hosts).
