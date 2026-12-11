@@ -56,6 +56,7 @@ let
         (here + "/option-sinks.nix")
         (here + "/nixos-sessions.nix")
         (src + "/modules/nixos/toplevel/home-manager.nix")
+        (src + "/modules/nixos/toplevel/home-nixos.nix")
         (src + "/modules/nixos/config/constants-nixos.nix")
         (src + "/modules/common/config/constants.nix")
         (src + "/modules/nixos/services/impermanence.nix")
