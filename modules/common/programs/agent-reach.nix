@@ -170,16 +170,16 @@ let
 
   opencli = pkgs.buildNpmPackage rec {
     pname = "opencli";
-    version = "2.0.3";
+    version = "2.1.0";
 
     src = pkgs.fetchFromGitHub {
       owner = "jackwener";
       repo = "opencli";
       tag = "v${version}";
-      hash = "sha256-Flj87d0LvguhP4/wiFfRSrSmX/wMSohhzGsSIugETEA=";
+      hash = "sha256-kLnNviqM8ZEwUJhVWWDZi9wfd79gm8a0CG/tXjCwiuo=";
     };
 
-    npmDepsHash = "sha256-V8TseHJLBjaiJ8GeHWTYnyJW4MET++4GRXakqwVwjk8=";
+    npmDepsHash = "sha256-bUZiCGtNu4j3CNKsxPrlv+EeU7t6k3sZd0YOTAv5fQo=";
 
     # postinstall/prepare fetch adapters over the network; the build is offline.
     npmFlags = [ "--ignore-scripts" ];

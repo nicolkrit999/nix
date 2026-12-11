@@ -397,11 +397,11 @@ delib.host {
           extraRayCastExtensions = [
             {
               name = "downloads-manager";
-              hash = "sha256-iEDrYdSLidgDl4ST6wRMUEmoZJZVnRAEfcKJN0ESsTE=";
+              hash = "sha256-N/bScS+q/5Xn6T+CmCvXG7RgYIw+nY1cbqpcE1lnVkQ=";
             }
             {
               name = "gif-search";
-              hash = "sha256-OZeq/Jw7ln6x2QemuIAdMQCdydeNRIgkxCZHD6pYwB0=";
+              hash = "sha256-9iyd6nV5kSF01tlC9sSrx7MwFDkcR6y5EOrDCt20Wyk=";
             }
             {
               name = "google-search";
@@ -414,11 +414,11 @@ delib.host {
             }
             {
               name = "lorem-ipsum";
-              hash = "sha256-8te9uKHurkSnlzFuyyTC4w1N3b9byton1Zr6llwOuVY=";
+              hash = "sha256-Zu6Ccc5EnY8ZyCZQlEtD3dbL7CDGRNpRTi+IPlEEl+A=";
             }
             {
               name = "notion";
-              hash = "sha256-s0ys6eIg11+U2rIGYGaVj2LK9PXvHHSf2hvThZlk+QI=";
+              hash = "sha256-amgdBoiTJmaMJu5nElFdZKfYDGraulak6PnaT+xQ6aQ=";
             }
             {
               name = "remove-paywall";
@@ -431,7 +431,7 @@ delib.host {
             {
               name = "visual-studio-code-recent-projects";
               installName = "visual-studio-code";
-              hash = "sha256-699MOCPSMLqCSMuA+zoCO3z/d1aO0eFMVcBZekHkqeA=";
+              hash = "sha256-RKMrVB1RfblJ2H03VB7XJ/DGwMcLGYPJ0rO+bd2JkFg=";
             }
           ];
           extraPackages = [

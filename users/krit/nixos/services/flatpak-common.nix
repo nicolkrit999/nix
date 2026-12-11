@@ -164,11 +164,11 @@ delib.module {
           # MailCraft (ZIDAN44/mailcraft): community app, NOT made by the Craft team; standalone bundle, no launcher needed
           (flatpakBundle "io.github.zidan44.MailCraft" "https://github.com/ZIDAN44/mailcraft/releases/download/v0.45.0/mailcraft-0.45.0-linux-x86_64.flatpak" "sha256-Tz8Injhs2G61j14fyFoOoW59WSZ0YC8E4ZHoDlOWoXA=") # Mail / calendar / contacts client (Outlook-like)
           (craftBundle "pdfcraft" "0.23.2" "sha256-yp3vkyew6iR2Cuwq8G2rKXsni8JFytQwJutLKkdqZHU=") # Acrobat-like PDF editor
-          (craftBundle "photocraft" "0.24.3" "sha256-CmM8+Agbrnq0K+HzJw/Vv9NyIFyOYvxWiwLa15WOpDY=") # Photoshop-like image editor
+          (craftBundle "photocraft" "0.24.6" "sha256-ZkpD/1r1rguJdk+n2U5nULEpcJAZRvvP4TFTGZj1GY0=") # Photoshop-like image editor
           (craftBundle "soundcraft" "0.21.0" "sha256-N9rPyLVJlooRP4sxDRUCI9kjNGhzZn/QnzyVOCpya1M=") # Audio editor / DAW-like
-          (craftBundle "texturecraft" "0.7.2" "sha256-cVLGsoR2yJA05rXCu1RHH6GQ/14s8/8QhhvCskMYq+U=") # 3D texture painting
+          (craftBundle "texturecraft" "0.7.3" "sha256-2N2pCGcOThTS4q6IjbbQmMbLBCbZyYS0CmaVjud6SCw=") # 3D texture painting
           (craftBundle "vectorcraft" "0.25.3" "sha256-dFa0Z5x44At2Wo5JMvE4rZmqC6u4ry5PIwpEhVnxChk=") # Illustrator-like vector editor
-          (craftBundle "wordcraft" "0.20.2" "sha256-odoFaSuLfxOBpsbHaq/WzcSLf1f6y+byMPCJavyP6Aw=") # Word-like word processor
+          (craftBundle "wordcraft" "0.21.0" "sha256-MzpQx93/DY23bQwO8rkAHaH6IpbzqOHtHSfwLEDWE8A=") # Word-like word processor
         ];
         remotes = [
           {
