@@ -860,6 +860,10 @@ delib.host {
         };
         localsend.enable = true;
         rcloneMount.enable = true;
+        shared-folder = {
+          enable = true;
+          users = [ myconfig.constants.user ];
+        };
         resolved.enable = true;
         swaync.enable = true;
         tailscale.enable = true;

@@ -281,6 +281,10 @@ On NixOS hosts with NetworkManager, `airplane` turns off only Wi-Fi or every rad
 
 ---
 
+## Shared Folder Between Boot Modes
+
+`/srv/shared` is one folder that all your own accounts share: put a file there in the default profile, boot school or Ryoku and open `~/Shared` to find it. Everyone listed can read, write, delete and run anything in it, whoever created the file (a small background service keeps the group permissions right). The guest account has no access, and the folder survives reboots on the impermanence hosts. Details: [`possibilities.md`](usage/denix/possibilities.md) (`services.shared-folder`).
+
 ## Impermanence
 
 Root (`/`) is wiped clean on every reboot via `tmpfs`. System drift is impossible; the system is always in a known declarative state.
