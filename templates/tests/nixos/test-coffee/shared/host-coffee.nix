@@ -5,7 +5,10 @@ delib.host {
   homeManagerSystem = "x86_64-linux";
 
   myconfig = _: {
-    constants.user = "krit";
+    constants = {
+      user = "krit";
+      homeStateVersion = "25.11";
+    };
     specializations = {
       guest.enable = true;
       secure-travel.enable = true;
