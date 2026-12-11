@@ -39,3 +39,4 @@
 - [appstream wayland darwin regression](project_appstream_wayland_darwin_regression.md) - appstream 1.2.3 unconditional wayland breaks zathura eval on darwin (availableOn blind); the isLinux zathura gate is no longer in the latex/typst templates
 - [optionalAttrs leaf guard trap](project_optionalattrs_leaf_guard_trap.md) - `a.b.c = optionalAttrs false {..}` still defines a.b.c={} -> "option does not exist" in fixtures; guard via imports module
 - [Dart LD_LIBRARY_PATH wrapper traps](project_dart_runtimedeps_multi_entry_trap.md) - multi-entry runtimeDeps (pre-11-30) + structuredAttrs quoted path/literal $out (nixpkgs#597053); grep bin wrapper
+- [stdenv.isLinux warning sources](project_stdenv_deprecation_warning_sources.md) - 2026-12-11: 5x repo uxplay.nix:85 + 1x concord (unfixed upstream); helium/emacs-overlay not firing on desktop; abort-on-warn blocked by stylix warning

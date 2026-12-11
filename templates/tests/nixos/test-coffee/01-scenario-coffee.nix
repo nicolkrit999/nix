@@ -8,6 +8,7 @@ let
   nixosPaths = [
     (src + "/templates/tests/nixos/test-coffee/shared/nixos-extra-x86_64")
     (src + "/modules/nixos/toplevel/home-manager.nix")
+    (src + "/modules/nixos/toplevel/home-nixos.nix")
     (src + "/modules/nixos/config/constants-nixos.nix")
     (src + "/modules/common/config/constants.nix")
     (src + "/modules/nixos/toplevel/hyprland.nix")
