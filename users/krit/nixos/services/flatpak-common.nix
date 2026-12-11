@@ -18,14 +18,16 @@ delib.module {
 
       # nix-flatpak passes `bundle` to `flatpak install --bundle`, which needs a local file:
       # fetchurl downloads it (and enforces the hash); sha256 also triggers the reinstall on change.
-      craftBundle = name: version: hash: rec {
-        appId = "ai.storyteller.${name}";
+      flatpakBundle = appId: url: hash: rec {
+        inherit appId;
         sha256 = hash;
-        bundle = "${pkgs.fetchurl {
-          url = "https://github.com/storytold/${name}/releases/download/v${version}/${name}-${version}-linux-x86_64.flatpak";
-          inherit sha256;
-        }}";
+        bundle = "${pkgs.fetchurl { inherit url sha256; }}";
       };
+      craftBundle =
+        name: version: hash:
+        flatpakBundle "ai.storyteller.${name}"
+          "https://github.com/storytold/${name}/releases/download/v${version}/${name}-${version}-linux-x86_64.flatpak"
+          hash;
 
       # Ladybird publishes its own flatpak repo (not on Flathub). The repo's GPG key is the base64 `GPGKey=`
       # line of the official .flatpakref; it is decoded here and the build fails unless it has the fingerprint
@@ -49,6 +51,7 @@ delib.module {
           '';
 
       craftNames = [
+        "anicraft"
         "cadcraft"
         "craft-anything"
         "deckcraft"
@@ -58,6 +61,7 @@ delib.module {
         "filmcraft"
         "gridcraft"
         "lightcraft"
+        "materialcraft"
         "pdfcraft"
         "photocraft"
         "soundcraft"
@@ -146,6 +150,7 @@ delib.module {
           # storytold "Craft" apps (github.com/storytold/<name>): not on Flathub, installed from the
           # release's linux-x86_64 .flatpak bundle (runtime comes from the flathub remote). update.auto does
           # not touch bundles - to update, bump the version and hash (hash = release SHA256SUMS.txt in SRI form).
+          (craftBundle "anicraft" "0.3.0" "sha256-BmasE6LxRxYwZav/K3PcvFkLiyLXAVLXL32D/T0AYLo=") # 2D animation editor
           (craftBundle "cadcraft" "0.21.0" "sha256-JETc81yMxEDYcjdY2HkyZI4tXlmUj1WQhxDu2b9mjzo=") # CAD / DXF drawing editor
           (craftBundle "craft-anything" "0.7.0" "sha256-hggPrZ96LdCk0NpWLTm99/M+PIRdnhROHzg963wq4p0=") # Understand how any software works, and craft your own
           (craftBundle "deckcraft" "0.20.0" "sha256-k5BrzfJCRyqHROih6I6OljpFRc97LFMqHRrNIpEugpc=") # PowerPoint-like presentations
@@ -155,6 +160,9 @@ delib.module {
           (craftBundle "filmcraft" "0.21.1" "sha256-MkqIxe92pYnSc984lo34+BwnRVjZP1BgQ5FAzkfBXwc=") # Premiere-like video editor
           (craftBundle "gridcraft" "0.20.0" "sha256-Yij5PYRS8tUvo0HQXIV0euFtWZfIMood0dBdvfAo/4w=") # Excel-like spreadsheet
           (craftBundle "lightcraft" "0.22.0" "sha256-pLUKwOrCl4Rn9TPhM1/SlXrt3uNx58lPl0YbKGmu17I=") # Lightroom-like photo editor
+          (craftBundle "materialcraft" "0.5.0" "sha256-wPairZxIfgpwI+vbnUioox6Km2yqiAA1AM3gEeO82vs=") # Node-based material designer
+          # MailCraft (ZIDAN44/mailcraft): community app, NOT made by the Craft team; standalone bundle, no launcher needed
+          (flatpakBundle "io.github.zidan44.MailCraft" "https://github.com/ZIDAN44/mailcraft/releases/download/v0.45.0/mailcraft-0.45.0-linux-x86_64.flatpak" "sha256-Tz8Injhs2G61j14fyFoOoW59WSZ0YC8E4ZHoDlOWoXA=") # Mail / calendar / contacts client (Outlook-like)
           (craftBundle "pdfcraft" "0.23.2" "sha256-yp3vkyew6iR2Cuwq8G2rKXsni8JFytQwJutLKkdqZHU=") # Acrobat-like PDF editor
           (craftBundle "photocraft" "0.24.3" "sha256-CmM8+Agbrnq0K+HzJw/Vv9NyIFyOYvxWiwLa15WOpDY=") # Photoshop-like image editor
           (craftBundle "soundcraft" "0.21.0" "sha256-N9rPyLVJlooRP4sxDRUCI9kjNGhzZn/QnzyVOCpya1M=") # Audio editor / DAW-like
@@ -183,7 +191,12 @@ delib.module {
           "me.iepure.devtoolbox".Context.filesystems = [ "home" ]; # Open/save files for conversion tools
           "org.ladybird.Ladybird".Context.filesystems = [ "xdg-download" ]; # Open/save in Downloads by path
         }
-        // craftOverrides; # storytold Craft apps: see craftExtra / craftOverride above
+        // craftOverrides
+        // {
+          # Community app, same hardening; network stays (IMAP/SMTP/OAuth). The bundle's own grants (Downloads, Secret
+          # Service, read-only home, Documents/MailCraft Files) are kept on purpose.
+          "io.github.zidan44.MailCraft" = craftOverride { network = true; };
+        }; # storytold Craft apps: see craftExtra / craftOverride above
       };
     };
 }

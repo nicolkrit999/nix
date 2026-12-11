@@ -188,6 +188,7 @@ delib.host {
         docEditor = "ai.storyteller.wordcraft"; # docx doc odt rtf
         sheetEditor = "ai.storyteller.gridcraft"; # xlsx xls ods csv
         slideEditor = "ai.storyteller.deckcraft"; # pptx ppt odp
+        mailClient = "io.github.zidan44.MailCraft"; # mailto: links, eml
         extraAppPackages = [ ]; # package names for role overrides, e.g. docEditor = "org.kde.kate.desktop" + [ "kate" ]
       };
 

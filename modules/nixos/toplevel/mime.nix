@@ -288,6 +288,23 @@ let
         }
       )
       mediaRoles;
+
+  # Optional mail client (flatpak app id or its .desktop id) for mailto: links and .eml files; "" keeps the
+  # thunderbird/browser fallback. Not in mediaRoles: those always fall back to an installable default package.
+  resolveMailClient =
+    myconfig:
+    let
+      want = myconfig.mime.mailClient;
+      stem = lib.removeSuffix ".desktop" want;
+      flatpakIds = (providedBy myconfig).flatpakIds;
+      present = isFlatpakId stem && builtins.elem stem flatpakIds;
+    in
+    {
+      inherit want;
+      desktop = if want != "" && present then "${stem}.desktop" else null;
+      # No flatpaks at all (e.g. a specialisation without them): silent fallback; a typo on a host with flatpaks still warns
+      fellBack = want != "" && !present && flatpakIds != [ ];
+    };
 in
 delib.module {
   name = "mime";
@@ -306,6 +323,7 @@ delib.module {
     sheetEditor = strOption "libreoffice"; # xlsx xls ods csv
     slideEditor = strOption "libreoffice"; # pptx ppt odp
     archiveManager = strOption "ark"; # zip tar gz 7z rar
+    mailClient = strOption ""; # mailto: links, .eml; flatpak app id (must be in services.flatpak.packages), "" = thunderbird when enabled, else the browser
 
     # Package names (pkgs, then pkgs.kdePackages) installed once into systemPackages for role overrides whose package
     # is not otherwise installed, e.g. docEditor = "org.kde.kate.desktop"; extraAppPackages = [ "kate" ]
@@ -336,6 +354,8 @@ delib.module {
                 else "neither a package in pkgs/pkgs.kdePackages nor provided by an enabled module"
               }; using the default \"${e.name}\" instead.")
           media
+        ++ lib.optional (resolveMailClient myconfig).fellBack
+          "mime: mailClient = \"${myconfig.mime.mailClient}\" is not a flatpak id in services.flatpak.packages; using the thunderbird/browser fallback instead."
         ++ lib.optional (extras.unresolved != [ ])
           "mime: extraAppPackages has names that are neither a package in pkgs/pkgs.kdePackages nor provided by an enabled module (${lib.concatStringsSep ", " extras.unresolved}); nothing is installed for them.";
     };
@@ -402,8 +422,12 @@ delib.module {
 
       myBrowser = browserDesktopMap.${browser} or "${browser}.desktop";
 
+      mailClient = (resolveMailClient myconfig).desktop;
+
       myMailer =
-        if (myconfig.programs.thunderbird.enable or false) then
+        if mailClient != null then
+          mailClient
+        else if (myconfig.programs.thunderbird.enable or false) then
           "thunderbird.desktop"
         else
           myBrowser;
@@ -451,8 +475,11 @@ delib.module {
           "x-scheme-handler/about" = myBrowser;
           "x-scheme-handler/unknown" = myBrowser;
 
-          # Mail (Thunderbird when enabled, otherwise the browser)
+          # Mail (mime.mailClient, else Thunderbird when enabled, otherwise the browser)
           "x-scheme-handler/mailto" = myMailer;
+        } // lib.optionalAttrs (mailClient != null) {
+          "message/rfc822" = mailClient;
+        } // {
 
           # Editor
           "text/plain" = myEditor;

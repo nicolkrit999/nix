@@ -177,6 +177,7 @@ The apps opened for each file family are picked per host: the constants `termina
 
 - An app that a dedicated module already provides (e.g. `programs.firefox.enable`, a custom neovim module) is not installed a second time; the MIME default points at that module's desktop entry.
 - An unknown name installs nothing and raises an evaluation warning; a role override that is not present falls back to the role's default with one warning.
+- `mailClient` (default empty) sets the app for `mailto:` links and `.eml` files; give a flatpak app id that is in `services.flatpak.packages` (e.g. `io.github.zidan44.MailCraft`). Empty, or an id that is not installed (warning only if other flatpaks are installed), keeps the Thunderbird-or-browser fallback.
 - `extraAppPackages` installs extra packages for overrides given as a desktop id (e.g. `docEditor = "org.kde.kate.desktop"` with `extraAppPackages = [ "kate" ]`).
 
 ---

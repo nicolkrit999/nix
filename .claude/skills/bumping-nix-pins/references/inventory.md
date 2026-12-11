@@ -5,8 +5,9 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 ## INCLUDED (routine, bump to latest)
 
 ### A - Flatpak Craft bundles (storytold/<name>)
-- `users/krit/nixos/services/flatpak-common.nix` (shared by desktop and laptop): 15 `craftBundle name version hash` entries: cadcraft, craft-anything, deckcraft, designcraft, effectcraft, figcraft, filmcraft, gridcraft, lightcraft, pdfcraft, photocraft, soundcraft, texturecraft, vectorcraft, wordcraft.
+- `users/krit/nixos/services/flatpak-common.nix` (shared by desktop and laptop): 17 `craftBundle name version hash` entries: anicraft, cadcraft, craft-anything, deckcraft, designcraft, effectcraft, figcraft, filmcraft, gridcraft, lightcraft, materialcraft, pdfcraft, photocraft, soundcraft, texturecraft, vectorcraft, wordcraft.
 - Source: GitHub releases of `storytold/<name>`; asset `<name>-<ver>-linux-x86_64.flatpak`; hash = SRI of that file (release `SHA256SUMS.txt`, convert).
+- Also `flatpakBundle` entry for community app MailCraft (`ZIDAN44/mailcraft`, appId `io.github.zidan44.MailCraft`, asset `mailcraft-<ver>-linux-x86_64.flatpak`, tag `v<ver>`); not a storytold product, bump the same way.
 - Coupling: both files identical; the per-app `overrides` block is separate, leave it. If a release drops/renames the linux-x86_64 asset, report, do not guess.
 
 ### B - AppImage `actual` (actualbudget/actual)
