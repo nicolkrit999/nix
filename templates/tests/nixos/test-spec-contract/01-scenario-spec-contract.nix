@@ -19,7 +19,6 @@ let
 
     # Core infrastructure
     (src + "/modules/nixos/toplevel/home-manager.nix")
-    (src + "/modules/nixos/toplevel/home-nixos.nix")
     (src + "/modules/nixos/config/constants-nixos.nix")
     (src + "/modules/common/config/constants.nix")
     (src + "/modules/common/programs/shells/nix-alias-browser.nix")
