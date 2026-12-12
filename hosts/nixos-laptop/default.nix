@@ -726,6 +726,7 @@ delib.host {
           dateFontSize = 34;
           inputWidth = 400;
           inputHeight = 80;
+          lidHoldoffSec = 2; # lid close right after resume must still suspend and lock
         };
 
         powerKeyLock.enable = true;

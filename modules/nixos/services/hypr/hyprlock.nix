@@ -23,12 +23,20 @@ delib.module {
     dateFontSize = intOption 25;
     inputWidth = intOption 300;
     inputHeight = intOption 60;
+    # logind ignores lid events for HoldoffTimeoutSec after a resume, so a lid close shortly after a resume does not suspend and hypridle's before_sleep lock never runs; null = logind default (30 s)
+    lidHoldoffSec = lib.mkOption {
+      type = lib.types.nullOr lib.types.int;
+      default = null;
+    };
   };
 
   nixos.always =
     { myconfig, ... }:
     lib.mkIf (anyWmEnabled myconfig) {
       security.pam.services.hyprlock = { };
+      services.logind.settings.Login = lib.optionalAttrs (myconfig.services.hyprlock.lidHoldoffSec != null) {
+        HoldoffTimeoutSec = "${toString myconfig.services.hyprlock.lidHoldoffSec}s";
+      };
     };
 
   home.always =
