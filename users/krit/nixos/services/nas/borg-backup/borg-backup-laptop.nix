@@ -113,6 +113,7 @@ delib.module {
             "/home/*/.local/state" # Often contains logs/history
             "/home/*/.wine/" # Wine Prefixes (re-create as needed)
             "/home/*/Downloads"
+            "/home/*/Videos/obs" # OBS recordings (large, re-recordable); other videos stay backed up
             "/home/*/winboat/" # Wine Prefixes (re-create as needed)
 
             # Browsers (heavy, synced via their cloud accounts)
