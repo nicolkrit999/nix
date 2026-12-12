@@ -781,9 +781,6 @@ delib.module {
             };
 
             packages = with pkgs; [
-              # Screen sharing / recording (the host local-packages module is off in this specialisation)
-              obs-studio
-
               # Unwrapped: krit-school has its own home, no profile isolation needed
               google-chrome
               intellij-idea

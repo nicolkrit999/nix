@@ -59,6 +59,7 @@ delib.host {
 
       programs = {
         bat.enable = true;
+        obs.enable = true; # recordings folder fix only (OBS itself is the homebrew cask)
         direnv.enable = true;
         eza.enable = true;
         fastfetch.enable = true;

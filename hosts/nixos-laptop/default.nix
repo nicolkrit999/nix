@@ -396,6 +396,7 @@ delib.host {
         vikunja-desktop.enable = true;
         walker.enable = false;
         zapfast.enable = true;
+        obs.enable = true; # OBS + PipeWire app-audio plugin, recordings to ~/Videos
         zathura = {
           enable = true;
           defaultMode = "light";

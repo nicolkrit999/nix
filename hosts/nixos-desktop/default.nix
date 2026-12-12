@@ -440,6 +440,7 @@ delib.host {
           ];
         };
 
+        obs.enable = true; # OBS + PipeWire app-audio plugin, recordings to ~/Videos
         vikunja-desktop.enable = true;
         walker.enable = false;
         zapfast.enable = true;
