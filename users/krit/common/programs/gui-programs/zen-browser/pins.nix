@@ -3,7 +3,7 @@
 delib.module {
   name = "krit.programs.zen-browser";
 
-  home.ifEnabled = { cfg, ... }:
+  home.ifEnabled = { cfg, myconfig, ... }:
     let
       # Same derivation as the zen-browser HM module (hm-module/lib/stable-id.nix):
       # ids default to a hash of the attribute path, so we reference them
@@ -17,11 +17,22 @@ delib.module {
         "${s 0 8}-${s 8 4}-4${s 13 3}-${variant}${s 17 3}-${s 20 12}";
       space = n: stableId "space:${n}";
       pin = n: stableId "pin:${n}";
+
+      # The dashboard only exists where the headroom proxy runs.
+      headroomPins = lib.optionalAttrs myconfig.programs.headroom.enable {
+        "Claude headroom" = {
+          url = "http://localhost:8787/dashboard";
+          container = 1; # General
+          workspace = space "General";
+          folderParentId = pin "AI";
+          position = 105;
+        };
+      };
     in
     {
       programs.zen-browser.profiles.default = {
         pinsForce = true;
-        pins = lib.filterAttrs (_: pin: !cfg.universityOnly || (pin.workspace or null) == space "University") {
+        pins = lib.filterAttrs (_: pin: !cfg.universityOnly || (pin.workspace or null) == space "University") ({
 
           # ── Folders ─────────────────────────────────────────────────────────
 
@@ -564,13 +575,6 @@ delib.module {
             folderParentId = pin "AI";
             position = 104;
           };
-          "Claude headroom" = {
-            url = "http://localhost:8787/dashboard";
-            container = 1; # General
-            workspace = space "General";
-            folderParentId = pin "AI";
-            position = 105;
-          };
           "Claude context 7" = {
             url = "http://localhost:4747/";
             container = 1; # General
@@ -804,7 +808,7 @@ delib.module {
             position = 101;
           };
 
-        };
+        } // headroomPins);
       };
     };
 }
