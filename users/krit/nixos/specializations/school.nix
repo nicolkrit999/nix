@@ -570,6 +570,7 @@ delib.module {
             docEditor = lib.mkForce "libreoffice";
             sheetEditor = lib.mkForce "libreoffice";
             slideEditor = lib.mkForce "libreoffice";
+            mailClient = lib.mkForce "";
           };
         };
 
