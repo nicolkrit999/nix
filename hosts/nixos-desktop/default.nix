@@ -128,7 +128,7 @@ let
     "github-desktop.desktop"
     "LocalSend.desktop"
     "proton-pass.desktop"
-    "com.actualbudget.actual.desktop"
+    "actual.desktop"
     "io.github.tobagin.karere.desktop"
   ];
 in
