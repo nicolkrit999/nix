@@ -530,7 +530,7 @@ delib.host {
               "^(nemo)$"
             ]
             ++ workspaceRules (silent appWorkspaces.vm) [ "^(winboat)$" ]
-            ++ workspaceRules (silent appWorkspaces.other) [ "^(Actual)$" ]
+            ++ workspaceRules (silent appWorkspaces.other) [ "(?i)^(actual)$" ]
             ++ workspaceRules (silent appWorkspaces.entertainment) [
               "^(org.jellyfin.JellyfinDesktop)$"
               "^(de\\.haeckerfelix\\.Shortwave)$"
