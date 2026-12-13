@@ -137,6 +137,7 @@ delib.module {
           "io.github.iionel.Visu" # Algorithm visualizer
           "io.github.lluciocc.Vish" # Gui bash script editor
           "io.github.shonebinu.Brief" # Brief, command lines cheatsheet application
+          "io.github.tobagin.karere" # Karere, WhatsApp Web client (multi-account, hardware-accelerated video)
 
           # Ladybird browser, from its own signed repo (remote "ladybird" below)
           {
@@ -193,6 +194,7 @@ delib.module {
         overrides = {
           "com.github.unrud.VideoDownloader".Context.filesystems = [ "xdg-download" ]; # Save downloaded videos
           "me.iepure.devtoolbox".Context.filesystems = [ "home" ]; # Open/save files for conversion tools
+          "io.github.tobagin.karere".Context.filesystems = [ "home" ]; # Send attachments from any folder (bundle grants only Downloads)
           "org.ladybird.Ladybird".Context.filesystems = [ "xdg-download" ]; # Open/save in Downloads by path
         }
         // craftOverrides

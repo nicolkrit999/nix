@@ -133,6 +133,7 @@ delib.module {
                 "^(org.telegram.desktop)$"
                 "^(whatsapp-electron)$"
                 "^(zapfast)$"
+                "^(io\\.github\\.tobagin\\.karere)$"
               ]
               ++ map scratchRule [
                 "scratch-term"
@@ -160,7 +161,7 @@ delib.module {
               "[workspace 2 silent] kitty --class nvim -e nvim"
               "[workspace 3 silent] kitty --class yazi -e yazi"
               "[workspace 8 silent] kitty"
-              "sh -c 'sleep 3 && zapfast'"
+              "sh -c 'sleep 3 && flatpak run io.github.tobagin.karere'"
             ];
           };
 

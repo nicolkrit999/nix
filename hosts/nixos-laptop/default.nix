@@ -83,7 +83,7 @@ let
     "LocalSend.desktop"
     "proton-pass.desktop"
     "com.actualbudget.actual.desktop"
-    "zapfast.desktop"
+    "io.github.tobagin.karere.desktop"
   ];
 in
 
@@ -395,7 +395,7 @@ delib.host {
 
         vikunja-desktop.enable = true;
         walker.enable = false;
-        zapfast.enable = true;
+        zapfast.enable = false;
         obs.enable = true; # OBS + PipeWire app-audio plugin, recordings to ~/Videos
         zathura = {
           enable = true;
@@ -447,7 +447,7 @@ delib.host {
             "[workspace ${appWorkspaces.editor} silent] ${smartLaunch myEditor}"
             "[workspace ${appWorkspaces.fileManager} silent] ${smartLaunch myFileManager}"
             "[workspace ${appWorkspaces.terminal} silent] ${myTerminal}"
-            "sh -c 'sleep 3 && zapfast'"
+            "sh -c 'sleep 3 && flatpak run io.github.tobagin.karere'"
           ];
 
           monitorWorkspaces = map
@@ -501,6 +501,7 @@ delib.host {
               "^(org.telegram.desktop)$"
               "^(whatsapp-electron)$"
               "^(zapfast)$"
+              "^(io\\.github\\.tobagin\\.karere)$"
             ]
             ++ workspaceRules (silent appWorkspaces.games) [
               "^(steam)$"
@@ -540,7 +541,7 @@ delib.host {
             "sh -c 'sleep 5 && ${smartLaunch myEditor}'"
             "sh -c 'sleep 8 && ${smartLaunch myFileManager}'"
             "sh -c 'sleep 11 && ${myTerminal}'"
-            "sh -c 'sleep 14 && zapfast'"
+            "sh -c 'sleep 14 && flatpak run io.github.tobagin.karere'"
           ];
         };
 
@@ -563,7 +564,7 @@ delib.host {
             "sh -c 'sleep 5 && ${smartLaunch myEditor}'"
             "sh -c 'sleep 8 && ${smartLaunch myFileManager}'"
             "sh -c 'sleep 11 && ${myTerminal}'"
-            "sh -c 'sleep 14 && zapfast'"
+            "sh -c 'sleep 14 && flatpak run io.github.tobagin.karere'"
             "sh -c 'sleep 27 && niri msg action focus-column-first'" # Refocus browser after all windows are up
           ];
         };

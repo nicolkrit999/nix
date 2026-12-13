@@ -129,7 +129,7 @@ let
     "LocalSend.desktop"
     "proton-pass.desktop"
     "com.actualbudget.actual.desktop"
-    "zapfast.desktop"
+    "io.github.tobagin.karere.desktop"
   ];
 in
 
@@ -443,7 +443,7 @@ delib.host {
         obs.enable = true; # OBS + PipeWire app-audio plugin, recordings to ~/Videos
         vikunja-desktop.enable = true;
         walker.enable = false;
-        zapfast.enable = true;
+        zapfast.enable = false;
         zathura = {
           enable = true;
           defaultMode = "light";
@@ -502,7 +502,7 @@ delib.host {
             "[workspace ${appWorkspaces.fileManager} silent] ${smartLaunch myFileManager}"
             "[workspace ${appWorkspaces.terminal} silent] ${myTerminal}"
             "uwsm app -- pwa-youtube.desktop"
-            "sh -c 'sleep 3 && zapfast'"
+            "sh -c 'sleep 3 && flatpak run io.github.tobagin.karere'"
           ];
           monitorWorkspaces = map
             (n: {
@@ -555,6 +555,7 @@ delib.host {
               "^(org.telegram.desktop)$"
               "^(whatsapp-electron)$"
               "^(zapfast)$"
+              "^(io\\.github\\.tobagin\\.karere)$"
             ]
             ++ workspaceRules (silent appWorkspaces.games) [
               "^(steam)$"
@@ -604,7 +605,7 @@ delib.host {
             # DP-2
             "sh -c 'sleep 12 && ${myTerminal} --class mango-startup-terminal'"
             "sh -c 'sleep 15 && ${lib.getExe' pkgs.gtk3 "gtk-launch"} pwa-youtube'"
-            "sh -c 'sleep 18 && zapfast'"
+            "sh -c 'sleep 18 && flatpak run io.github.tobagin.karere'"
           ];
           windowRules = [
             "monitor:^DP-1$,app_id:^mango-startup-fileManager$"
@@ -612,6 +613,7 @@ delib.host {
             "monitor:^DP-2$,app_id:^chrome-www\\.youtube\\.com__-Default$"
             "monitor:^DP-2$,app_id:^mango-startup-terminal$"
             "monitor:^DP-2$,app_id:^zapfast$"
+            "monitor:^DP-2$,app_id:^io\\.github\\.tobagin\\.karere$"
             "is_floating:1,width:0.8,height:0.8,tags:0,app_id:^scratch-term$"
             "is_floating:1,width:0.8,height:0.8,tags:0,app_id:^scratch-fs$"
             "is_floating:1,width:0.8,height:0.8,tags:0,app_id:^scratch-browser$"
@@ -666,7 +668,7 @@ delib.host {
             "sh -c 'sleep 5 && ${smartLaunch myEditor}'"
             "sh -c 'sleep 8 && ${smartLaunch myFileManager}'"
             "sh -c 'sleep 11 && ${myTerminal}'"
-            "sh -c 'sleep 14 && zapfast'" # Sleep necessary to allow loading right polarity
+            "sh -c 'sleep 14 && flatpak run io.github.tobagin.karere'" # Sleep necessary to allow loading right polarity
             "sh -c 'sleep 30 && niri msg action focus-column-first'" # Refocus browser after all windows are up
           ];
         };
