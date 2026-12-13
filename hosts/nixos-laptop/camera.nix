@@ -64,6 +64,18 @@ delib.module {
         })
       ];
 
+      # TRIAL 2026-12-13 (kernel 7.4): the mainline intel-ipu6 driver also claims
+      # the IPU7 PCI id (8086:b05d), registers an unbound intel_ipu6.psys device
+      # and names entities "Intel IPU7.5 ...", so the out-of-tree psys module
+      # never binds (no /dev/ipu7-psys0, HAL: "Failed to open psys device").
+      # Keep mainline ipu6 from autoloading so the staging intel-ipu7 stack
+      # (entities "Intel IPU7 ...", matches the HAL configs) binds instead.
+      # Revert: delete this line. Pre-trial state: commit 3791f577.
+      boot.blacklistedKernelModules = [ "intel_ipu6" "intel_ipu6_isys" ];
+      # The staging driver returns -ENODEV from probe unless force_probe=1 (it is
+      # built to defer to the mainline ipu6 driver; ipu7.c: "if (!force_probe)").
+      boot.extraModprobeConfig = "options intel_ipu7 force_probe=1";
+
       boot.kernelModules = [ "intel_ipu7_psys" ];
 
       hardware.ipu7 = {
@@ -79,7 +91,9 @@ delib.module {
         v4l2-relayd.instances.ipu7 = {
           cardLabel = "Built-in Front Camera (Intel ISP)";
           input = {
-            pipeline = lib.mkForce "icamerasrc device-name=ov08x40-uf sharpness=80 ev=-1 saturation=10";
+            # videoflip rotate-180: the ov08x40 module is mounted upside down (verified
+            # live 2026-12-13: raw HAL frames inverted, flipped ones upright).
+            pipeline = lib.mkForce "icamerasrc device-name=ov08x40-uf sharpness=80 saturation=10 ! videoflip method=rotate-180";
             width = 3840;
             height = 2160;
             framerate = 30;
@@ -100,7 +114,7 @@ delib.module {
         # WirePlumber versions.
         udev.packages = [
           (pkgs.writeTextDir "lib/udev/rules.d/71-ipu7-hide-isys.rules" ''
-            SUBSYSTEM=="video4linux", ATTR{name}=="Intel IPU7 ISYS Capture *", TAG-="uaccess", TAG-="seat", MODE="0600", GROUP="root"
+            SUBSYSTEM=="video4linux", ATTR{name}=="Intel IPU7* ISYS Capture *", TAG-="uaccess", TAG-="seat", MODE="0600", GROUP="root"
           '')
         ];
       };

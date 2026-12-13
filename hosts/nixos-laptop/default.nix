@@ -832,7 +832,7 @@ delib.host {
           };
 
           laptop = {
-            camera.enable = false; # 2026-10-21: disabled, ipu7 psys module caused a boot kernel panic
+            camera.enable = true; # re-enabled 2026-12-13 to retest; disabled 2026-10-21 (ipu7 psys boot panic, black frames). If panic returns: set false
             flatpak.enable = true;
             local-packages.enable = true;
           };
