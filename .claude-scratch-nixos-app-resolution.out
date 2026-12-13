@@ -1,0 +1,113 @@
+pruned old test logs 20261211T215544-12ec244f (more than 20 runs)
+
+[1mRunning 1 tests (sequential)[0m  [2mlogs: /home/krit/.local/state/nix-tests/20261213T123848-4852b50f[0m
+[1mHardware[0m  32 CPUs, 61 GB RAM (47 GB available), 15 GB swap
+[1mTuning[0m    sequential (one test at a time); --parallel would pick: no cap  [2m[(47 GB free - 3 GB reserve) / 8 GB per host eval, at least 1: enough for all 1 tests, not capped][0m
+
+
+[1m━━━ NixOS  · nixos-app-resolution ━━━[0m
+  browser chromium / chrome: browserDesktopMap names                                                   [0;32m✓ ok[0m
+  browser firefox via programs.firefox.enable (home-manager): one firefox, no warning                  [0;32m✓ ok[0m
+  browser firefox via programs.firefox.enable (system): one firefox, firefox.desktop, no warning       [0;32m✓ ok[0m
+  browser firefox with no module: installed once from pkgs                                             [0;32m✓ ok[0m
+  browser zen-beta also in pkgs, zen module on: still one zen-beta (the alias defers to the module)    [0;32m✓ ok[0m
+  browser zen-beta via the zen module: one zen-beta, zen-beta.desktop, no warning                      [0;32m✓ ok[0m
+  control(browser): a second firefox install (system module on) is detected                            [0;32m✓ ok[0m
+  control(browser): the vanilla twin has no thunderbird mailto                                         [0;32m✓ ok[0m
+  control(browser): zen-beta in pkgs without the module is installed once from pkgs                    [0;32m✓ ok[0m
+  mailto follows thunderbird when enabled, the browser otherwise                                       [0;32m✓ ok[0m
+  archiveManager = org.gnome.FileRoller.desktop with extraAppPackages = [ file-roller ]: verbatim id, file-roller once (removed program option ignored), ark not installed, no warning [0;32m✓ ok[0m
+  control(desktop roles): the fallback twin does not satisfy the kate expectation, the kate twin not the writer one, the extras-only twin not the kate one [0;32m✓ ok[0m
+  control(desktop roles): the kate twin warns neither, while the fallback twin trips the quiet check   [0;32m✓ ok[0m
+  role = <flatpak id>.desktop with the id in services.flatpak.packages: mapped verbatim, nothing installed, no warning [0;32m✓ ok[0m
+  role = <flatpak id>.desktop with the id missing from services.flatpak.packages: falls back to writer.desktop with one warning [0;32m✓ ok[0m
+  role = org.kde.kate.desktop with an unrelated extra (hello): falls back with exactly one warning, hello installed, kate not [0;32m✓ ok[0m
+  role = org.kde.kate.desktop with extraAppPackages = [ kate ]: mapped verbatim, kate installed once, libreoffice still once for sheet and slide, no warning [0;32m✓ ok[0m
+  role = org.kde.kate.desktop without extraAppPackages: falls back to writer.desktop with exactly one warning, kate not installed [0;32m✓ ok[0m
+  control(fileManager): a second dolphin install is detected                                           [0;32m✓ ok[0m
+  fileManager dolphin with the krit dolphin module: one dolphin, org.kde.dolphin.desktop, no warning   [0;32m✓ ok[0m
+  fileManager dolphin without the krit tree: one dolphin, org.kde.dolphin.desktop                      [0;32m✓ ok[0m
+  editor code: code.desktop, no user entry                                                             [0;32m✓ ok[0m
+  editor helix: user-helix entry runs hx in the terminal                                               [0;32m✓ ok[0m
+  editor vim: terminal foot changes the exec (control: not hardcoded)                                  [0;32m✓ ok[0m
+  editor vim: user-vim exec uses terminal.name                                                         [0;32m✓ ok[0m
+  control(extras): a forced second mpv on top of the extras twin is detected                           [0;32m✓ ok[0m
+  control(extras): kate is not a top-level pkgs attribute, so the kdePackages fallback is what resolves it [0;32m✓ ok[0m
+  control(extras): the vanilla twin has no extraAppPackages warning, and the quiet check sees the unknown-extra warning [0;32m✓ ok[0m
+  control(extras): the vanilla twin installs neither hello nor kate                                    [0;32m✓ ok[0m
+  extraAppPackages dedupe against a home-manager program: zathura (programs.zathura.enable) named as an extra stays exactly one [0;32m✓ ok[0m
+  extraAppPackages dedupe against the role installs: mpv named as an extra is still installed exactly once, no warning [0;32m✓ ok[0m
+  extraAppPackages name in pkgs: installed exactly once, no warning                                    [0;32m✓ ok[0m
+  extraAppPackages name only in pkgs.kdePackages (kate): installed exactly once, no warning            [0;32m✓ ok[0m
+  extraAppPackages name provided by a home.packages wrapper: installed once, no unresolved warning     [0;32m✓ ok[0m
+  mixed extraAppPackages (resolvable, duplicate, two unknown): hello once, one warning listing both unknown names and not hello [0;32m✓ ok[0m
+  unknown extraAppPackages name: exactly one extraAppPackages warning naming it, nothing installed     [0;32m✓ ok[0m
+  control(media): the flatpak-missing twin does not satisfy the flatpak-present expectation            [0;32m✓ ok[0m
+  control(media): the vanilla twin does not satisfy the vlc expectation                                [0;32m✓ ok[0m
+  explicit mpv equals the default: no warning, mpv still once                                          [0;32m✓ ok[0m
+  flatpak id missing from services.flatpak.packages: falls back to the bare default with one warning per role [0;32m✓ ok[0m
+  flatpak id present in services.flatpak.packages: used as <id>.desktop, nothing installed for it, no warning [0;32m✓ ok[0m
+  unknown videoPlayer: falls back to mpv.desktop with exactly one warning                              [0;32m✓ ok[0m
+  vanilla: bare role apps (mpv, libreoffice, zathura, ark, gwenview) installed exactly once, shared roles not doubled [0;32m✓ ok[0m
+  vanilla: extra image types (avif bmp tiff svg heic jxl psd xcf dng RAW) -> gwenview                  [0;32m✓ ok[0m
+  vanilla: media defaults (video/audio mpv, pdf zathura, office writer/calc/impress, archives ark), no warning [0;32m✓ ok[0m
+  videoPlayer/audioPlayer vlc: vlc installed once, vlc.desktop for video and audio, no warning         [0;32m✓ ok[0m
+  control(mime): mime module off does not force mimeapps.list                                          [0;32m✓ ok[0m
+  mime: mimeapps.list is forced                                                                        [0;32m✓ ok[0m
+  control(editor): a second neovim install is detected                                                 [0;32m✓ ok[0m
+  control(editor): module-off twin does not satisfy the module-on MIME expectation                     [0;32m✓ ok[0m
+  control(editor): module-on twin does not satisfy the user-neovim expectation                         [0;32m✓ ok[0m
+  editor neovim without the krit tree: pkgs neovim once, user-neovim launcher                          [0;32m✓ ok[0m
+  editor neovim, krit neovim module loaded but off: same as without it                                 [0;32m✓ ok[0m
+  editor neovim, krit neovim module on: one package, one launcher (custom-nvim), no warning            [0;32m✓ ok[0m
+  editor nvim alias, krit neovim module on: one package, custom-nvim launcher                          [0;32m✓ ok[0m
+  editor vim, krit neovim module on: vim keeps its own launcher and MIME default                       [0;32m✓ ok[0m
+  control(removed option): a declared programs.<n>.enable reads fine, so the throw above is specific to the removed option [0;32m✓ ok[0m
+  control(roles): a second mpv install is detected                                                     [0;32m✓ ok[0m
+  control(roles): a second zathura on top of the home-manager module is detected                       [0;32m✓ ok[0m
+  control(roles): the okular twin does not satisfy the zathura expectation, the vanilla twin not the okular one [0;32m✓ ok[0m
+  control(roles): the photocraft twin does not satisfy the gwenview expectation                        [0;32m✓ ok[0m
+  control(roles): the quiet check and the unknown-role count see the all-unknown twin                  [0;32m✓ ok[0m
+  control(roles): vanilla does install libreoffice (so the flatpak twin's absence is real)             [0;32m✓ ok[0m
+  removed option programs.file-roller: reading it throws, yet archiveManager = file-roller still evaluates warnings and packages [0;32m✓ ok[0m
+  all three office roles on present flatpak ids: libreoffice is not installed at all                   [0;32m✓ ok[0m
+  archiveManager file-roller: file-roller once, ark not installed, org.gnome.FileRoller.desktop, no warning [0;32m✓ ok[0m
+  archiveManager xarchiver (name without a table entry): xarchiver once, xarchiver.desktop, ark not installed, no warning [0;32m✓ ok[0m
+  every role unknown: each falls back to its bare default, exactly one warning per role                [0;32m✓ ok[0m
+  imageViewer on a missing flatpak id: gwenview for every image type, one warning                      [0;32m✓ ok[0m
+  imageViewer on a present flatpak id: every image type -> <id>.desktop, gwenview not installed, no warning [0;32m✓ ok[0m
+  pdfViewer okular (kdePackages): okular once, zathura not installed, org.kde.okular.desktop, no warning [0;32m✓ ok[0m
+  pdfViewer zathura via home-manager programs.zathura.enable: still exactly one zathura, no warning    [0;32m✓ ok[0m
+  unknown archiveManager: falls back to org.kde.ark.desktop with exactly one warning                   [0;32m✓ ok[0m
+  videoPlayer wrapper in home.packages: <name>.desktop, installed once, no warning, audio keeps mpv    [0;32m✓ ok[0m
+  control(once): a second install is detected                                                          [0;32m✓ ok[0m
+  control(once): home-packages disabled installs nothing                                               [0;32m✓ ok[0m
+  vanilla: browser MIME -> chromium-browser.desktop, mailto follows the browser                        [0;32m✓ ok[0m
+  vanilla: browser, editor, file manager, terminal each installed exactly once                         [0;32m✓ ok[0m
+  vanilla: cliphist and gwenview installed exactly once                                                [0;32m✓ ok[0m
+  vanilla: inode/directory -> yazi.desktop, images -> gwenview                                         [0;32m✓ ok[0m
+  vanilla: no home-packages warning                                                                    [0;32m✓ ok[0m
+  vanilla: one launcher (user-vim), text MIME -> user-vim.desktop                                      [0;32m✓ ok[0m
+  control(warnings): a second unknown role is flagged by the lone-warning check                        [0;32m✓ ok[0m
+  control(warnings): the quiet check sees the unknown-name warning                                     [0;32m✓ ok[0m
+  unknown browser and file manager: one warning per role                                               [0;32m✓ ok[0m
+  unknown browser: nothing installed, exactly one warning for it                                       [0;32m✓ ok[0m
+  unknown editor: exactly one warning                                                                  [0;32m✓ ok[0m
+  wrapper in home.packages (chrome-school style): installed once, no warning                           [0;32m✓ ok[0m
+  zen-beta with the module off: nothing installed, exactly one warning                                 [0;32m✓ ok[0m
+
+[2m──────────────────────────────────────────────────────────────────────[0m
+[0;32m[1mAll 89 checks passed.[0m
+[0;32m✓ passed[0m
+
+[2m══════════════════════════════════════════════════════════[0m
+[1m Results[0m
+[2m──────────────────────────────────────────────────────────[0m
+  [0;32m✓[0m  NixOS  · nixos-app-resolution
+[2m──────────────────────────────────────────────────────────[0m
+  Memory     RAM  min   9.5  avg  23.8  max  33.2 GB of 61
+  (system)   swap min   0.0  avg   0.0  max   0.0 GB of 15   [66 samples, 2 s apart]
+  Full logs: /home/krit/.local/state/nix-tests/20261213T123848-4852b50f
+  [0;32m[1mAll 1 tests passed.[0m
+[2m══════════════════════════════════════════════════════════[0m
+

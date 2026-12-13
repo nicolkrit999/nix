@@ -163,6 +163,9 @@ delib.module {
           (craftBundle "materialcraft" "0.5.0" "sha256-wPairZxIfgpwI+vbnUioox6Km2yqiAA1AM3gEeO82vs=") # Node-based material designer
           # MailCraft (ZIDAN44/mailcraft): community app, NOT made by the Craft team; standalone bundle, no launcher needed
           (flatpakBundle "io.github.zidan44.MailCraft" "https://github.com/ZIDAN44/mailcraft/releases/download/v0.45.0/mailcraft-0.45.0-linux-x86_64.flatpak" "sha256-Tz8Injhs2G61j14fyFoOoW59WSZ0YC8E4ZHoDlOWoXA=") # Mail / calendar / contacts client (Outlook-like)
+          # NoteCraft (AlienTechSoftware/notecraft): community app, NOT made by the Craft team; own appId, no launcher.
+          # Bundle is already tight (no network, no Flatpak talk-name, only xdg-documents = default ~/Documents/NoteCraft), so no override.
+          (flatpakBundle "com.alientechsoftware.notecraft" "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.34/notecraft-0.0.34-linux-x86_64.flatpak" "sha256-GG2m1C/ah/kKEBbdCDM8lBQp0qS1xdTG5uaWkD1D5JA=") # OneNote-like notebooks as plain local files
           (craftBundle "pdfcraft" "0.23.2" "sha256-yp3vkyew6iR2Cuwq8G2rKXsni8JFytQwJutLKkdqZHU=") # Acrobat-like PDF editor
           (craftBundle "photocraft" "0.24.6" "sha256-ZkpD/1r1rguJdk+n2U5nULEpcJAZRvvP4TFTGZj1GY0=") # Photoshop-like image editor
           (craftBundle "soundcraft" "0.21.0" "sha256-N9rPyLVJlooRP4sxDRUCI9kjNGhzZn/QnzyVOCpya1M=") # Audio editor / DAW-like

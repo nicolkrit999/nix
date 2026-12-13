@@ -1,0 +1,46 @@
+pruned old test logs 20261211T215659-12ec244f (more than 20 runs)
+
+[1mRunning 1 tests (sequential)[0m  [2mlogs: /home/krit/.local/state/nix-tests/20261213T124100-4852b50f[0m
+[1mHardware[0m  32 CPUs, 61 GB RAM (51 GB available), 15 GB swap
+[1mTuning[0m    sequential (one test at a time); --parallel would pick: no cap  [2m[(51 GB free - 3 GB reserve) / 8 GB per host eval, at least 1: enough for all 1 tests, not capped][0m
+
+
+[1m━━━ NixOS  · nixos-arch-compat ━━━[0m
+
+[1m=== aarch64-linux compatibility check ===[0m
+[2mEvaluating full derivation closure for each batch — no builds happen.[0m
+
+  base (auto-cpufreq + sddm-astronaut)                    [0;32m✓ ok[0m
+  base (tlp + sddm-pixie)                                 [0;32m✓ ok[0m
+  specialisation: deep-focus (auto-cpufreq)               [0;32m✓ ok[0m
+  specialisation: guest (auto-cpufreq)                    [0;32m✓ ok[0m
+  specialisation: safe-mode (auto-cpufreq)                [0;32m✓ ok[0m
+  specialisation: secure-travel (auto-cpufreq)            [0;32m✓ ok[0m
+  specialisation: deep-focus (tlp)                        [0;32m✓ ok[0m
+  specialisation: guest (tlp)                             [0;32m✓ ok[0m
+  specialisation: safe-mode (tlp)                         [0;32m✓ ok[0m
+  specialisation: secure-travel (tlp)                     [0;32m✓ ok[0m
+  value: hostPlatformIsAarch64 (scenario-auto-cpufreq-sddm-astronaut.nix) [0;32m✓ ok[0m
+  value: x86OnlyPackageIsRejected (scenario-auto-cpufreq-sddm-astronaut.nix) [0;32m✓ ok[0m
+  value: shellsInertOnAarch64 (scenario-auto-cpufreq-sddm-astronaut.nix) [0;32m✓ ok[0m
+  value: specialisationNames (scenario-auto-cpufreq-sddm-astronaut.nix) [0;32m✓ ok[0m
+  value: hostPlatformIsAarch64 (scenario-tlp-sddm-pixie.nix) [0;32m✓ ok[0m
+  value: x86OnlyPackageIsRejected (scenario-tlp-sddm-pixie.nix) [0;32m✓ ok[0m
+  value: shellsInertOnAarch64 (scenario-tlp-sddm-pixie.nix) [0;32m✓ ok[0m
+  value: specialisationNames (scenario-tlp-sddm-pixie.nix) [0;32m✓ ok[0m
+
+[2m──────────────────────────────────────────────────────────────────────[0m
+[0;32m[1mAll 18 checks passed.[0m
+[0;32m✓ passed[0m
+
+[2m══════════════════════════════════════════════════════════[0m
+[1m Results[0m
+[2m──────────────────────────────────────────────────────────[0m
+  [0;32m✓[0m  NixOS  · nixos-arch-compat
+[2m──────────────────────────────────────────────────────────[0m
+  Memory     RAM  min   9.4  avg  14.1  max  20.3 GB of 61
+  (system)   swap min   0.0  avg   0.0  max   0.0 GB of 15   [55 samples, 2 s apart]
+  Full logs: /home/krit/.local/state/nix-tests/20261213T124100-4852b50f
+  [0;32m[1mAll 1 tests passed.[0m
+[2m══════════════════════════════════════════════════════════[0m
+

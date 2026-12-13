@@ -14,6 +14,11 @@ delib.module {
       "--set"
       "SNACKS_SQLITE3_PATH"
       "${pkgs.sqlite.out}/lib/libsqlite3${pkgs.stdenv.hostPlatform.extensions.sharedLibrary}"
+      # same values as home.sessionVariables below, for nvim started outside a shell (launcher, neovide)
+      "--run"
+      ''export GOPATH="''${GOPATH:-''${XDG_DATA_HOME:-$HOME/.local/share}/go}"''
+      "--run"
+      ''export GOMODCACHE="''${GOMODCACHE:-''${XDG_CACHE_HOME:-$HOME/.cache}/go/mod}"''
     ];
 
     extraPackages = with pkgs; [
@@ -198,6 +203,9 @@ delib.module {
 
       home.sessionVariables = {
         NVIM_BASE16_THEME = myconfig.constants.theme.base16Theme;
+        # keep Go out of ~/go; GOBIN stays derived (GOPATH/bin)
+        GOPATH = "${dataDir}/go";
+        GOMODCACHE = "${cacheDir}/go/mod";
       };
 
       home.packages = with pkgs; [
