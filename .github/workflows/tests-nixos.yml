@@ -143,6 +143,10 @@ jobs:
         uses: DeterminateSystems/nix-installer-action@main
         with:
           flakehub: false
+          # TEMPORARY: v3.25.0 enables the `provenance` column in ValidPaths, which
+          # breaks cache-nix-action restore (issue nix-community/cache-nix-action#372).
+          # Remove when that is fixed upstream.
+          source-tag: v3.24.5
           extra-conf: |
             build-dir = /nix/build
             extra-platforms = aarch64-linux
