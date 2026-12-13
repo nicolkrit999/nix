@@ -81,6 +81,33 @@ delib.module {
     } // lib.optionalAttrs (moduleSystem != "darwin") {
       pipes = "${pipesCmd}/bin/pipes"; # Pipes animation, optional theme number N
     };
+  } // lib.optionalAttrs (moduleSystem != "darwin") {
+    # Weekly tldr cache refresh; Persistent catches up a missed run at next login/boot
+    systemd.user.services.tldr-update = {
+      Unit.Description = "Update the tldr page cache";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${lib.getExe' pkgs.tealdeer "tldr"} --update";
+      };
+    };
+    systemd.user.timers.tldr-update = {
+      Unit.Description = "Weekly tldr page cache refresh";
+      Timer = {
+        OnCalendar = "weekly";
+        Persistent = true;
+        RandomizedDelaySec = "1h";
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+  } // lib.optionalAttrs (moduleSystem == "darwin") {
+    launchd.agents.tldr-update = {
+      enable = true;
+      config = {
+        ProgramArguments = [ (lib.getExe' pkgs.tealdeer "tldr") "--update" ];
+        StartInterval = 604800; # 7 days
+        RunAtLoad = false;
+      };
+    };
   };
 
   darwin.ifEnabled =
