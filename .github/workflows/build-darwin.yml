@@ -426,8 +426,6 @@ jobs:
           #  - connected, yet 0 paths served while Cachix served some = attic
           #    is empty/stale for this closure or pulls silently do not work
           if [ -f watch.log ]; then
-            ATTIC_COPIES=$(grep -c "^copying path .* from 'http://nicol-nas" watch.log || true)
-            CACHIX_COPIES=$(grep -c "^copying path .* from 'https://krit-nixos.cachix.org" watch.log || true)
             ATTIC_WARNS=$(grep -c "unable to download 'http://nicol-nas" watch.log || true)
             # Nix prints one such line per RETRY ("retrying in N ms (attempt
             # 1/15)") and most recover on the first one (run 46848269998: 274
@@ -442,10 +440,8 @@ jobs:
               # The pre-warm notifier defines no note(); same guard as info below.
               if type note >/dev/null 2>&1; then note "Attic pull: $ATTIC_RETRIED request(s) timed out and were retried (all recovered unless a warning above says otherwise)"; fi
             fi
-            if [ "${{ steps.attic_up.outputs.status }}" = "ok" ] && [ "$ATTIC_COPIES" -eq 0 ] && [ "$CACHIX_COPIES" -gt 0 ]; then
-              MSG="Attic served 0 paths while Cachix served $CACHIX_COPIES - attic is missing them or pulls are not working"
-              if type info >/dev/null 2>&1; then info "$MSG"; else warn "$MSG"; fi
-            fi
+            # No "Attic served 0 paths" check: since 2026-12-13 Attic is pulled from AFTER
+            # cache.nixos.org and Cachix (priority 50), so 0 Attic copies is the normal case.
           fi
           if [ "${{ steps.attic_up.outputs.status }}" = "unreachable" ] || [ "${{ steps.attic_up.outputs.status }}" = "auth-failed" ]; then
             warn "Attic could not be used in this job (${{ steps.attic_up.outputs.status }}) - no pull from / push to the NAS cache; check the NAS, the tailnet policy and ATTIC_CI_TOKEN"

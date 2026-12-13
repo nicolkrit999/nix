@@ -311,8 +311,11 @@ CI configures the same six extra substituters the machines trust
 (`modules/nixos/toplevel/nix-nixos.nix`): hyprland, walker, claude-code,
 vicinae, catppuccin, kevinpita. Darwin gets only claude-code, catppuccin and
 kevinpita - the rest are Linux-only and each extra substituter costs a narinfo
-round-trip per path. Attic (`?priority=10`, ahead of all of these and of
-`cache.nixos.org` at 40) is added separately through `NIX_CONFIG` by
+round-trip per path. Attic (`?priority=50`, **behind** all of these and
+`cache.nixos.org` at 40, changed 2026-12-13: run 49053232770 pulled the 67 GiB
+desktop closure through the NAS uplink and hit the 150 min cap, the same commit
+took 13 min on develop; the push still stores the full closure, so only the
+pull order changed, and Attic still serves kernels and anything not public) is added separately through `NIX_CONFIG` by
 `attic-netrc-fix`, not through this block.
 
 ⚠️ This is **not** covered by `--accept-flake-config`. The builds never pass that
@@ -1943,9 +1946,10 @@ first, which a push-only token cannot do - it fails with `AccessError`).
   from the NAS cache that Nix gave up on raise a warn (a line without `retrying
   in`; retried timeouts are only a note - run 46848269998 had 274 retried
   narinfo timeouts, none given up, all through the DERP-relayed tailnet link
-  during the narinfo query storm), and "connected but attic served 0
-  paths while Cachix served some" raises an info (attic is empty/stale for that
-  closure or pulls silently fail). Jobs without a `watch.log` (flake-check, the
+  during the narinfo query storm). The old "connected but attic served 0
+  paths while Cachix served some" info was removed on 2026-12-13: Attic is now
+  pulled from after `cache.nixos.org` and Cachix (`priority=50`), so serving 0
+  paths is the normal case. Jobs without a `watch.log` (flake-check, the
   kernel legs) are not covered. atticd itself logs no requests (only errors), so there is no
   NAS-side record of pulls.
 - **The Attic netrc is rewritten by determinate-nixd - why `attic-netrc-fix`

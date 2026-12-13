@@ -16,5 +16,7 @@ Same trap when an option MOVES between modules (2026-10-28, 8b019d9f: docEditor/
 
 Follow-up trap (2026-12-11, f145bfd2): satisfying guest's `myconfig.home.hiddenHomes` by adding `modules/nixos/toplevel/home-nixos.nix` to a harness also pulls in its `home.always` read of `constants.homeStateVersion` (no default) -> "accessed but has no value defined" in CI. The harness host must then set `constants.homeStateVersion = "25.11"` (coffee: `shared/host-coffee.nix`).
 
+Recurrence (2026-12-13, 865ee760): guest/school `mime.mailClient = mkForce ""` -> only coffee broke (its `mime` sink listed just doc/sheet/slideEditor); arch-compat/spec-contract load real mime.nix and were fine. Any NEW mime role set in a spec needs the coffee sink extended.
+
 **Why:** harnesses don't use denix auto-discovery; grep `templates/tests` for `specializations/guest.nix` and check each also declares X.
 **How to apply:** the arch-compat runner ignores the worktree you run from unless `FLAKE_ROOT` is exported (scenario defaults to /home/krit/nix).

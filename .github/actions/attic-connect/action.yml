@@ -143,7 +143,12 @@ runs:
           echo "url=$ATTIC_URL"
           echo "status=ok"
           echo "conf<<EOF_ATTIC_CONF"
-          echo "extra-substituters = $ATTIC_URL/$CACHE?priority=10"
+          # 50 = AFTER cache.nixos.org (40) and the Cachix caches (41): public paths
+          # come from the fast public CDNs, Attic only serves what they lack
+          # (kernels, anything not public). Run 49053232770 spent 150 min
+          # pulling 67 GiB through the NAS uplink; the same commit took 13 min.
+          # The push still stores the full closure (--ignore-upstream-cache-filter).
+          echo "extra-substituters = $ATTIC_URL/$CACHE?priority=50"
           echo "extra-trusted-public-keys = $PUBKEY"
           echo "netrc-file = /etc/attic-ci-netrc"
           echo "connect-timeout = 15"

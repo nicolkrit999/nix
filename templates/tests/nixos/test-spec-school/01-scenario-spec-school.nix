@@ -415,7 +415,7 @@ let
   pkgDesktopIds = {
     ${c.myconfig.constants.terminal.name} = "${c.myconfig.constants.terminal.name}.desktop";
     ${c.myconfig.constants.browser} = "${c.myconfig.constants.browser}.desktop";
-    obs-studio = "com.obsproject.Studio.desktop";
+    ${lib.getName hm.programs.obs-studio.finalPackage} = "com.obsproject.Studio.desktop";
     localsend = "LocalSend.desktop";
     ${lib.getName sysPkgs.vscode} = "code.desktop";
     ${lib.getName sysPkgs.intellij-idea} = "intellij-idea.desktop";

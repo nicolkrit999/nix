@@ -122,7 +122,8 @@ runs:
         {
           echo "NIX_CONFIG<<EOF_ATTIC_NIXCONFIG"
           [ -n "${NIX_CONFIG:-}" ] && echo "$NIX_CONFIG"
-          echo "extra-substituters = $ATTIC_URL/$CACHE?priority=10"
+          # 50, behind cache.nixos.org (40) and Cachix (41); same value as attic-connect.
+          echo "extra-substituters = $ATTIC_URL/$CACHE?priority=50"
           echo "extra-trusted-public-keys = $PUBKEY"
           echo "EOF_ATTIC_NIXCONFIG"
         } >> "$GITHUB_ENV"
