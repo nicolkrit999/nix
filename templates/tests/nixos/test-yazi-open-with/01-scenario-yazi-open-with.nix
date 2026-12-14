@@ -26,7 +26,7 @@ let
 
   extraGo = { on = [ "g" "o" ]; run = "cd ~/opencloud"; desc = "Go ~/opencloud"; };
   goTwinSys = linuxSys.extendModules {
-    modules = [{ myconfig.krit.programs.yazi = { goToExclude = [ "n" "P" "m" ]; goToExtra = [ extraGo ]; }; }];
+    modules = [{ myconfig.krit.programs.yazi = { goToExclude = [ "n" "P" "M" ]; goToExtra = [ extraGo ]; }; }];
   };
 
   hmOf = sys: sys.config.home-manager.users.${sys.config.myconfig.constants.user};
@@ -102,16 +102,16 @@ let
   flakeDirOf = sys: sys.config.myconfig.constants.flakeDir;
   goDefaults = { flakeDir, trash, mounts }: [
     [ "c" "cd ~/.config" ]
-    [ "d" "cd ~/Downloads" ]
-    [ "D" "cd ~/Documents" ]
+    [ "D" "cd ~/Downloads" ]
+    [ "d" "cd ~/Documents" ]
     [ "n" "cd ~/${flakeDir}" ]
     [ "p" "cd ~/Pictures" ]
     [ "P" "cd ~/${flakeDir}/templates/krit/dev-environments" ]
     [ "v" "cd ~/Videos" ]
     [ "." "cd ~/dotfiles" ]
     [ "t" trash ]
-    [ "m" mounts ]
-    [ "M" "cd ~/momentary" ]
+    [ "M" mounts ]
+    [ "m" "cd ~/momentary" ]
   ];
   goLinux = sys: goDefaults { flakeDir = flakeDirOf sys; trash = "cd ~/.local/share/Trash/files"; mounts = "cd /mnt"; };
   goDarwin = sys: goDefaults { flakeDir = flakeDirOf sys; trash = "plugin trash"; mounts = "cd /Volumes"; };
@@ -164,7 +164,7 @@ let
     check-darwin-goto-chords-unchanged-by-default = check (goChords darwin.keymap == goDarwin darwinSys)
       "darwin g-chords with no exclusions/extras: ${show (goChords darwin.keymap)}";
     check-goto-exclude-and-extra-apply = check
-      (goChords goTwin.keymap == (lib.filter (c: !(builtins.elem (lib.head c) [ "n" "P" "m" ])) (goLinux linuxSys)) ++ [ [ "o" "cd ~/opencloud" ] ]
+      (goChords goTwin.keymap == (lib.filter (c: !(builtins.elem (lib.head c) [ "n" "P" "M" ])) (goLinux linuxSys)) ++ [ [ "o" "cd ~/opencloud" ] ]
         && nonGo goTwin.keymap == nonGo linux.keymap)
       "twin g-chords ${show (goChords goTwin.keymap)}; non-g keymap equal to the default: ${show (nonGo goTwin.keymap == nonGo linux.keymap)}";
     check-control-goto-twin-differs-from-default = check

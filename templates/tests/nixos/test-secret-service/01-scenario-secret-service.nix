@@ -170,7 +170,7 @@ let
         chk (portalKeysMissing == [ ]) "xdg.portal.config lacks keys for: ${toString portalKeysMissing}";
       "HM chromium and helium are pinned when enabled" =
         chk
-          ((!(hm.programs.chromium.enable or false) || (lib.elem flag (hm.programs.chromium.commandLineArgs or [ ]) || carries hm.programs.chromium.package))
+          ((!(hm.programs.chromium.enable or false) || carries hm.programs.chromium.package)
             && (!(hm.programs.helium.enable or false) || lib.elem flag (hm.programs.helium.extraFlags or [ ])))
           "HM chromium or helium lacks the flag";
       "portal config top-level keys are lowercase" =

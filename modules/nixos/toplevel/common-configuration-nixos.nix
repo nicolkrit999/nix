@@ -87,7 +87,7 @@ delib.module {
             killall
             libnotify # Used by most de/wm modules
             libsecret
-            seahorse
+            seahorse # keyring GUI (unlock/inspect/change password) and the SSH askpass below; GNOME re-adds it unless excluded
             sops
             tpm2-tss # Used for hosts that installed using disko with luks
 

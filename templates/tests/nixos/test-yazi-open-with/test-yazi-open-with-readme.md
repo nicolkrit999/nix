@@ -62,10 +62,10 @@ Controls: eval side, a planted `open-with` appended last or placed first, the ol
 | check-linux-catch-all-rule-last | the last rule is the `*` catch-all |
 | check-linux-every-used-opener-resolves | every name in any `use` is a defined opener |
 | check-linux-keymap-leaves-O-alone | mgr keymap is non-empty and no binding starts with `O` / `<S-o>` |
-| check-linux-goto-chords-unchanged-by-default | with no `goToExclude` / `goToExtra` the Linux `g` chords are exactly `gc gd gD gn gp gP gv g. gt gm gM`, in that order, with their literal `cd` commands (`gn` and `gP` derive from `constants.flakeDir`, `gt` is `cd ~/.local/share/Trash/files`, `gm` is `cd /mnt`) |
+| check-linux-goto-chords-unchanged-by-default | with no `goToExclude` / `goToExtra` the Linux `g` chords are exactly `gc gD gd gn gp gP gv g. gt gM gm`, in that order, with their literal `cd` commands (`gn` and `gP` derive from `constants.flakeDir`, `gt` is `cd ~/.local/share/Trash/files`, `gD` is `cd ~/Downloads`, `gd` is `cd ~/Documents`, `gM` is `cd /mnt`, `gm` is `cd ~/momentary`) |
 | check-standalone-home-goto-chords-unchanged-by-default | the standalone home (Linux) has the same default chords |
-| check-darwin-goto-chords-unchanged-by-default | Darwin has the same chords with `gt` = `plugin trash` and `gm` = `cd /Volumes` |
-| check-goto-exclude-and-extra-apply | a twin with `goToExclude = [ "n" "P" "m" ]` and one `goToExtra` chord (`go`) has the nine remaining defaults followed by the extra, and its non-`g` keymap is identical to the default one |
+| check-darwin-goto-chords-unchanged-by-default | Darwin has the same chords with `gt` = `plugin trash` and `gM` = `cd /Volumes` |
+| check-goto-exclude-and-extra-apply | a twin with `goToExclude = [ "n" "P" "M" ]` and one `goToExtra` chord (`go`) has the nine remaining defaults followed by the extra, and its non-`g` keymap is identical to the default one |
 | check-control-goto-twin-differs-from-default | the twin really differs from the default (11 vs 9 chords), so the unchanged-by-default checks can fail |
 | check-control-goto-extractor-flags-a-changed-run | the chord extractor reads a planted `gc` with another command and ignores non-`g` bindings |
 | check-standalone-home-has-open-with | standalone home (Linux): opener shape, use lists and the "Menu" title |

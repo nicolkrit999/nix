@@ -14,8 +14,6 @@ delib.module {
         { id = "ghmbeldphafepmbegfdlkpapadhbakde"; } # Proton pass
         { id = "icpgjfneehieebagbmdbhnlpiopdcmna"; } # New Tab Redirect (Custom URL)
       ];
-
-      commandLineArgs = [ "--password-store=gnome-libsecret" ];
     };
   };
 }

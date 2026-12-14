@@ -79,7 +79,7 @@ Fixtures (`02-scenario-fixture-browsers.nix`, evaluated once):
 | fixture: FHS-wrapped Electron apps are installed | claude-desktop and antigravity present when their modules are enabled |
 | fixture: FHS-wrapped Electron apps carry gnome-libsecret | both carry the flag |
 | control: unwrapped claude-desktop-fhs / antigravity | the raw packages are not matched by `carries` (two checks) |
-| fixture: HM chromium is pinned | `krit.programs.chromium` on: flag in `commandLineArgs` |
+| fixture: HM chromium is pinned | `krit.programs.chromium` on: its package (the overlay-pinned `pkgs.chromium`, no module `commandLineArgs`) carries the flag |
 | control: HM chromium without args | args forced empty and package unflagged: predicate rejects it |
 | fixture: HM helium is pinned | `krit.programs.helium` on: flag in `extraFlags` |
 | control: HM helium without extraFlags | flags forced empty: predicate rejects it |

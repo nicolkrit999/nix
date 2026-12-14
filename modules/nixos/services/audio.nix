@@ -1,4 +1,4 @@
-{ delib, pkgs, ... }:
+{ delib, ... }:
 delib.module {
   name = "services.audio";
 
@@ -64,6 +64,5 @@ delib.module {
         services.pipewire-pulse = notSystemUser;
         services.wireplumber = notSystemUser;
       };
-    environment.systemPackages = [ pkgs.wiremix ];
   };
 }

@@ -386,7 +386,6 @@ delib.host {
             port-killer
             power-profile
             process-manager
-            pulseaudio
             ssh
             supergenpass
             wifi-commander
@@ -431,7 +430,6 @@ delib.host {
           ];
           extraPackages = [
             pkgs.aria2 # Required by aria2-manager extension
-            pkgs.pulseaudio # pactl, required by the pulseaudio extension
           ];
         };
 

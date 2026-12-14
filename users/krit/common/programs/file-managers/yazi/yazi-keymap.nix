@@ -33,7 +33,7 @@ delib.module {
     goToExclude = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Second keys of the default `g` go-to bindings to drop (for example `m` removes `gm`).";
+      description = "Second keys of the default `g` go-to bindings to drop (for example `M` removes `gM`).";
     };
     goToExtra = lib.mkOption {
       type = lib.types.listOf lib.types.attrs;
@@ -57,7 +57,7 @@ delib.module {
         {
           on = [
             "g"
-            "d"
+            "D"
           ];
           run = "cd ~/Downloads";
           desc = "Go ~/Downloads";
@@ -65,7 +65,7 @@ delib.module {
         {
           on = [
             "g"
-            "D"
+            "d"
           ];
           run = "cd ~/Documents";
           desc = "Go ~/Documents";
@@ -121,7 +121,7 @@ delib.module {
         {
           on = [
             "g"
-            "m"
+            "M"
           ];
           run = if isDarwin then "cd /Volumes" else "cd /mnt";
           desc = "Go to the mountpoints";
@@ -129,7 +129,7 @@ delib.module {
         {
           on = [
             "g"
-            "M"
+            "m"
           ];
           run = "cd ~/momentary";
           desc = "Go to the momentary";

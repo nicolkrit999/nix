@@ -452,20 +452,20 @@ let
   goKeys = h: map (e: lib.elemAt (keyList e) 1) (goChords h);
   goRun = h: k: (lib.findFirst (e: lib.elemAt (keyList e) 1 == k) { run = null; } (goChords h)).run;
   sorted = lib.sort (a: b: a < b);
-  schoolGoKeys = [ "c" "d" "D" "p" "v" "." "t" "M" "o" "O" "P" "y" "T" "S" ];
-  droppedGoKeys = [ "n" "m" ];
-  keptGoKeys = [ "c" "d" "D" "p" "v" "." "t" "M" ];
+  schoolGoKeys = [ "c" "d" "D" "p" "v" "." "t" "m" "o" "O" "P" "y" "T" "S" ];
+  droppedGoKeys = [ "n" "M" ];
+  keptGoKeys = [ "c" "d" "D" "p" "v" "." "t" "m" ];
   flakeDir = c.myconfig.constants.flakeDir;
   goTargets = lib.filter (r: r != null) (map (k: goRun hm k) (goKeys hm));
 
   yaziChecks = [
-    [ "yazi go-to chords: the school set is exactly gc gd gD gp gv g. gt gM plus go gO gP gy gT gS" (chk (mgrKm hm != [ ] && sorted (goKeys hm) == sorted schoolGoKeys) "go-to keys: ${toString (sorted (goKeys hm))}") ]
-    [ "yazi go-to chords: gn and gm are gone and no go-to target mentions /mnt, ~/<flakeDir> or dev-environments" (chk (lib.all (k: !(lib.elem k (goKeys hm))) droppedGoKeys && goTargets != [ ] && lib.all (r: !(lib.hasInfix "/mnt" r) && !(lib.hasInfix "~/${flakeDir}" r) && !(lib.hasInfix "dev-environments" r)) goTargets) "go-to targets: ${toString goTargets}") ]
+    [ "yazi go-to chords: the school set is exactly gc gd gD gp gv g. gt gm plus go gO gP gy gT gS" (chk (mgrKm hm != [ ] && sorted (goKeys hm) == sorted schoolGoKeys) "go-to keys: ${toString (sorted (goKeys hm))}") ]
+    [ "yazi go-to chords: gn and gM are gone and no go-to target mentions /mnt, ~/<flakeDir> or dev-environments" (chk (lib.all (k: !(lib.elem k (goKeys hm))) droppedGoKeys && goTargets != [ ] && lib.all (r: !(lib.hasInfix "/mnt" r) && !(lib.hasInfix "~/${flakeDir}" r) && !(lib.hasInfix "dev-environments" r)) goTargets) "go-to targets: ${toString goTargets}") ]
     [ "yazi go-to chords: the added ones point at the school layout (gP ~/Projects, go ~/opencloud, gO ~/oneDrive, gy ~/Documents/year, gT ~/Templates, gS ~/Public)" (chk (goRun hm "P" == "cd ~/Projects" && goRun hm "o" == "cd ~/opencloud" && goRun hm "O" == "cd ~/oneDrive" && goRun hm "y" == "cd ~/Documents/year" && goRun hm "T" == "cd ~/Templates" && goRun hm "S" == "cd ~/Public") "runs: P=${toString (goRun hm "P")} o=${toString (goRun hm "o")} O=${toString (goRun hm "O")} y=${toString (goRun hm "y")} T=${toString (goRun hm "T")} S=${toString (goRun hm "S")}") ]
     [ "yazi go-to chords are consistent with the rest of the spec: opencloud and oneDrive are the mount parents, Documents/year is created, Projects/Templates/Public are xdg user dirs" (chk (lib.any (r: lib.hasPrefix "d ${home}/opencloud " r) c.systemd.tmpfiles.rules && m0.mountPoint == "${home}/oneDrive" && lib.hasInfix "\"$HOME/Documents/year/" createDirs && lib.hasInfix "XDG_PROJECTS_DIR=\"${home}/Projects\"" userDirsFile && lib.hasInfix "XDG_TEMPLATES_DIR=\"${home}/Templates\"" userDirsFile && lib.hasInfix "XDG_PUBLICSHARE_DIR=\"${home}/Public\"" userDirsFile) "targets are not backed by the spec: mount ${m0.mountPoint}, user-dirs ${userDirsFile}") ]
     [ "yazi go-to chords: the kept ones run the same command as in the base (exclusions do not alter the defaults)" (chk (lib.all (k: goRun hm k == goRun baseHm k && goRun hm k != null) keptGoKeys) "kept chords differ from the base: ${toString (lib.filter (k: goRun hm k != goRun baseHm k) keptGoKeys)}") ]
     [ "yazi go-to chords are unique in the final keymap (an extra never shadows a default)" (chk (lib.length (goKeys hm) == lib.length (lib.unique (goKeys hm))) "duplicate go-to keys: ${toString (goKeys hm)}") ]
-    [ "control: the base keymap still has gn, gm and a gP that points into dev-environments (the exclusions and the gP replacement bite)" (chk (lib.all (k: lib.elem k (goKeys baseHm)) [ "n" "m" "P" ] && lib.hasInfix "dev-environments" (goRun baseHm "P") && lib.hasInfix "~/${flakeDir}" (goRun baseHm "n")) "base go-to keys: ${toString (goKeys baseHm)}") ]
+    [ "control: the base keymap still has gn, gM and a gP that points into dev-environments (the exclusions and the gP replacement bite)" (chk (lib.all (k: lib.elem k (goKeys baseHm)) [ "n" "M" "P" ] && lib.hasInfix "dev-environments" (goRun baseHm "P") && lib.hasInfix "~/${flakeDir}" (goRun baseHm "n")) "base go-to keys: ${toString (goKeys baseHm)}") ]
   ];
 
   claudeChecks = [

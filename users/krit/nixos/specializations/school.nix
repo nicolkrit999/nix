@@ -471,9 +471,9 @@ delib.module {
             # The school workspace is the whole home: Calendar and Gmail stay enabled in every claude project below it.
             programs.claude-code-wrappers.connectorWorkspaces = [ "" ];
 
-            # Go-to keys: drop the ones whose target does not exist for krit-school (gn flake dir, gP dev-environments, gm /mnt), add the school layout.
+            # Go-to keys: drop the ones whose target does not exist for krit-school (gn flake dir, gP dev-environments, gM /mnt), add the school layout.
             programs.yazi = {
-              goToExclude = [ "n" "P" "m" ];
+              goToExclude = [ "n" "P" "M" ];
               goToExtra = [
                 { on = [ "g" "o" ]; run = "cd ~/opencloud"; desc = "Go ~/opencloud"; }
                 { on = [ "g" "O" ]; run = "cd ~/oneDrive"; desc = "Go ~/oneDrive"; }

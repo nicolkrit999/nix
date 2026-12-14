@@ -33,7 +33,7 @@ let
   fhsByInfix = s: lib.filter (p: has s (p.name or "")) fhsInstalled;
   fhsApps = [ "claude-desktop" "antigravity" ];
 
-  chromiumPinned = hm: hm.programs.chromium.enable && (lib.elem flag hm.programs.chromium.commandLineArgs || carries hm.programs.chromium.package);
+  chromiumPinned = hm: hm.programs.chromium.enable && carries hm.programs.chromium.package;
   heliumPinned = hm: hm.programs.helium.enable && lib.elem flag hm.programs.helium.extraFlags;
 in
 {
@@ -53,7 +53,7 @@ in
         chk (!(carries fhsHost.pkgs.claude-desktop-fhs)) "carries matched an unwrapped claude-desktop-fhs";
       "control: the unwrapped antigravity does not carry the flag" =
         chk (!(carries fhsHost.pkgs.google-antigravity-no-fhs)) "carries matched an unwrapped antigravity";
-      "fixture: HM chromium is pinned" = chk (chromiumPinned chromiumHm && lib.elem flag chromiumHm.programs.chromium.commandLineArgs) "HM chromium enabled but its module does not pin the flag";
+      "fixture: HM chromium is pinned" = chk (chromiumPinned chromiumHm) "HM chromium enabled but its package does not carry the flag (overlay pin missing)";
       "control: HM chromium without args is detected as unpinned" = chk (!(chromiumPinned chromiumUnpinned)) "unpinned chromium passed the predicate";
       "fixture: HM helium is pinned" = chk (heliumPinned heliumHm) "HM helium enabled but not pinned";
       "control: HM helium without extraFlags is detected as unpinned" = chk (!(heliumPinned heliumUnpinned)) "unpinned helium passed the predicate";

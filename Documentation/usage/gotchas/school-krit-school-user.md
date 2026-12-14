@@ -34,7 +34,7 @@ Packages: plain `google-chrome`, `vscode` and `intellij-idea` (no `-school` wrap
 
 ## Yazi go-to keys
 
-`krit.programs.yazi` has the options `goToExclude` (second keys of default `g` chords to drop) and `goToExtra` (chords appended after the defaults); the defaults leave the keymap unchanged. School drops `gn` (flake dir), `gm` (`/mnt`) and the old `gP` (dev-environments), and adds `gP` = `~/Projects`, `go` = `~/opencloud`, `gO` = `~/oneDrive`, `gy` = `~/Documents/year`, `gT` = `~/Templates`, `gS` = `~/Public`. `gc gd gD gp gv g. gt gM` are kept.
+`krit.programs.yazi` has the options `goToExclude` (second keys of default `g` chords to drop) and `goToExtra` (chords appended after the defaults); the defaults leave the keymap unchanged. School drops `gn` (flake dir), `gM` (`/mnt`) and the old `gP` (dev-environments), and adds `gP` = `~/Projects`, `go` = `~/opencloud`, `gO` = `~/oneDrive`, `gy` = `~/Documents/year`, `gT` = `~/Templates`, `gS` = `~/Public`. `gc gd gD gp gv g. gt gm` are kept (`gm` = `~/momentary`).
 
 ## Zen on a fresh profile
 
