@@ -106,12 +106,14 @@ delib.module {
         exec ${lib.getExe picker} mirror "$@"
       '';
 
+      icon = pkgs.runCommand "monitor-picker.svg" { } "cp ${pkgs.papirus-icon-theme}/share/icons/Papirus/64x64/apps/preferences-desktop-display.svg $out";
+
       desktopItem = pkgs.makeDesktopItem {
         name = "monitor-picker";
         desktopName = "Monitor Setup";
         comment = "Arrange, mirror or disable monitors";
         exec = "${lib.getExe picker} open";
-        icon = "preferences-desktop-display";
+        icon = "${icon}";
         categories = [ "Settings" "HardwareSettings" ];
       };
     in

@@ -29,6 +29,7 @@ let
       platforms = lib.platforms.linux;
     };
   };
+  defaultIcon = pkgs.runCommand "usb-mirror.svg" { } "cp ${pkgs.papirus-icon-theme}/share/icons/Papirus/64x64/devices/smartphone.svg $out";
 in
 delib.module {
   name = "programs.usbMirror";
@@ -101,7 +102,11 @@ delib.module {
     lockdownDir = delib.strOption "/var/lib/lockdown";
     desktopName = delib.strOption "USB Mirror";
     desktopComment = delib.strOption "Mirror an iPhone/iPad connected over USB (view-only)";
-    desktopIcon = delib.strOption "video-display";
+    desktopIcon = lib.mkOption {
+      type = lib.types.str;
+      default = "${defaultIcon}";
+      description = "Icon name or absolute path; the default is a bundled SVG so no icon theme is needed.";
+    };
     desktopCategories = delib.listOfOption lib.types.str [ "AudioVideo" "Video" ];
   };
 

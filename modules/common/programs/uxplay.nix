@@ -55,6 +55,9 @@ delib.module {
       # launcher starts (no terminal) still show it.
       notifyPin = cfg.pinEnable && !pinFromFile;
 
+      # Absolute path: works without any icon theme providing the name.
+      icon = pkgs.runCommand "uxplay-mirror.svg" { } "cp ${pkgs.papirus-icon-theme}/share/icons/Papirus/64x64/devices/video-display.svg $out";
+
       # Not "uxplay": collides with pkgs.uxplay in home.packages.
       uxplay-mirror = pkgs.writeShellApplication {
         name = "uxplay-mirror";
@@ -87,7 +90,7 @@ delib.module {
           name = "UxPlay Mirror";
           comment = "AirPlay screen mirroring receiver for iPhone/iPad";
           exec = "uxplay-mirror";
-          icon = "video-display";
+          icon = "${icon}";
           terminal = false;
           categories = [ "AudioVideo" "Video" "Network" ];
         };
