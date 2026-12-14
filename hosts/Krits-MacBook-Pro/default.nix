@@ -63,15 +63,15 @@ delib.host {
         direnv.enable = true;
         eza.enable = true;
         fastfetch.enable = true;
-        statix.enable = true;
+        statix.enable = false;
         comma.enable = true;
         git.enable = true;
         lazygit.enable = true;
         starship.enable = true;
         tmux.enable = true;
         fzf.enable = true;
-        fzf.nix-search-tv.enable = true;
-        television.enable = true;
+        fzf.nix-search-tv.enable = false;
+        television.enable = false;
         zoxide.enable = true;
         nix-alias-browser.enable = true;
         headroom.enable = false;
@@ -132,7 +132,7 @@ delib.host {
         gcd = "30d";
         gcn = "10";
       };
-      nix-sweeps.enable = true;
+      nix-sweeps.enable = false;
 
       home-packages.enable = true;
 
@@ -151,11 +151,10 @@ delib.host {
           direnv.enable = false;
           discord.enable = true;
           neovim.enable = true;
-          # Disabled: see the constants.browser note above.
           firefox.enable = false;
           librewolf.enable = false;
           yazi.enable = false;
-          proton-cli.enable = true;
+          proton-cli.enable = false;
           ranger.enable = false;
           shell-aliases.enable = true;
           claude-code-personal.enable = true;
