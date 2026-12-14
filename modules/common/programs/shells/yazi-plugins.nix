@@ -20,6 +20,13 @@ delib.module {
       enable = true;
       plugins = {
         starship.enable = true;
+        full-border.enable = true;
+        git.enable = true;
+        chmod = {
+          enable = true;
+          # plugins submenu ('u'), see yazi-keymap.nix; 'um' is unused there
+          keys.mod.on = [ "u" "m" ];
+        };
         jump-to-char = {
           enable = true;
           keys.toggle.on = [ "F" ];

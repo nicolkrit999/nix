@@ -271,32 +271,12 @@ delib.module {
             hash = "sha256-oTISgTkX2RjAN5CYiK/YRaXKd5+/9fGobxtMsOR1Vqg=";
           };
 
-          # nurl https://github.com/ndtoan96/ouch.yazi v0.7.2
-          ouch = pkgs.fetchFromGitHub {
-            owner = "ndtoan96";
-            repo = "ouch.yazi";
-            tag = "v0.7.2";
-            hash = "sha256-t1kUo4+YODeTG9d5Yq/vxElcmRHIebC5TRv+uDGG88c=";
-          };
-
-          # nurl https://github.com/uhs-robert/recycle-bin.yazi v1.1.1
-          recycle-bin = pkgs.fetchFromGitHub {
-            owner = "uhs-robert";
-            repo = "recycle-bin.yazi";
-            tag = "v1.1.1";
-            hash = "sha256-ghmjM4jmXNC4+P2sl70UhI+8Vv5k3PZV7AwV7iBj1I4=";
-          };
-
-          # mkDefault: yazi-plugins.nix (nix-yazi-plugins) also defines it when enabled
+          # nixpkgs packages (follow flake.lock, not pinned here).
+          # mkDefault: yazi-plugins.nix (nix-yazi-plugins) also defines some when enabled
+          ouch = lib.mkDefault pkgs.yaziPlugins.ouch;
+          recycle-bin = lib.mkDefault pkgs.yaziPlugins.recycle-bin;
           relative-motions = lib.mkDefault pkgs.yaziPlugins.relative-motions;
-
-          # nurl https://github.com/AnirudhG07/rich-preview.yazi 02597c4a129a36e3ab013b1fd052cf0f555d5490
-          rich-preview = pkgs.fetchFromGitHub {
-            owner = "AnirudhG07";
-            repo = "rich-preview.yazi";
-            rev = "02597c4a129a36e3ab013b1fd052cf0f555d5490";
-            hash = "sha256-8QfBzKyNmKFxwtOmhhpnxUZBRmrN3mPWV/n/0MZlsYo=";
-          };
+          rich-preview = lib.mkDefault pkgs.yaziPlugins.rich-preview;
 
           smart-remove = pkgs.writeTextDir "main.lua" ''
             local M = {}

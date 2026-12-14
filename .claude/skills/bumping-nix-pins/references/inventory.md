@@ -39,8 +39,8 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 - `version` + 2 hashes (linux-x64, darwin-arm64) from `https://proton.me/download/drive/cli/<ver>/<plat>/proton-drive`. Darwin hash is prefetch-only. Newest version: `https://proton.me/download/drive/cli/version.json` (see `recipes.md`). When this was recorded the repo was on 0.4.4 and upstream stable was 0.9.0.
 
 ### I - yazi plugins (`users/krit/common/programs/file-managers/yazi/yazi.nix`)
-- faster-piper.yazi (alberti42), ouch.yazi (ndtoan96), recycle-bin.yazi (uhs-robert): tag + hash; rich-preview.yazi (AnirudhG07): rev (latest tag else HEAD) + hash.
-- Update the `# nurl ... <version>` comment above each. faster-piper needs Yazi >= the assertion value in the same file: check the plugin's stated minimum and report if it rose above the packaged yazi. Previewer rules in the same file depend on the plugin CLI: report any breaking change.
+- faster-piper.yazi (alberti42): tag + hash (the only hand-pinned yazi plugin; not in nixpkgs/nix-yazi-plugins). ouch, recycle-bin, rich-preview, relative-motions, chmod, full-border, git come from nixpkgs `yaziPlugins` / nix-yazi-plugins (follow flake.lock): NOT pins, do not add them here.
+- Update the `# nurl ... <version>` comment above it. faster-piper needs Yazi >= the assertion value in the same file: check the plugin's stated minimum and report if it rose above the packaged yazi. Previewer rules in the same file depend on the plugin CLI: report any breaking change.
 
 ### J - ranger plugins (`users/krit/common/programs/file-managers/ranger.nix`)
 - ranger-archives (maximtrp), ranger-devicons2 (cdump), ranger_tmux (joouha), ranger_udisk_menu (SL-RU), ranger-fzf-marks (laggardkernel): rev + hash each: latest tag only if it is NEWER than the pinned rev, else HEAD (ranger_tmux and ranger-fzf-marks: newest tag is older than the pinned HEAD, keep HEAD, never downgrade). The embedded `commands.py` imports udisk_menu and fzf-marks (`fzm`): sanity check names still exist.
