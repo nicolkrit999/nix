@@ -21,6 +21,7 @@ delib.module {
       elisa
       gwenview
       khelpcenter
+      krdp # remote desktop server, not used
       konsole
       okular
       oxygen

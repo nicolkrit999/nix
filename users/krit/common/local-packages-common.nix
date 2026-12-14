@@ -46,6 +46,9 @@ delib.module {
       # gnome-calendar and gnome-contacts keep their data in Evolution Data Server, which is only registered outside GNOME when this is on
       services.gnome.evolution-data-server.enable = true;
 
+      # gnome-disks talks to udisks2; GNOME and Plasma enable it themselves, COSMIC and window-manager-only hosts would not
+      services.udisks2.enable = true;
+
       users.users.${myconfig.constants.user}.packages = sharedPackages ++ (with pkgs; [
         # Desktop applications
         censor # PDF document redaction for the GNOME desktop
@@ -55,11 +58,13 @@ delib.module {
         gnome-calculator # Simple calculator with scientific mode and unit conversion (`5 km in miles`)
         gnome-calendar # Calendar: .ics import/export, URL/webcal subscriptions
         gnome-contacts # Address book
+        gnome-disk-utility # Partition, format and SMART (udisks2 GUI); the desktops' own disk tools are excluded
         google-chrome # Freeware web browser developed by Google
         gramps # Genealogy software
         jellyfin-desktop # Jellyfin media player client
         libreoffice-qt # Open source microsoft office alternative
         lufus # A rufus clone written in py and designed to work with linux
+        mission-center # System monitor (CPU/RAM/disk/network/GPU per process); the GNOME and COSMIC monitors are excluded, Plasma's cannot be
         pear-desktop # YouTube Music desktop client (Electron; adblock, media keys, scrobbling plugins)
         proton-pass # Password manager by Proton
         proton-pass-cli # Command-line interface for managing your Proton Pass vaults, items, and secrets

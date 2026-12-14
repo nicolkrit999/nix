@@ -25,6 +25,9 @@ delib.module {
         cosmic-player
         cosmic-store
         cosmic-term
+        cosmic-viewer # image viewer role comes from mime.nix
+        cosmic-reader # PDF viewer role comes from mime.nix
+        cosmic-monitor # system monitor comes from local-packages-common.nix
       ];
 
       systemPackages = lib.optionals config.stylix.enable (
