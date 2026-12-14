@@ -130,6 +130,8 @@ let
     "proton-pass.desktop"
     "actual.desktop"
     "io.github.tobagin.karere.desktop"
+    "com.anthropic.Claude.desktop"
+    "vikunja-desktop.desktop"
   ];
 in
 
