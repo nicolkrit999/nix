@@ -43,17 +43,24 @@ delib.module {
       # Ventoy: precompiled blobs, insecure pin (nixpkgs#404663); update on bump, drop when knownVulnerabilities clears
       nixpkgs.config.permittedInsecurePackages = [ "ventoy-qt5-1.1.18" ];
 
+      # gnome-calendar and gnome-contacts keep their data in Evolution Data Server, which is only registered outside GNOME when this is on
+      services.gnome.evolution-data-server.enable = true;
+
       users.users.${myconfig.constants.user}.packages = sharedPackages ++ (with pkgs; [
         # Desktop applications
         censor # PDF document redaction for the GNOME desktop
         czkawka # Find duplicates, empty folders, similar images etc.
         drawio # Diagramming application
         gearlever # Manager for AppImages
+        gnome-calculator # Simple calculator with scientific mode and unit conversion (`5 km in miles`)
+        gnome-calendar # Calendar: .ics import/export, URL/webcal subscriptions
+        gnome-contacts # Address book
         google-chrome # Freeware web browser developed by Google
         gramps # Genealogy software
         jellyfin-desktop # Jellyfin media player client
         libreoffice-qt # Open source microsoft office alternative
         lufus # A rufus clone written in py and designed to work with linux
+        pear-desktop # YouTube Music desktop client (Electron; adblock, media keys, scrobbling plugins)
         proton-pass # Password manager by Proton
         proton-pass-cli # Command-line interface for managing your Proton Pass vaults, items, and secrets
         saber # Cross-platform open-source app built for handwriting

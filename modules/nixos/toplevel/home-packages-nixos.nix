@@ -63,7 +63,8 @@ delib.module {
             in
             lib.optional (pkg != null && !isProgramEnabled name) pkg)
           (lib.attrValues roles)
-        ++ [ pkgs.cliphist ];
+        # clipboard history: Vicinae provides it when enabled, so cliphist is only the fallback for hosts without Vicinae
+        ++ lib.optional (!(myconfig.programs.vicinae.enable or false)) pkgs.cliphist;
 
       warnings = lib.concatLists (lib.mapAttrsToList
         (role: name:

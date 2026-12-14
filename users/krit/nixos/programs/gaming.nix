@@ -222,7 +222,6 @@ delib.module {
         winetricks
         lutris
         heroic
-        bottles
         mangohud
         goverlay
         vulkan-tools

@@ -479,6 +479,7 @@ delib.host {
               "^(chrome-.*\\..*)$"
               "(?i)spotify"
               "^(sidra)$"
+              "^(com\\.github\\.th-ch\\.youtube-music)$"
             ]
             ++ workspaceRules (silent appWorkspaces.terminal) [
               "^(${myTerminal})$"
@@ -504,7 +505,6 @@ delib.host {
               "^(gamescope)$"
               "^(net\\.lutris\\.Lutris)$"
               "^(heroic)$"
-              "^(com\\.usebottles\\.bottles)$"
               "^(org\\.prismlauncher\\.PrismLauncher)$"
               "^(goverlay)$"
             ]

@@ -241,9 +241,6 @@ delib.module {
         brightnessctl
         grimblast
         hyprpicker
-        imv
-        kdePackages.gwenview
-        mpv
         mpvpaper
         pavucontrol
         playerctl

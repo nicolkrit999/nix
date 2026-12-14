@@ -34,12 +34,6 @@ delib.module {
         sha256 = "8igmt9medFu9pU3EIcLC8IY3OyAMXn97QExNecPfaOI=";
       };
 
-      # Youtube music
-      youtubeMusicIcon = pkgs.fetchurl {
-        url = "https://upload.wikimedia.org/wikipedia/commons/6/6a/Youtube_Music_icon.svg";
-        sha256 = "02wdzksr3viwys3rzz9b10p2fl9vra2izxfnjswpc8b8nzwskyrb";
-      };
-
       # Twitch
       twitchIcon = pkgs.fetchurl {
         url = "https://upload.wikimedia.org/wikipedia/commons/d/d3/Twitch_Glitch_Logo_Purple.svg";
@@ -54,9 +48,6 @@ delib.module {
         (makeChromePwa "YouTube" "https://www.youtube.com" "${
           youtubeIcon
         }" "chrome-www.youtube.com__-Default")
-        (makeChromePwa "YouTube Music" "https://music.youtube.com/" "${
-          youtubeMusicIcon
-        }" "chrome-music.youtube.com__-Default")
         (makeChromePwa "Twitch" "https://www.twitch.tv/" "${twitchIcon}" "chrome-www.twitch.tv__-Default")
 
         # Self-Hosted / Home Lab

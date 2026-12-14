@@ -95,10 +95,7 @@ delib.module {
             gtk3
             qt5.qtwayland
             kdePackages.qtwayland
-          ]
-          ++ (with pkgs.kdePackages; [
-            gwenview # Default image viewer as defined in mime.nix
-          ]);
+          ];
 
         extraInit = ''
           if [ -z "$SSH_AUTH_SOCK" ] && [ -n "$XDG_RUNTIME_DIR" ]; then

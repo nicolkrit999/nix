@@ -51,6 +51,7 @@ let
       whatsapp-electron = wrap prev.whatsapp-electron;
       github-desktop = wrap prev.github-desktop;
       insomnia = wrap prev.insomnia;
+      pear-desktop = wrap prev.pear-desktop;
     };
 in
 delib.module {

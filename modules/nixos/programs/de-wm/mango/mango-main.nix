@@ -74,9 +74,7 @@ delib.module {
         brightnessctl
         grim
         hyprpicker
-        imv
         libnotify
-        mpv
         mpvpaper
         pavucontrol
         playerctl

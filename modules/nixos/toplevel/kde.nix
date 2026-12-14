@@ -13,17 +13,21 @@ delib.module {
     # file-capability wrapper would make the binary AT_SECURE (loader strips LD_*, breaks flatpak apps); reason inferred from b1b0fffa, not confirmed
     security.wrappers.kwin_wayland.capabilities = lib.mkForce "";
 
+    # ark, gwenview and okular are role defaults of the mime module (archiveManager, imageViewer, pdfViewer): mime installs
+    # whichever app a host picks per role, so Plasma must not install them on top
     environment.plasma6.excludePackages = with pkgs.kdePackages; [
+      ark
       discover
       elisa
+      gwenview
       khelpcenter
       konsole
       okular
       oxygen
     ];
 
-    # merkuro is installed by programs.kde-pim (plasma6 enables it), not by the plasma6 optional list, so excludePackages cannot remove it
-    programs.kde-pim.merkuro = false;
+    # plasma6 enables kde-pim via mkDefault and excludePackages cannot remove it; calendar/contacts come from gnome-calendar/gnome-contacts (local-packages-common.nix), mail from MailCraft
+    programs.kde-pim.enable = false;
 
     # kwallet pieces cannot be excluded from plasma6: see Documentation/usage/gotchas/secret-service-single-provider.md
     systemd.user.services.plasma-kwallet-pam.enable = false;
