@@ -20,6 +20,7 @@ let
 
   desktop = flake.nixosConfigurations.nixos-desktop;
   laptop = flake.nixosConfigurations.nixos-laptop;
+  desktopT = twin { myconfig.programs.cosmic.pinnedApps = mk desktop.config.myconfig.programs.cosmic.pinnedApps; };
 
   cosmicOf = t: (fx.hmOf t).wayland.desktopManager.cosmic;
   panelsOf = t: (cosmicOf t).panels;
@@ -206,10 +207,10 @@ in
       );
     "pinned: pinnedApps defaults to an empty list" =
       if plain.config.myconfig.programs.cosmic.pinnedApps == [ ] then ok else "FAIL: default not empty";
-    "pinned: real desktop favorites derive from its pinnedApps (same list as gnome and kde)" =
+    "pinned: real desktop pinnedApps on a fixture host: favorites derive from its pinnedApps (same list as gnome and kde)" =
       let
         c = desktop.config.myconfig.programs;
-        f = favoritesOf { config = desktop.config; };
+        f = favoritesOf desktopT;
       in
       failIf (
         lib.optional (c.cosmic.pinnedApps == [ ]) "desktop cosmic pinnedApps empty"
@@ -220,8 +221,8 @@ in
     "pinned: real laptop declares the same pinnedApps (cosmic off there)" =
       let c = laptop.config.myconfig.programs; in
       if c.cosmic.pinnedApps != [ ] && c.cosmic.pinnedApps == c.gnome.pinnedApps then ok else "FAIL: laptop cosmic pinnedApps ${builtins.toJSON c.cosmic.pinnedApps}";
-    "panels: real desktop emits Panel and Dock" =
-      let ns = map (x: x.name) (panelsOf { config = desktop.config; }); in
+    "panels: real desktop pinnedApps on a fixture host still emits Panel and Dock" =
+      let ns = map (x: x.name) (panelsOf desktopT); in
       if ns == [ "Panel" "Dock" ] then ok else "FAIL: ${builtins.toJSON ns}";
     "panels: cosmic off emits no panels, no panel files, no app list, no restart" =
       failIf (

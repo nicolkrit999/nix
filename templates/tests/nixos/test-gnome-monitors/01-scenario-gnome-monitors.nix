@@ -122,7 +122,7 @@ let
 
   count = needle: s: builtins.length (lib.splitString needle s) - 1;
 
-  desktop = flake.nixosConfigurations.nixos-desktop;
+  desktop = flake.nixosConfigurations.nixos-desktop.extendModules { modules = [{ myconfig.programs.gnome.enable = mk true; }]; };
   dm = desktop.config.myconfig.programs.gnome.monitors;
   dOut = n: lib.findFirst (m: m.output == n) null dm;
   dXml = xmlOf desktop;

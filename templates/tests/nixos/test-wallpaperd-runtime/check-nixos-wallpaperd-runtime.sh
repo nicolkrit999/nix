@@ -396,26 +396,42 @@ mango_config_values() {
   echo ""
   echo -e "${BOLD}--- mango config values reach mango intact ---${NC}"
   WM=mango FB=config
-  local flake="$DIR/../../../.."
+  local flake
+  flake=$(cd "$DIR/../../../.." && pwd)
   local json
-  json=$(nix eval --json "$flake#nixosConfigurations" --apply '
-    cs: builtins.mapAttrs (_: c:
-      builtins.mapAttrs (_: u:
-        let m = u.wayland.windowManager.mango or { enable = false; }; in
-        if m.enable && builtins.isAttrs m.settings then
+  json=$(FLAKE_ROOT="$flake" nix eval --json --impure --expr '
+    let
+      flake = builtins.getFlake "path:${builtins.getEnv "FLAKE_ROOT"}";
+      fx = import (builtins.getEnv "FLAKE_ROOT" + "/templates/tests/lib/fixture-host.nix") flake;
+      lib = flake.inputs.nixpkgs.lib;
+      sha = "0w7699lvxsvflxzb0xzml3cph6fgnl8pn707822jrdsh8h8lnpxa";
+      mkHost = ws: fx.mkNixos [{
+        myconfig.programs.mango.enable = lib.mkForce true;
+        myconfig.constants.wallpapers = lib.mkForce ws;
+      }];
+      hosts = {
+        mango-image = mkHost [{ targetMonitor = "*"; wallpaperURL = "https://example.invalid/a.jpg"; wallpaperSHA256 = sha; }];
+        mango-video = mkHost [
+          { targetMonitor = "DP-1"; wallpaperURL = "https://example.invalid/a.jpg"; wallpaperSHA256 = sha; }
+          { targetMonitor = "DP-2"; videoURL = "https://example.invalid/v.mp4"; videoSHA256 = sha; }
+          { targetMonitor = "*"; videoURL = "https://example.invalid/w.mp4"; videoSHA256 = sha; }
+        ];
+      };
+    in
+    builtins.mapAttrs (_: c:
+      let m = (fx.hmOf c).wayland.windowManager.mango; in
+      { fixture = if m.enable && builtins.isAttrs m.settings then
           builtins.mapAttrs (_: v:
             if builtins.isList v then builtins.filter builtins.isString v
             else if builtins.isString v then [ v ]
             else [ ]) m.settings
-        else { })
-        (c.config.home-manager.users or { }))
-      cs' 2>"$WORK/eval.err")
+        else { }; }) hosts' 2>"$WORK/eval.err")
   if [[ -z $json ]]; then
-    check "mango settings of every host evaluate" false
+    check "mango settings of the fixture hosts evaluate" false
     sed 's/^/    /' "$WORK/eval.err" | tail -5
     return
   fi
-  check "at least one host enables mango" test "$(jq '[.[][] | select(length > 0)] | length' <<<"$json")" -gt 0
+  check "the fixture hosts enable mango" test "$(jq '[.[][] | select(length > 0)] | length' <<<"$json")" -gt 0
   check "the wallpaperd launcher script is a whole mango exec_once command" test "$(jq '[.[][].exec_once // [] | .[] | select(test("mango-wallpaperd-start$"))] | length' <<<"$json")" -gt 0
 
   local ctl="sh -c 'exec wallpaperd --wm mango DP-1=image:/a DP-2=video:/b *=video:/$(printf 'c%.0s' $(seq 300))'"

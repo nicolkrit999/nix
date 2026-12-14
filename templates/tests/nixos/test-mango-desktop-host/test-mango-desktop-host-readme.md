@@ -1,6 +1,6 @@
 # test-mango-desktop-host
 
-Evaluates the real `nixos-desktop` host (not a fake one) and asserts its mango settings, its hypridle DPMS strings, that the generated mango config parses silently, and how the `mango-dpms` script behaves at runtime.
+Evaluates a from-scratch fixture host (`template-host-minimal` with mango on and desktop-like monitors, layouts, scratch binds and tags:0 rules, so it does not depend on what `nixos-desktop` enables) and asserts its mango settings, its hypridle DPMS strings, that the generated mango config parses silently, and how the `mango-dpms` script behaves at runtime.
 
 ## Run
 
@@ -22,7 +22,7 @@ bash check-nixos-mango-desktop-host.sh
 
 ## How it works
 
-`01-scenario-mango-desktop-host.nix` reads `nixosConfigurations.nixos-desktop` (home-manager user `krit`): `wayland.windowManager.mango.settings` and `services.hypridle.settings`. Each `check-*` attribute is `"ok"` or `"FAIL: <detail>"`; the script runs `nix eval --raw --impure` per attribute.
+`01-scenario-mango-desktop-host.nix` reads a `template-host-minimal` fixture with `myconfig.programs.mango` enabled (home-manager user `krit`): `wayland.windowManager.mango.settings` and `services.hypridle.settings`. Each `check-*` attribute is `"ok"` or `"FAIL: <detail>"`; the script runs `nix eval --raw --impure` per attribute.
 
 The script also builds the mango `config.conf` and runs `mango -c <conf> -p`, requiring exit 0 and empty stdout and stderr (the exit code alone is unreliable: it is 0 even with keybind conflicts).
 The mango package is built explicitly together with the config (`nix build "$confdrv^out" "$pkgdrv^out"`, via the `mango-package-drv` scenario attribute): `config.conf` does not reference the package, so building it alone left the binary unrealised on a fresh runner (it only passed on hosts already running mango). A build failure prints the `nix build` error text.

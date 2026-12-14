@@ -134,6 +134,7 @@ delib.module {
         xserver.xkb = {
           layout = myconfig.constants.keyboardLayout;
           variant = myconfig.constants.keyboardVariant;
+          options = myconfig.constants.keyboardOptions;
         };
 
         openssh = {

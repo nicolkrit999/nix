@@ -212,7 +212,7 @@ let
     {
       "control: guest spec declares guest user (specs are separate evals)" = yes "guest spec missing" (has "guest");
     }
-    // specChecks // guestChecks // stChecks // (lib.optionalAttrs (has "entertainment") entChecks);
+    // specChecks // guestChecks // (lib.optionalAttrs (has "secure-travel") stChecks) // (lib.optionalAttrs (has "entertainment") entChecks);
 
   safe = v: let t = builtins.tryEval (builtins.deepSeq v v); in if t.success then t.value else "FAIL: eval error";
 in

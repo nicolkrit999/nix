@@ -3,17 +3,43 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  hmOf = c: c.home-manager.users.krit;
-  desktop = flake.nixosConfigurations.nixos-desktop;
-  laptop = flake.nixosConfigurations.nixos-laptop;
-  noMonitors = desktop.extendModules {
-    modules = [{ myconfig.programs.mango.monitors = lib.mkForce [ ]; }];
+  fx = import ../../lib/fixture-host.nix flake;
+  hmOf = c: c.home-manager.users.${c.myconfig.constants.user};
+  mk = lib.mkForce;
+
+  wmsOn = {
+    myconfig.programs.hyprland.enable = mk true;
+    myconfig.programs.niri.enable = mk true;
+    myconfig.programs.mango.enable = mk true;
   };
+  widgetsOn = {
+    myconfig.services.swaync.enable = mk true;
+    myconfig.services.coffee.enable = mk true;
+    myconfig.services.airplane.enable = mk true;
+  };
+  layout = { us = "EN"; ch = "CH"; };
+  options = {
+    myconfig.programs.waybar-hyprland = {
+      waybarLayout = mk layout;
+      keyboardName = mk "test-keyboard";
+      waybarWorkspaceIcons = mk { "1" = "a"; "2" = "b"; };
+    };
+    myconfig.programs.waybar-niri.waybarLayout = mk layout;
+    myconfig.programs.mango.monitors = mk [
+      "name:^DP-1$,width:3840,height:2160,refresh:240,x:1440,y:560,scale:1.5"
+      "name:^DP-2$,width:3840,height:2160,refresh:144,x:0,y:0,scale:1.5,rr:1"
+    ];
+  };
+  full = fx.mkNixos [ wmsOn widgetsOn options ];
+  bare = fx.mkNixos [ wmsOn options ];
+  noMango = fx.mkNixos [ wmsOn options { myconfig.programs.mango.enable = lib.mkOverride 10 false; } ];
+  noMonitors = fx.mkNixos [ wmsOn widgetsOn options { myconfig.programs.mango.monitors = lib.mkOverride 10 [ ]; } ];
 
   variants = {
-    nixos-desktop = desktop.config;
-    nixos-laptop = laptop.config;
-    desktop-mango-no-monitors = noMonitors.config;
+    fixture-full = full.config;
+    fixture-bare = bare.config;
+    fixture-no-mango = noMango.config;
+    fixture-mango-no-monitors = noMonitors.config;
   };
 
   has = lib.hasInfix;
@@ -218,8 +244,8 @@ let
     "undefined-module detector bites" = chk (undefinedModules { modules-left = [ "custom/x" ]; } == [ "custom/x" ]) "detector missed an undefined module";
     "undefined-module detector accepts complete bar" = chk (undefinedModules { modules-left = [ "custom/x" ]; "custom/x" = { }; } == [ ]) "detector flagged a complete bar";
     "snippet collector finds exec and on-click" = chk (lib.attrNames (snippetsOf "p" [{ "custom/a" = { exec = "x"; on-click = "y"; format = "z"; }; }]) == [ "p/bar0/custom/a.exec" "p/bar0/custom/a.on-click" ]) "collector mismatch";
-    "variant without monitors has no mango monitors" = chk (noMonitors.config.myconfig.programs.mango.monitors == [ ] && desktop.config.myconfig.programs.mango.monitors != [ ]) "no-monitors variant not effective";
-    "layout override fixture is non-empty" = chk (desktop.config.myconfig.programs.waybar-hyprland.waybarLayout != { } && desktop.config.myconfig.programs.waybar-niri.waybarLayout != { }) "waybarLayout empty on desktop, override check would be vacuous";
+    "variant without monitors has no mango monitors" = chk (noMonitors.config.myconfig.programs.mango.monitors == [ ] && full.config.myconfig.programs.mango.monitors != [ ]) "no-monitors variant not effective";
+    "layout override fixture is non-empty" = chk (full.config.myconfig.programs.waybar-hyprland.waybarLayout != { } && full.config.myconfig.programs.waybar-niri.waybarLayout != { }) "waybarLayout empty on the fixture, override check would be vacuous";
   };
 in
 {

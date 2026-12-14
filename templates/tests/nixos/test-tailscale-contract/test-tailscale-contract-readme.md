@@ -18,7 +18,7 @@ bash check-nixos-tailscale-contract.sh
 
 ## How it works
 
-`01-scenario-tailscale-contract.nix` evaluates the real flake (`nixosConfigurations.$HOST_UNDER_TEST`, including `specialisation.school` and `specialisation.secure-travel`) and exposes check results as strings (`"ok"` / `"FAIL: ..."`). Two `extendModules` controls prove checks can bite: tailscale disabled (no `tailscaled-autoconnect`) and `constants.user` overridden (operator flags must follow it). The flag detectors get their own control on literal sample lists. Loop budget numbers are parsed from the generated exit-node-off script, nothing is hardcoded.
+`01-scenario-tailscale-contract.nix` evaluates the real flake (`nixosConfigurations.$HOST_UNDER_TEST`, including `specialisation.school`) and exposes check results as strings (`"ok"` / `"FAIL: ..."`). Two `extendModules` controls prove checks can bite: tailscale disabled (no `tailscaled-autoconnect`) and `constants.user` overridden (operator flags must follow it). The secure-travel checks do not read the real hosts (a host may leave that specialisation off): they run on a from-scratch fixture (`template-host-minimal` plus tailscale, the secure-travel specialisation and a dummy `authKeyFile` path). The flag detectors get their own control on literal sample lists. Loop budget numbers are parsed from the generated exit-node-off script, nothing is hardcoded.
 
 `check-nixos-tailscale-contract.sh` runs one `nix eval --json --impure` per host (desktop, laptop) and prints a PASS/FAIL line per check; exit 1 on any failure.
 
@@ -60,7 +60,7 @@ Design notes:
 | `school-exitoff-loop-bounded` | loops <= 100 and loops*(set timeout+sleep) <= 900s, parsed from the script |
 | `school-exitoff-gives-up` | exit-off exits 1 when retries are exhausted |
 
-### secure-travel specialisation
+### secure-travel specialisation (fixture host, same result under both host runs)
 | Check | Expected |
 |-------|----------|
 | `secure-travel-tailscale-on` | myconfig wrapper on and `services.tailscale.enable == true` |

@@ -20,6 +20,7 @@ delib.module {
               variant = myconfig.constants.keyboardVariant;
             }
           ];
+          options = lib.optional (myconfig.constants.keyboardOptions != "") myconfig.constants.keyboardOptions;
           numlockOnStartup = "on";
         };
       }

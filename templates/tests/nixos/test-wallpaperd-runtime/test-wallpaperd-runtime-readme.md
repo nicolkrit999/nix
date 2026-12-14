@@ -68,11 +68,11 @@ Per run (backend x fallback kind):
 
 ## mango config values
 
-When `nix` is available the check also evaluates `wayland.windowManager.mango.settings` of every home-manager user on every `nixosConfigurations` host that enables mango. mango 0.18 reads each config value with `sscanf("%255[^\n]")` (`src/config/load.c`), drops everything after 255 chars without an error, and `mango -p` still passes.
+When `nix` is available the check also evaluates `wayland.windowManager.mango.settings` of two from-scratch fixture hosts (`template-host-minimal` plus mango and a one-image / three-entry image+video wallpaper list; independent of what the real hosts enable). mango 0.18 reads each config value with `sscanf("%255[^\n]")` (`src/config/load.c`), drops everything after 255 chars without an error, and `mango -p` still passes.
 
 | Check | Expected |
 |-------|----------|
-| at least one host enables mango | true |
+| the fixture hosts enable mango | true |
 | the `mango-wallpaperd-start` launcher script is a whole mango `exec_once` command | true |
 | every string value (`exec_once`, `window_rule`, `monitor_rule`, ...) is at most 255 chars | true |
 | every `exec_once` / `exec`, cut at 255 chars the way mango reads it, is valid shell (`bash -n -c`) | true |

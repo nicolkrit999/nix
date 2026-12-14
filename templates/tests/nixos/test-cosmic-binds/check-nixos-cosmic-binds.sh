@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# COSMIC keybind and monitor-plan checker (twins of the minimal fixture host plus the real hosts).
+# COSMIC keybind and monitor-plan checker (twins of the minimal fixture host, real host option values replayed on it).
 #
 # Usage:
 #   bash check-nixos-cosmic-binds.sh

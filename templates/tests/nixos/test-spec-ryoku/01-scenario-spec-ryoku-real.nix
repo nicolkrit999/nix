@@ -6,7 +6,7 @@ let
   lib = flake.inputs.nixpkgs.lib;
   root = builtins.unsafeDiscardStringContext flake.outPath;
 
-  sys = flake.nixosConfigurations.${host};
+  sys = flake.nixosConfigurations.${host}.extendModules { modules = [{ myconfig.specializations.ryoku.enable = lib.mkForce true; }]; };
   base = sys.config;
   spec = base.specialisation.ryoku.configuration;
   hasSchool = base.specialisation ? school;

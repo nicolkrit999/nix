@@ -61,7 +61,7 @@ secure-travel keeps tailscale on (it is the VPN, an exit node is picked by hand)
 | stylix, bluetooth | `false` |
 | tags / controls | tags contain `guest`; base has no guest user |
 
-### secure-travel
+### secure-travel (checked on a real host only when it declares the specialisation; the fixture controls always cover it)
 | Check | Expected |
 |-------|----------|
 | sysctl | 23 hardening keys (kptr, dmesg, sysrq, perf, bpf, ptrace, redirects, source route, rp_filter, icmp echo broadcasts, syncookies, martians) have the documented values |

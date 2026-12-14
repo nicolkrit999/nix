@@ -17,6 +17,7 @@ let
   off = fx.mkNixos [{ myconfig.programs.cosmic.enable = mk false; myconfig.services.hypridle.screenOffTimeout = mk 123; }];
 
   desktop = flake.nixosConfigurations.nixos-desktop;
+  desktopTwin = twin { myconfig.services.hypridle.screenOffTimeout = mk desktop.config.myconfig.services.hypridle.screenOffTimeout; };
 
   cosmicOf = t: (fx.hmOf t).wayland.desktopManager.cosmic;
   opt = v: { __type = "optional"; value = v; };
@@ -60,8 +61,8 @@ in
         lib.optional (c.idle != null) "idle set with cosmic off"
         ++ lib.optional (c.configFile ? ${idleKey}) "${idleKey} configFile emitted with cosmic off"
       );
-    "real desktop: screen_off_time is its own hypridle screenOffTimeout in ms, suspend timers None" =
-      failIf (idleProblems desktop);
+    "real desktop timeout on a fixture host: screen_off_time is its own hypridle screenOffTimeout in ms, suspend timers None" =
+      failIf (idleProblems desktopTwin);
     "real hosts: hypridle screenOffTimeout is a positive int whose ms value fits u32 (desktop and laptop)" =
       failIf (lib.concatMap
         (n:

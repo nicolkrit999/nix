@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real nixos-desktop mango settings, hypridle DPMS strings, mango -p and the mango-dpms script at runtime.
+# Fixture-host mango settings, hypridle DPMS strings, mango -p and the mango-dpms script at runtime.
 #
 # Usage:
 #   bash check-nixos-mango-desktop-host.sh
@@ -50,7 +50,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 echo ""
-echo -e "${BOLD}=== mango on the real nixos-desktop host ===${NC}"
+echo -e "${BOLD}=== mango on a fixture host ===${NC}"
 echo ""
 
 echo -e "${BOLD}settings${NC}"

@@ -40,7 +40,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 echo ""
-echo -e "${BOLD}=== Waybar configs (hyprland / mango / niri on real hosts + mango without monitors) ===${NC}"
+echo -e "${BOLD}=== Waybar configs (hyprland / mango / niri on fixture hosts + mango without monitors) ===${NC}"
 
 echo ""
 echo -e "${BOLD}structure and wiring${NC}"

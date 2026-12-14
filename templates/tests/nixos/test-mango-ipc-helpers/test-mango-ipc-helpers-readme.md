@@ -1,6 +1,6 @@
 # test-mango-ipc-helpers
 
-Runs the real `mango-scratch`, `mango-place` and `mango-pip` scripts of the `nixos-desktop` host against a stub `mmsg`.
+Runs the real `mango-scratch`, `mango-place` and `mango-pip` scripts (`mango-scratch`/`mango-place` are host-local scripts of `nixos-desktop`, `mango-pip` comes from the module) against a stub `mmsg`.
 
 ## Run
 
@@ -22,7 +22,7 @@ bash check-nixos-mango-ipc-helpers.sh
 
 ## How it works
 
-`01-scenario-mango-ipc-helpers.nix` reads `nixosConfigurations.nixos-desktop` (home-manager user `krit`), finds the `mango-scratch` bind, the `mango-place` `exec_once` line and the `mango-pip` bind, and exposes each script path and its `.drv`. The script builds the derivations, asserts the `export PATH=` line contains jq and coreutils (runtimeInputs), drops it and runs the scripts with a stub `mmsg` first in `PATH` (plus a short `sleep` stub), in a temp `XDG_RUNTIME_DIR`.
+`01-scenario-mango-ipc-helpers.nix` reads the `mango-scratch` bind and `mango-place` line from the real `nixos-desktop` `myconfig.programs.mango.extraBinds` / `execOnce` option values (readable while mango is disabled there) and the `mango-pip` bind from a mango-enabled fixture host, and exposes each script path and its `.drv`. The script builds the derivations, asserts the `export PATH=` line contains jq and coreutils (runtimeInputs), drops it and runs the scripts with a stub `mmsg` first in `PATH` (plus a short `sleep` stub), in a temp `XDG_RUNTIME_DIR`.
 
 The stub serves the all-monitors, all-clients and focusing-client JSON using the field names of mango 0.18.0 `src/ipc/ipc.c` (`appid`, `is_global`, `is_unglobal`, `is_floating`, `is_visible`, 1-based `tags`, special tag `0`) and logs every `dispatch`. For `mango-pip` the stub keeps the focused client's floating/global state and flips it on `togglefloating` / `toggleglobal`.
 

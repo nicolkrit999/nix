@@ -20,13 +20,13 @@ Runs in the `nixos-b` CI group (`test.conf`); 63 s inside the full parallel suit
 
 ## How it works
 
-`01-scenario-waybar-configs.nix` evaluates the real flake (`nixos-desktop`, `nixos-laptop`) and a third variant, `nixos-desktop` extended with `mango.monitors = []`. For each variant it reads the generated `xdg.configFile."waybar-<wm>/config"` / `style.css` from home-manager, parses the config with `builtins.fromJSON`, and exposes per-check results as strings (`"ok"` / `"FAIL: ..."`). Expected values come from independent sources (host options such as `keyboardName`, `waybarLayout`, `mango.monitors`, the home-manager stylix palette), not from the module code.
+`01-scenario-waybar-configs.nix` evaluates four from-scratch fixture hosts (`template-host-minimal` plus modules; independent of what the real hosts enable): `fixture-full` (hyprland, niri and mango on with two mango monitors, swaync, coffee, airplane), `fixture-bare` (same without those three widget services), `fixture-no-mango` (mango off) and `fixture-mango-no-monitors` (`mango.monitors = []`). For each variant it reads the generated `xdg.configFile."waybar-<wm>/config"` / `style.css` from home-manager, parses the config with `builtins.fromJSON`, and exposes per-check results as strings (`"ok"` / `"FAIL: ..."`). Expected values come from independent sources (host options such as `keyboardName`, `waybarLayout`, `mango.monitors`, the home-manager stylix palette), not from the module code.
 
-`check-nixos-waybar-configs.sh` runs `nix eval --json --impure` for the results, the scenario controls, the raw config texts and the extracted shell snippets. It then parses each config with `jq` and runs `bash -n` on every `exec` / `on-click*` string, printing a per-check PASS/FAIL list and exiting non-zero on any failure. Hosts without Mango (laptop) assert that no Mango waybar config is generated.
+`check-nixos-waybar-configs.sh` runs `nix eval --json --impure` for the results, the scenario controls, the raw config texts and the extracted shell snippets. It then parses each config with `jq` and runs `bash -n` on every `exec` / `on-click*` string, printing a per-check PASS/FAIL list and exiting non-zero on any failure. The mango-less fixture asserts that no Mango waybar config is generated.
 
 ## Checks
 
-### Per window manager (each real host with that WM, plus the no-monitors variant)
+### Per window manager (each fixture variant with that WM)
 | Check | Expected |
 |-------|----------|
 | config is non-empty JSON | at least one bar with `layer` and `modules-right` |
@@ -56,7 +56,7 @@ Runs in the `nixos-b` CI group (`test.conf`); 63 s inside the full parallel suit
 | waybarWorkspaceIcons reach format-icons | all icons present plus `default` |
 | unit bound to hyprland-session.target | `WantedBy` and `PartOf` |
 
-### Mango (desktop only; laptop must not generate it)
+### Mango (variants with mango on; the mango-less variant must not generate it)
 | Check | Expected |
 |-------|----------|
 | bar count equals monitor count (>=1) | one bar per monitor, one fallback bar with none |
@@ -78,7 +78,7 @@ Runs in the `nixos-b` CI group (`test.conf`); 63 s inside the full parallel suit
 | waybarLayout override wins | every key lands in `niri/language` |
 | unit bound to niri.service | `WantedBy`, `PartOf`, `After` |
 
-### Cross-WM drift (desktop variants)
+### Cross-WM drift (variants with mango on)
 | Check | Expected |
 |-------|----------|
 | weather, wifi, bluetooth, mic, coffee, airplane, notification, pulseaudio, battery, clock identical | niri and mango copies equal the hyprland copy |
@@ -98,4 +98,4 @@ Every generated `custom/coffee.exec` is run with its `systemctl` store path swap
 |-------|----------|
 | jq parses each generated config | valid object or array; the corpus has at least 5 config files |
 | all snippets pass bash -n | every `exec` / `on-click*` string of every bar (at least 50 collected) |
-| controls | monitor-name parser, `afterBattery` / `after` helpers, airplane signal and mode parsers, some variant renders the airplane pill (so the airplane checks are not vacuous), undefined-module detector, snippet collector, no-monitors variant effective, `waybarLayout` non-empty on desktop, jq rejects truncated JSON, bash -n rejects an unterminated `if`, the always-shown detector rejects an empty off text and accepts an off line with a glyph span |
+| controls | monitor-name parser, `afterBattery` / `after` helpers, airplane signal and mode parsers, some variant renders the airplane pill (so the airplane checks are not vacuous), undefined-module detector, snippet collector, no-monitors variant effective, `waybarLayout` non-empty on the fixture, jq rejects truncated JSON, bash -n rejects an unterminated `if`, the always-shown detector rejects an empty off text and accepts an off line with a glyph span |

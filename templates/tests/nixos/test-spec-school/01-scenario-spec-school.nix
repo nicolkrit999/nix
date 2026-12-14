@@ -205,7 +205,8 @@ let
 
   desktopWant = { hyprland = true; kde = true; niri = false; mango = false; cosmic = false; gnome = false; caelestia = false; noctalia = false; };
   deOf = cfg: n: cfg.myconfig.programs.${n}.enable;
-  deBad = lib.filter (n: deOf c n != desktopWant.${n}) (lib.attrNames desktopWant);
+  deBadOf = cfg: lib.filter (n: deOf cfg n != desktopWant.${n}) (lib.attrNames desktopWant);
+  deBad = deBadOf c;
 
   hyprExec = c.myconfig.programs.hyprland.execOnce;
   homeRelative = l: !(lib.hasInfix "/home/" l) && !(lib.hasInfix "~" l);
@@ -289,7 +290,7 @@ let
     [ "hyprland autostart is non-empty, starts nvim and yazi in $HOME and names no /home or ~ path" (chk (hyprExec != [ ] && lib.all homeRelative hyprExec && anyHas "-d $HOME -e nvim" hyprExec && anyHas "-d $HOME -e yazi" hyprExec) "autostart: ${toString hyprExec}") ]
     [ "control: the home-relative probe rejects an absolute /home path and a ~ path" (chk (!(homeRelative "kitty -d /home/${userName}") && !(homeRelative "kitty -d ~/x") && homeRelative "kitty -d $HOME") "probe accepts absolute home paths") ]
     [ "desktops: hyprland and kde on; niri, mango, cosmic, gnome, caelestia, noctalia off" (chk (deBad == [ ]) "wrong state for: ${toString deBad}") ]
-    [ "control: at least one of the off desktops is on in the base (the desktop probe bites)" (chk (lib.any (n: !desktopWant.${n} && deOf base n) (lib.attrNames desktopWant)) "no desktop is on in the base that the spec turns off") ]
+    [ "control: a mutant spec with niri switched on reads niri as wrong (the desktop probe bites)" (chk (deBadOf mNiri == [ "niri" ]) "mutant deBad: ${toString (deBadOf mNiri)}") ]
 
     [ "constants: browser zen-beta, editor nvim, fileManager yazi, shell bash" (chk (c.myconfig.constants.browser == "zen-beta" && c.myconfig.constants.editor == "nvim" && c.myconfig.constants.fileManager == "yazi" && c.myconfig.constants.shell == "bash") "browser ${c.myconfig.constants.browser}, editor ${c.myconfig.constants.editor}, fileManager ${c.myconfig.constants.fileManager}, shell ${c.myconfig.constants.shell}") ]
     [ "mime document, sheet and slide editors are libreoffice" (chk (c.myconfig.mime.docEditor == "libreoffice" && c.myconfig.mime.sheetEditor == "libreoffice" && c.myconfig.mime.slideEditor == "libreoffice") "mime editors: ${c.myconfig.mime.docEditor} ${c.myconfig.mime.sheetEditor} ${c.myconfig.mime.slideEditor}") ]
@@ -337,6 +338,7 @@ let
     let s = (flake.nixosConfigurations.${host}.extendModules { modules = [{ specialisation.school.configuration = m; }]; }).config.specialisation.school.configuration;
     in s.config or s;
   mutRules = f: { systemd.tmpfiles.rules = lib.mkOverride 40 (f realRules); };
+  mNiri = mutCfg { myconfig.programs.niri.enable = lib.mkOverride 40 true; };
   mOwner = mutCfg (mutRules (map (r: if rulePath r == home then "d ${home} 0755 root root -" else r)));
   mDestruct = mutCfg (mutRules (rs: rs ++ [ "Z ${home}/opencloud 0700 ${userName} ${schoolGroup} -" ]));
   mOutside = mutCfg (mutRules (rs: rs ++ [ "d /home/other-user/x 0700 ${userName} ${schoolGroup} -" ]));
@@ -406,7 +408,7 @@ let
   lsOn = cfg: lib.all (v: v) (lib.attrValues (lsState cfg));
   lsOff = cfg: lib.all (v: !v) (lib.attrValues (lsState cfg));
   confOf = sp: sp.config or sp;
-  otherSpecs = lib.genAttrs [ "guest" "secure-travel" ] (n: confOf base.specialisation.${n}.configuration);
+  otherSpecs = lib.genAttrs (lib.filter (n: base.specialisation ? ${n}) [ "guest" "secure-travel" ]) (n: confOf base.specialisation.${n}.configuration);
   mNoLs = mutCfg { myconfig.services.localsend.enable = lib.mkOverride 40 false; };
 
   pinsOf = cfg: cfg.myconfig.programs.kde.pinnedApps;
@@ -477,7 +479,7 @@ let
     [ "localsend: myconfig.services.localsend and programs.localsend are on in the spec, the localsend package is installed and the firewall opens ${toString lsPort} for TCP and UDP" (chk (lsOn c) "state ${builtins.toJSON (lsState c)}") ]
     [ "control: the base host also reads localsend fully on (the on-probe accepts a real enabled host)" (chk (lsOn base) "base state ${builtins.toJSON (lsState base)}") ]
     [ "control: a real mutant with myconfig.services.localsend off reads as fully off (option, programs, package, TCP and UDP port) and fails the on-probe" (chk (lsOff mNoLs && !(lsOn mNoLs)) "mutant state ${builtins.toJSON (lsState mNoLs)}") ]
-    [ "guest and secure-travel keep localsend fully off (option, programs, package, TCP and UDP port) while the school spec and the base read on (the off-probe bites)" (chk (lib.all lsOff (lib.attrValues otherSpecs) && lsOn c && lsOn base) "guest ${builtins.toJSON (lsState otherSpecs.guest)}, secure-travel ${builtins.toJSON (lsState otherSpecs."secure-travel")}") ]
+    [ "guest and secure-travel keep localsend fully off (option, programs, package, TCP and UDP port) while the school spec and the base read on (the off-probe bites)" (chk (otherSpecs ? guest && lib.all lsOff (lib.attrValues otherSpecs) && lsOn c && lsOn base) "present specs ${toString (lib.attrNames otherSpecs)} (guest required), states ${builtins.toJSON (lib.mapAttrs (_: lsState) otherSpecs)}") ]
   ];
 
   pinChecks = [

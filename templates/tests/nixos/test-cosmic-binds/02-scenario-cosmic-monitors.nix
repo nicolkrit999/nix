@@ -114,7 +114,7 @@ let
 
   dm = monitorsOf desktop;
   lm = monitorsOf laptop;
-  dHm = hmOf desktop;
+  tReal = twin dm true;
 
   checks = {
     "plan: 2 enabled (one rotated) + disabled + fallback equals the independent prediction" = failIf (planProblems tA (predictPlan msA));
@@ -177,11 +177,9 @@ let
     "real desktop: exactly one \"*\" fallback and four entries" =
       failIf (lib.optional (builtins.length (fallbacks dm) != 1) "fallback count ${toString (builtins.length (fallbacks dm))}"
         ++ lib.optional (builtins.length dm != 4) "entry count ${toString (builtins.length dm)}");
-    "real desktop: generated plan is the three expected lines" =
+    "real desktop monitors: generated plan on a fixture host is the three expected lines" =
       failIf (
-        let f = dHm.xdg.configFile."cosmic-monitors/plan" or null; in
-        if f == null then [ "no plan file" ] else
-        let got = linesOf f.text; in
+        let got = if planFile tReal == null then [ "no plan file" ] else linesOf (planText tReal); in
         lib.optional
           (got != [
             "mode DP-1 3840 2160 --refresh 240 --scale 1.5 --transform normal --pos-x 1440 --pos-y 560"
@@ -189,19 +187,10 @@ let
             "disable HDMI-A-1"
           ]) "plan lines are [${lib.concatStringsSep " | " got}]"
       );
-    "real desktop: plan equals the independent prediction from its own monitors" =
-      failIf (
-        let f = dHm.xdg.configFile."cosmic-monitors/plan" or null; in
-        if f == null then [ "no plan file" ] else
-        let
-          pred = predictPlan dm;
-          got = linesOf f.text;
-        in
-        lib.optional (sorted got != sorted pred) "plan [${lib.concatStringsSep " | " got}] != prediction [${lib.concatStringsSep " | " pred}]"
-      );
-    "real desktop: cosmic-monitors service defined" =
-      failIf (if dHm.systemd.user.services ? cosmic-monitors then [ ] else [ "no cosmic-monitors service" ]);
-    "real desktop: no monitors assertion fails" = failIf (monitorFailing desktop);
+    "real desktop monitors: plan on a fixture host equals the independent prediction" =
+      failIf (planProblems tReal (predictPlan dm));
+    "real desktop monitors: cosmic-monitors service defined on a fixture host" = failIf (svcProblems tReal);
+    "real desktop monitors: no monitors assertion fails on a fixture host" = failIf (monitorFailing tReal);
     "real laptop: eDP-1 3200x2000@120 scale 1.0 at 0,0" =
       failIf (expect lm "eDP-1" { width = 3200; height = 2000; refresh = 120; scale = 1.0; x = 0; y = 0; transform = 0; enable = true; });
     "real laptop: exactly one \"*\" fallback and two entries" =

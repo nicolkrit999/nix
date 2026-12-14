@@ -110,14 +110,14 @@ Twins: defaults (editor in `terminalApps`, fileManager not), alternate constants
 
 ## Monitor layout (`02-scenario-cosmic-monitors.nix`)
 
-`check-nixos-cosmic-binds.sh` runs `01-scenario-cosmic-binds.nix`, `02-scenario-cosmic-monitors.nix`, `03-scenario-cosmic-input.nix`, `04-scenario-cosmic-idle.nix`, `05-scenario-cosmic-theme.nix` and `06-scenario-cosmic-panels.nix` in turn (same `results` shape) and needs at least 80 checks in total. The second scenario covers the `programs.cosmic.monitors` option and `cosmic-monitors.nix`, which turns it into a plan file (`~/.config/cosmic-monitors/plan`, one `cosmic-randr` argument line per output) and a user oneshot service that applies it inside a COSMIC session; it also reads the two real hosts' declared monitor values.
+`check-nixos-cosmic-binds.sh` runs `01-scenario-cosmic-binds.nix`, `02-scenario-cosmic-monitors.nix`, `03-scenario-cosmic-input.nix`, `04-scenario-cosmic-idle.nix`, `05-scenario-cosmic-theme.nix` and `06-scenario-cosmic-panels.nix` in turn (same `results` shape) and needs at least 80 checks in total. The second scenario covers the `programs.cosmic.monitors` option and `cosmic-monitors.nix`, which turns it into a plan file (`~/.config/cosmic-monitors/plan`, one `cosmic-randr` argument line per output) and a user oneshot service that applies it inside a COSMIC session; it also reads the two real hosts' declared monitor values (the option values stay readable while cosmic is off there).
 
 The scenario exposes `results` (`label -> "ok" | "FAIL: ..."`, each check wrapped in `tryEval`).
 
 - The predicted plan is an independent reimplementation inside the test: rotation 0/90/180/270 maps to `normal`/`rotate90`/`rotate180`/`rotate270`, a disabled output to `disable <name>`, the `"*"` fallback to nothing, numbers rendered through JSON (`1.5`, `240`, `143.999`, floats with an integral value without a fraction). It is compared with the generated plan text as an exact line set (missing, unexpected, count, sorted equality, trailing newline).
 - Assertions are read from `config.assertions` of twins; each bad twin must fail exactly the matching `programs.cosmic.monitors:` message, valid twins none.
 - The service is read from the home-manager config (`systemd.user.services.cosmic-monitors`); the plan from `xdg.configFile."cosmic-monitors/plan"`.
-- The real hosts are read from `nixosConfigurations.nixos-desktop` / `nixos-laptop`: the declared `myconfig.programs.cosmic.monitors` values, and for the desktop the generated plan and service.
+- The real hosts are read from `nixosConfigurations.nixos-desktop` / `nixos-laptop` only for their declared option values (`myconfig.programs.cosmic.monitors`, input options, `pinnedApps`, hypridle timeout, theme constants), which stay readable while cosmic is disabled there. The generated plan, service, idle, input, theme and panel outputs are produced by a fixture twin that replays those values with cosmic on, so the checks do not depend on which modules the real hosts enable.
 
 Twins: mixed list (two enabled, one rotated, one disabled, fallback), fallback only, awkward numbers (143.999 refresh, 59.94, scale 1.25 and 2.0, negative positions, rotations 180 and 270), only disabled outputs, cosmic off with monitors declared, and the bad twins (duplicate name, two fallbacks, zero width, missing height, zero refresh, scale 0, shell metacharacters, space in a name, a lone disabled output without a mode).
 
@@ -185,7 +185,7 @@ Covers `cosmic-input.nix` and the flat nullable `programs.cosmic` options `keybo
 
 ## Idle timers (`04-scenario-cosmic-idle.nix`)
 
-Covers `cosmic-idle.nix`: COSMIC's idle manager follows the hypridle screen-off timeout so the screen behaves the same on every desktop, and never suspends on its own (suspend is the user's explicit action). Values are read from the home-manager config of minimal-fixture twins (default, `screenOffTimeout` 123, cosmic off with a timeout set) and from the real desktop; both real hosts' timeouts are checked for being usable.
+Covers `cosmic-idle.nix`: COSMIC's idle manager follows the hypridle screen-off timeout so the screen behaves the same on every desktop, and never suspends on its own (suspend is the user's explicit action). Values are read from the home-manager config of minimal-fixture twins (default, `screenOffTimeout` 123, cosmic off with a timeout set) and from a fixture twin replaying the real desktop's timeout; both real hosts' timeouts are checked for being usable.
 
 | Check | Expected |
 |-------|----------|
@@ -201,7 +201,7 @@ Covers `cosmic-idle.nix`: COSMIC's idle manager follows the hypridle screen-off 
 
 ## Theme (`05-scenario-cosmic-theme.nix`)
 
-Covers `cosmic-theme.nix`: the COSMIC theme is derived from the host's base16 scheme (stylix colours), so it works for any scheme. Minimal-fixture twins replace `stylix.base16Scheme` (Dark Violet, Windows NT Light, Catppuccin Mocha) and the theme constants; the real desktop is read once (base16 catppuccin-mocha, catppuccin off). Colours only: toolkit (fonts, icons, density), corner radii, spacing, gaps and container backgrounds are never written.
+Covers `cosmic-theme.nix`: the COSMIC theme is derived from the host's base16 scheme (stylix colours), so it works for any scheme. Minimal-fixture twins replace `stylix.base16Scheme` (Dark Violet, Windows NT Light, Catppuccin Mocha) and the theme constants; a fixture twin replays the real desktop's theme constants once (base16 catppuccin-mocha, catppuccin off). Colours only: toolkit (fonts, icons, density), corner radii, spacing, gaps and container backgrounds are never written.
 
 | Check | Expected |
 |-------|----------|

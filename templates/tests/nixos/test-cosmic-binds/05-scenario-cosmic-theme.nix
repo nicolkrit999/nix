@@ -13,12 +13,13 @@ let
     if problems != [ ] then ok else "FAIL: control did not detect: ${what}";
 
   # Minimal-fixture twins (stylix is on by default there); each replaces the base16 scheme so the
-  # palette is known, plus the theme constants. The real desktop is checked once at the end.
+  # palette is known, plus the theme constants. The real desktop's theme constants are replayed on a fixture twin at the end.
   desktop = flake.nixosConfigurations.nixos-desktop;
   mocha = import (libDir + "/scheme-catppuccin-mocha.nix");
   violet = import (libDir + "/scheme-darkviolet.nix");
   nt = import (libDir + "/scheme-windows-nt-light.nix");
   twin = scheme: extras: fx.mkNixos ([{ stylix.base16Scheme = mk scheme; myconfig.programs.cosmic.enable = mk true; }] ++ extras);
+  desktopT = twin mocha [{ myconfig.constants.theme = lib.mapAttrs (_: mk) desktop.config.myconfig.constants.theme; }];
   plain = { myconfig.constants.theme.catppuccin = mk false; };
 
   darkT = twin violet [ plain ];
@@ -272,9 +273,9 @@ in
     "theme: no corner radii, spacing, gaps or hint widths are written" =
       let b = builderOf darkT; in
       failIf (lib.concatMap (k: lib.optional (b.${k} or null != null) "${k} set") [ "corner_radii" "spacing" "gaps" "active_hint" "bg_color" "primary_container_bg" "secondary_container_bg" ]);
-    "theme: real desktop follows its base16 accent (base0D) in dark mode" =
+    "theme: real desktop theme constants on a fixture host follow its base16 accent (base0D) in dark mode" =
       let
-        t = { config = desktop.config; };
+        t = desktopT;
         th = themeOf t;
       in
       failIf (
@@ -283,7 +284,7 @@ in
         ++ lib.optional (!(slotIs t "gray_1" mocha.palette.base00)) "gray_1"
       );
     "theme: every colour float round-trips through toString (no floatToString imprecision warning)" =
-      failIf (lib.concatMap themeColours [ darkT lightT accentT catT latteT catOverrideT { config = desktop.config; } ]);
+      failIf (lib.concatMap themeColours [ darkT lightT accentT catT latteT catOverrideT desktopT ]);
     "theme: control, an unrounded byte/255 float is detected as imprecise" =
       detects "236/255" (preciseProblems "x" { red = 236 / 255.0; });
     "theme: control, an illegal slot name is detected" =

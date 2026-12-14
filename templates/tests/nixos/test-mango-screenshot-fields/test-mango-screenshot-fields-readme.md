@@ -22,7 +22,7 @@ Needs `jq` (the script re-runs itself under `nix shell` when missing). Builds on
 
 ## How it works
 
-`01-scenario-mango-screenshot-fields.nix` locates the real `mango-screenshot` store path and `.drv` from the `nixos-desktop` mango binds (same technique as `test-mango-ipc-helpers`) and exposes the pinned `inputs.mango` source path. The check script builds the script, extracts the field names from its jq filter, and verifies each one is emitted by `build_monitor_json` (or is the top-level `monitors` key) in the pinned `src/ipc/ipc.c`. It then runs the real script with stub `mmsg`, `grim`, `wl-copy` and `notify-send` against `fixture-all-monitors.json`, a hand-written two-monitor subset of the JSON mango produces (fake output names `TEST-1`/`TEST-2`; every fixture key is itself verified against `ipc.c`).
+`01-scenario-mango-screenshot-fields.nix` locates the real `mango-screenshot` store path and `.drv` from the binds of a mango-enabled fixture host (same technique as `test-mango-ipc-helpers`) and exposes the pinned `inputs.mango` source path. The check script builds the script, extracts the field names from its jq filter, and verifies each one is emitted by `build_monitor_json` (or is the top-level `monitors` key) in the pinned `src/ipc/ipc.c`. It then runs the real script with stub `mmsg`, `grim`, `wl-copy` and `notify-send` against `fixture-all-monitors.json`, a hand-written two-monitor subset of the JSON mango produces (fake output names `TEST-1`/`TEST-2`; every fixture key is itself verified against `ipc.c`).
 
 Not covered: the live `mmsg` binary; there is no running mango in CI. The ipc.c check is the stand-in for a captured live JSON.
 

@@ -30,9 +30,8 @@ white until they reach 3:1. A red result is a finding about the waybar styling. 
 
 ## How it works
 
-1. `01-scenario-waybar-contrast.nix` takes the real `nixos-desktop` (it already enables all three
-   WMs and their waybars, so no enablement is changed) and builds one `extendModules` variant per
-   scheme that only overrides `stylix.base16Scheme` and `stylix.polarity` (system and home-manager
+1. `01-scenario-waybar-contrast.nix` builds one from-scratch fixture host per scheme
+   (`template-host-minimal` plus hyprland, niri and mango on; waybars default on) that overrides `stylix.base16Scheme` and `stylix.polarity` (system and home-manager
    side) with `mkForce` and an inline attrset (no IFD, no store reads). It emits the generated
    `style.css` and bar config text for each WM plus the palette.
 2. `contrast.py` does the CSS work in Python:
@@ -72,7 +71,7 @@ background; workspace text is the `label` inside `button`.
 | `stylix.polarity` (system and home-manager) equals the scenario polarity | override took effect |
 | each WM yields >= 12 elements from >= 5 modules | extraction is not vacuous |
 
-Edge scenario (real config):
+Edge scenario (fixture host):
 
 | Scenario | Expected |
 |----------|----------|

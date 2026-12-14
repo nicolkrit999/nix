@@ -3,8 +3,34 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  hostCfg = flake.nixosConfigurations.nixos-desktop.config;
-  hm = hostCfg.home-manager.users.krit;
+  fx = import ../../lib/fixture-host.nix flake;
+  host = fx.mkNixos [
+    ({ pkgs, ... }: {
+      myconfig.programs.mango = {
+        enable = lib.mkForce true;
+        monitors = lib.mkForce [
+          "name:^DP-1$,width:3840,height:2160,refresh:240,x:1440,y:560,scale:1.5"
+          "name:^DP-2$,width:3840,height:2160,refresh:144,x:0,y:0,scale:1.5,rr:1"
+          "name:^HDMI-A-1$,width:1920,height:1080,refresh:60,x:4000,y:560,scale:1,disable:1"
+        ];
+        monitorLayouts = lib.mkForce {
+          "DP-1" = "center_tile";
+          "DP-2" = "vertical_deck";
+          "HDMI-A-1" = "scroller";
+        };
+        windowRules = lib.mkForce [
+          "is_floating:1,width:0.8,height:0.8,tags:0,app_id:^scratch-term$"
+          "is_floating:1,width:0.8,height:0.8,tags:0,app_id:^scratch-fs$"
+        ];
+        extraBinds = lib.mkForce [
+          "SUPER+SHIFT,Return,spawn,${pkgs.writeShellScriptBin "mango-scratch" ""}/bin/mango-scratch kitty --class scratch-term"
+          "SUPER+SHIFT,F,spawn,${pkgs.writeShellScriptBin "mango-scratch" ""}/bin/mango-scratch kitty --class scratch-fs -e yazi"
+        ];
+      };
+    })
+  ];
+  hostCfg = host.config;
+  hm = fx.hmOf host;
   mangoOpts = hostCfg.myconfig.programs.mango;
   s = hm.wayland.windowManager.mango.settings;
   idle = hm.services.hypridle.settings;

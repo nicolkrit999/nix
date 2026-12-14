@@ -2,7 +2,7 @@ let
   flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else "/home/krit/nix";
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
-  desktop = flake.nixosConfigurations.nixos-desktop;
+  fx = import ../../lib/fixture-host.nix flake;
   libDir = ../../lib;
 
   flat = {
@@ -22,14 +22,15 @@ let
   };
 
   variantOf = s:
-    desktop.extendModules {
-      modules = [{
-        stylix.base16Scheme = lib.mkForce s.palette;
-        stylix.polarity = lib.mkForce s.polarity;
-        home-manager.users.krit.stylix.base16Scheme = lib.mkForce s.palette;
-        home-manager.users.krit.stylix.polarity = lib.mkForce s.polarity;
-      }];
-    };
+    fx.mkNixos [{
+      myconfig.programs.hyprland.enable = lib.mkForce true;
+      myconfig.programs.niri.enable = lib.mkForce true;
+      myconfig.programs.mango.enable = lib.mkForce true;
+      stylix.base16Scheme = lib.mkForce s.palette;
+      stylix.polarity = lib.mkForce s.polarity;
+      home-manager.users.krit.stylix.base16Scheme = lib.mkForce s.palette;
+      home-manager.users.krit.stylix.polarity = lib.mkForce s.polarity;
+    }];
 
   wms = [ "hyprland" "niri" "mango" ];
   textOf = c: key:

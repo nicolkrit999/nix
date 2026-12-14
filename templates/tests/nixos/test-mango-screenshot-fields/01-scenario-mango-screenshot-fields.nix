@@ -3,7 +3,9 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  hm = flake.nixosConfigurations.nixos-desktop.config.home-manager.users.krit;
+  fx = import ../../lib/fixture-host.nix flake;
+  fixture = fx.mkNixos [{ myconfig.programs.mango.enable = lib.mkForce true; }];
+  hm = fx.hmOf fixture;
   s = hm.wayland.windowManager.mango.settings;
 
   bind = lib.findFirst (lib.hasInfix "/bin/mango-screenshot ") "" s.bind;

@@ -37,6 +37,17 @@ let
   en = v: { __type = "enum"; variant = v; };
 
   desktop = flake.nixosConfigurations.nixos-desktop;
+  hostCosmic = desktop.config.myconfig.programs.cosmic;
+  hostConsts = desktop.config.myconfig.constants;
+  inputOpts = [ "touchpadTapToClick" "touchpadNaturalScroll" "touchpadDisableWhileTyping" "touchpadAccelProfile" "touchpadSpeed" "mouseNaturalScroll" "mouseAccelProfile" "mouseSpeed" "keyboardRepeatDelay" "keyboardRepeatRate" ];
+  desktopTwin = twin {
+    myconfig.programs.cosmic = lib.genAttrs inputOpts (n: mk hostCosmic.${n});
+    myconfig.constants = {
+      keyboardLayout = mk hostConsts.keyboardLayout;
+      keyboardVariant = mk hostConsts.keyboardVariant;
+      keyboardOptions = mk hostConsts.keyboardOptions;
+    };
+  };
   laptop = flake.nixosConfigurations.nixos-laptop;
 
   has = a: k: (a.${k} or null) != null;
@@ -110,27 +121,27 @@ in
         lib.optional (scrollNatural c != opt false) "natural scroll not Some(false)"
         ++ lib.optional (c.disable_while_typing != opt false) "dwt not Some(false)"
       );
-    "real desktop: xkb layout, variant and options equal the constants" =
+    "real desktop options on a fixture host: xkb layout, variant and options equal the constants" =
       let
-        x = (compOf desktop).xkb_config;
-        k = constsOf desktop;
+        x = (compOf desktopTwin).xkb_config;
+        k = constsOf desktopTwin;
       in
       failIf (
         lib.optional (x.layout != k.keyboardLayout) "layout"
         ++ lib.optional (x.variant != k.keyboardVariant) "variant"
         ++ lib.optional (x.options != opt (if k.keyboardOptions == "" then null else k.keyboardOptions)) "options"
       );
-    "real desktop: numlock is BootOn" =
-      if (compOf desktop).keyboard_config.numlock_state == en "BootOn" then ok else "FAIL: numlock not BootOn";
-    "real desktop: touchpad tap on, natural scroll off, disable-while-typing on" =
-      let c = (compOf desktop).input_touchpad; in
+    "real desktop options on a fixture host: numlock is BootOn" =
+      if (compOf desktopTwin).keyboard_config.numlock_state == en "BootOn" then ok else "FAIL: numlock not BootOn";
+    "real desktop options on a fixture host: touchpad tap on, natural scroll off, disable-while-typing on" =
+      let c = (compOf desktopTwin).input_touchpad; in
       failIf (
         lib.optional (c.tap_config.value.enabled != true) "tap"
         ++ lib.optional (scrollNatural c != opt false) "natural scroll"
         ++ lib.optional (c.disable_while_typing != opt true) "dwt"
       );
-    "real desktop: mouse natural scroll off" =
-      if scrollNatural (compOf desktop).input_default == opt false then ok else "FAIL: mouse natural scroll not Some(false)";
+    "real desktop options on a fixture host: mouse natural scroll off" =
+      if scrollNatural (compOf desktopTwin).input_default == opt false then ok else "FAIL: mouse natural scroll not Some(false)";
     "real laptop: declares the same input options as the desktop (cosmic itself is off there)" =
       let c = laptop.config.myconfig.programs.cosmic; in
       failIf (
