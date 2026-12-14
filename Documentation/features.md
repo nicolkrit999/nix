@@ -231,7 +231,7 @@ ZapFast, a native Rust WhatsApp client, is installed through its own flake's Hom
 
 ## AppImage Apps
 
-`programs.appimages` installs upstream AppImages that nixpkgs does not package, from a per-host `apps` list (`pname`, `version`, `url`, `hash`, `extraPkgs`). Each one is downloaded with a pinned hash, wrapped with `appimageTools.wrapType2` so it runs on NixOS, and exposed with the AppImage's own desktop entry and icons, so it appears in the launcher like any other application. The desktop host uses it for Actual Budget.
+`programs.appimages` installs upstream AppImages that nixpkgs does not package, from an `apps` list (`pname`, `version`, `url`, `hash`, `extraPkgs`). Each one is downloaded with a pinned hash, wrapped with `appimageTools.wrapType2` so it runs on NixOS, and exposed with the AppImage's own desktop entry and icons, so it appears in the launcher like any other application. Shared apps (currently Actual Budget) live in `users/krit/nixos/services/appimages-common.nix`, enabled by `krit.services.appimages-common` on the desktop and laptop; each host's own `appimages.apps` list adds host-specific ones and is currently empty.
 
 ## AirPlay Receiver (UxPlay)
 

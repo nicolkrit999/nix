@@ -49,51 +49,53 @@ delib.module {
       # gnome-disks talks to udisks2; GNOME and Plasma enable it themselves, COSMIC and window-manager-only hosts would not
       services.udisks2.enable = true;
 
-      users.users.${myconfig.constants.user}.packages = sharedPackages ++ (with pkgs; [
-        # Desktop applications
-        censor # PDF document redaction for the GNOME desktop
-        czkawka # Find duplicates, empty folders, similar images etc.
-        drawio # Diagramming application
-        gearlever # Manager for AppImages
-        gnome-calculator # Simple calculator with scientific mode and unit conversion (`5 km in miles`)
-        gnome-calendar # Calendar: .ics import/export, URL/webcal subscriptions
-        gnome-contacts # Address book
-        gnome-disk-utility # Partition, format and SMART (udisks2 GUI); the desktops' own disk tools are excluded
-        google-chrome # Freeware web browser developed by Google
-        gramps # Genealogy software
-        jellyfin-desktop # Jellyfin media player client
-        libreoffice-qt # Open source microsoft office alternative
-        lufus # A rufus clone written in py and designed to work with linux
-        mission-center # System monitor (CPU/RAM/disk/network/GPU per process); the GNOME and COSMIC monitors are excluded, Plasma's cannot be
-        pear-desktop # YouTube Music desktop client (Electron; adblock, media keys, scrobbling plugins)
-        proton-pass # Password manager by Proton
-        proton-pass-cli # Command-line interface for managing your Proton Pass vaults, items, and secrets
-        saber # Cross-platform open-source app built for handwriting
-        shortwave # Find and listen to internet radio stations
-        teams-for-linux # Unofficial Microsoft Teams client
-        tor-browser # Privacy-focused web browser
-        ventoy-full-qt # New Bootable USB Solution with GUI support
+      users.users.${myconfig.constants.user}.packages =
+        sharedPackages
+        ++ (with pkgs; [
+          # Desktop applications
+          censor # PDF document redaction for the GNOME desktop
+          czkawka # Find duplicates, empty folders, similar images etc.
+          drawio # Diagramming application
+          gnome-calculator # Simple calculator with scientific mode and unit conversion (`5 km in miles`)
+          gnome-calendar # Calendar: .ics import/export, URL/webcal subscriptions
+          gnome-contacts # Address book
+          gnome-disk-utility # Partition, format and SMART (udisks2 GUI); the desktops' own disk tools are excluded
+          google-chrome # Freeware web browser developed by Google
+          jellyfin-desktop # Jellyfin media player client
+          libreoffice-qt # Open source microsoft office alternative
+          lufus # A rufus clone written in py and designed to work with linux
+          mission-center # System monitor (CPU/RAM/disk/network/GPU per process); the GNOME and COSMIC monitors are excluded, Plasma's cannot be
+          pear-desktop # YouTube Music desktop client (Electron; adblock, media keys, scrobbling plugins)
+          proton-pass # Password manager by Proton
+          proton-pass-cli # Command-line interface for managing your Proton Pass vaults, items, and secrets
+          saber # Cross-platform open-source app built for handwriting
+          shortwave # Find and listen to internet radio stations
+          teams-for-linux # Unofficial Microsoft Teams client
+          tor-browser # Privacy-focused web browser
+          ventoy-full-qt # New Bootable USB Solution with GUI support
 
-        # CLI utilities
-        gallery-dl # Command-line program to download image-galleries and -collections from several image hosting sites
-        tealdeer # Fast implementation of tldr (simplified man pages)
+          # CLI utilities
+          gallery-dl # Command-line program to download image-galleries and -collections from several image hosting sites
+          tealdeer # Fast implementation of tldr (simplified man pages)
 
-        # Coding
-        zeal # Offline documentation browser
+          # Coding
+          zeal # Offline documentation browser
 
-        # Fun
-        pipes # Terminal pipes animation
-        pipesCmd # `pipes N`: pipes.sh with theme N (default 1)
-      ]);
+          # Fun
+          pipes # Terminal pipes animation
+          pipesCmd # `pipes N`: pipes.sh with theme N (default 1)
+        ]);
     };
 
   home.ifEnabled = {
     home.shellAliases = {
       cowask = "${cowask}/bin/cowask"; # Prompt for a message and run cowsay
-    } // lib.optionalAttrs (moduleSystem != "darwin") {
+    }
+    // lib.optionalAttrs (moduleSystem != "darwin") {
       pipes = "${pipesCmd}/bin/pipes"; # Pipes animation, optional theme number N
     };
-  } // lib.optionalAttrs (moduleSystem != "darwin") {
+  }
+  // lib.optionalAttrs (moduleSystem != "darwin") {
     # Weekly tldr cache refresh; Persistent catches up a missed run at next login/boot
     systemd.user.services.tldr-update = {
       Unit.Description = "Update the tldr page cache";
@@ -111,20 +113,22 @@ delib.module {
       };
       Install.WantedBy = [ "timers.target" ];
     };
-  } // lib.optionalAttrs (moduleSystem == "darwin") {
+  }
+  // lib.optionalAttrs (moduleSystem == "darwin") {
     launchd.agents.tldr-update = {
       enable = true;
       config = {
-        ProgramArguments = [ (lib.getExe' pkgs.tealdeer "tldr") "--update" ];
+        ProgramArguments = [
+          (lib.getExe' pkgs.tealdeer "tldr")
+          "--update"
+        ];
         StartInterval = 604800; # 7 days
         RunAtLoad = false;
       };
     };
   };
 
-  darwin.ifEnabled =
-    _:
-    {
-      environment.systemPackages = sharedPackages;
-    };
+  darwin.ifEnabled = _: {
+    environment.systemPackages = sharedPackages;
+  };
 }

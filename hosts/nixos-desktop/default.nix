@@ -262,10 +262,10 @@ delib.host {
       # 🚀 PROGRAMS
       # ---------------------------------------------------------------
       programs = {
-        atuin.enable = true;
+        atuin.enable = false;
         bat.enable = true;
         yazi.plugins.enable = true;
-        cava.enable = true;
+        cava.enable = false;
         # mcpSecrets / mcpEnv default in users/krit/common/programs/claude-code/claude-code-personal.nix
         claude-code.enable = true;
         claude-desktop.enable = true;
@@ -295,8 +295,8 @@ delib.host {
         herdr.enable = true;
         kitty.fontSize = 12;
         lazygit.enable = true;
-        nix-alien.enable = true;
-        nix-ld.enable = true;
+        nix-alien.enable = false;
+        nix-ld.enable = false;
         nltchNur = {
           enable = false;
           packages = [ ];
@@ -304,10 +304,7 @@ delib.host {
 
         npm = {
           enable = true;
-          packages = [
-            "@actual-app/cli" # Actual Budget CLI
-          ];
-          hostPackages = [ ];
+          hostPackages = [ ]; # host-specific npm packages go here; shared ones live in npm-common
         };
         openlogi.enable = true;
         pay-respects.enable = true;
@@ -317,7 +314,7 @@ delib.host {
         skwdWall.enable = false;
         spotifyAdblock.enable = true;
         starship.enable = true;
-        statix.enable = true;
+        statix.enable = false;
         swayosd.enable = true;
         television.enable = false;
         tgt.enable = false;
@@ -355,24 +352,15 @@ delib.host {
 
         appimages = {
           enable = true;
-          apps = [
-            {
-              pname = "actual";
-              version = "26.12.0";
-              url = "https://github.com/actualbudget/actual/releases/download/v26.12.0/Actual-linux-x86_64.AppImage";
-              hash = "sha256-m6w9qasvkhqSVc+rGsMQ+2sww6iGSPM+XN1KKbB4jf0=";
-              extraPkgs = [ ];
-            }
-          ];
+          # Host-specific AppImages go here (shared ones live in appimages-common)
+          apps = [ ];
         };
 
         vicinae = {
           enable = true;
           extraExtensions = with inputs.vicinae-extensions.packages.${pkgs.stdenv.hostPlatform.system}; [
             agenda
-            agent-skills-sh
             aria2-manager
-            # bluetooth  # excluded upstream (vicinaehq/extensions flake.nix): node-gyp build fails in nix sandbox (dbus-next -> usocket), see vicinaehq/extensions#314
             case-converter
             color-converter
             fuzzy-files
@@ -381,13 +369,10 @@ delib.host {
             nerdfont-search
             niri
             number-converter
-            player-pilot
             podman
             port-killer
-            power-profile
             process-manager
             ssh
-            supergenpass
             wifi-commander
             wikipedia
             zoxide-recent-directories
@@ -578,7 +563,7 @@ delib.host {
         };
 
         mango = {
-          enable = true;
+          enable = false;
           monitors = [
             "name:^DP-1$,width:3840,height:2160,refresh:240,x:1440,y:560,scale:1.5"
             "name:^DP-2$,width:3840,height:2160,refresh:144,x:0,y:0,scale:1.5,rr:1"
@@ -618,10 +603,10 @@ delib.host {
           ];
         };
 
-        monitor-picker.enable = true;
+        monitor-picker.enable = false;
 
         niri = {
-          enable = true;
+          enable = false;
           outputs = {
             "DP-1" = {
               mode = {
@@ -689,12 +674,12 @@ delib.host {
         };
 
         waybar-mango = {
-          enable = true;
+          enable = false;
           waybarLayout = langLayout;
         };
 
         waybar-niri = {
-          enable = true;
+          enable = false;
           waybarLayout = langLayout;
         };
 
@@ -702,7 +687,7 @@ delib.host {
         # 🖥️ DESKTOP ENVIRONMENTS
         # ---------------------------------------------------------------
         cosmic = {
-          enable = true;
+          enable = false;
           inherit pinnedApps;
           monitors = [
             {
@@ -738,7 +723,7 @@ delib.host {
         };
 
         gnome = {
-          enable = true;
+          enable = false;
           inherit pinnedApps;
           monitors = [
             {
@@ -856,7 +841,6 @@ delib.host {
           consoleMode = "keep";
         };
         localsend.enable = true;
-        rcloneMount.enable = true;
         shared-folder = {
           enable = true;
           users = [ myconfig.constants.user ];
@@ -939,16 +923,16 @@ delib.host {
       # 🎭 SHARED SPECIALIZATIONS
       # ---------------------------------------------------------------
       specializations = {
-        deep-focus.enable = true;
+        deep-focus.enable = false;
         guest.enable = true;
         ryoku = {
-          enable = true;
+          enable = false;
           # The desktop never suspends (builds, JetKVM, background jobs), like its hypridle.
           settings.power.idle.battery.suspendSec = 0;
           settings.power.idle.ac.suspendSec = 0;
         };
         safe-mode.enable = true;
-        secure-travel.enable = true;
+        secure-travel.enable = false;
       };
 
       # ---------------------------------------------------------------
@@ -987,8 +971,8 @@ delib.host {
         services = {
           cloud = {
             googleDrive.enable = true;
-            onedrivePersonal.enable = true;
-            pcloud.enable = true;
+            onedrivePersonal.enable = false;
+            pcloud.enable = false;
             protonDrive.enable = true;
           };
 
@@ -998,8 +982,11 @@ delib.host {
           };
 
           local-packages-common.enable = true;
+          npm-common.enable = true;
 
           flatpak-common.enable = true;
+
+          appimages-common.enable = true;
 
           logitech.enable = false;
 
@@ -1007,7 +994,7 @@ delib.host {
             desktop-borg-backup.enable = true;
             opencloud-mount.enable = true;
             smb.enable = true;
-            sshfs.enable = true;
+            sshfs.enable = false;
           };
 
           network-tools.enable = true;

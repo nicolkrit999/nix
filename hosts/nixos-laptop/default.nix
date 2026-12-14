@@ -214,7 +214,7 @@ delib.host {
       # 🚀 PROGRAMS
       # ---------------------------------------------------------------
       programs = {
-        atuin.enable = true;
+        atuin.enable = false;
         bat.enable = true;
         yazi.plugins.enable = true;
         cava.enable = false;
@@ -248,7 +248,7 @@ delib.host {
         kitty.fontSize = 12;
         lazygit.enable = true;
         nix-alien.enable = false;
-        nix-ld.enable = true;
+        nix-ld.enable = false;
         nltchNur = {
           enable = false;
           packages = [ ];
@@ -256,10 +256,7 @@ delib.host {
 
         npm = {
           enable = true;
-          packages = [
-            "@actual-app/cli" # Actual Budget CLI
-          ];
-          hostPackages = [ ];
+          hostPackages = [ ]; # host-specific npm packages go here; shared ones live in npm-common
         };
         openlogi.enable = true;
         prismlauncher.enable = false;
@@ -308,39 +305,27 @@ delib.host {
 
         appimages = {
           enable = true;
-          apps = [
-            {
-              pname = "actual";
-              version = "26.12.0";
-              url = "https://github.com/actualbudget/actual/releases/download/v26.12.0/Actual-linux-x86_64.AppImage";
-              hash = "sha256-m6w9qasvkhqSVc+rGsMQ+2sww6iGSPM+XN1KKbB4jf0=";
-              extraPkgs = [ ];
-            }
-          ];
+          # Host-specific AppImages go here (shared ones live in appimages-common)
+          apps = [ ];
         };
 
         vicinae = {
           enable = true;
           extraExtensions = with inputs.vicinae-extensions.packages.${pkgs.stdenv.hostPlatform.system}; [
             agenda
-            agent-skills-sh
             aria2-manager
-            # bluetooth  # excluded upstream (vicinaehq/extensions flake.nix): node-gyp build fails in nix sandbox (dbus-next -> usocket), see vicinaehq/extensions#314
             case-converter
             color-converter
             fuzzy-files
             github
-            gnome-settings
             it-tools
             nerdfont-search
             niri
             number-converter
-            player-pilot
             podman
             port-killer
             process-manager
             ssh
-            supergenpass
             wifi-commander
             wikipedia
             zoxide-recent-directories
@@ -541,7 +526,7 @@ delib.host {
         monitor-picker.enable = true;
 
         niri = {
-          enable = true;
+          enable = false;
           outputs = {
             "eDP-1" = {
               mode = {
@@ -589,7 +574,7 @@ delib.host {
         };
 
         waybar-niri = {
-          enable = true;
+          enable = false;
           waybarLayout = langLayout;
         };
 
@@ -686,7 +671,6 @@ delib.host {
           consoleMode = "5"; # firmware console mode number, hardware specific
         };
         localsend.enable = true;
-        rcloneMount.enable = true;
         shared-folder = {
           enable = true;
           users = [ myconfig.constants.user ];
@@ -779,7 +763,7 @@ delib.host {
       specializations = {
         deep-focus.enable = false;
         guest.enable = true;
-        ryoku.enable = true;
+        ryoku.enable = false;
         safe-mode.enable = true;
         secure-travel.enable = true;
       };
@@ -821,7 +805,7 @@ delib.host {
           cloud = {
             googleDrive.enable = true;
             onedrivePersonal.enable = false;
-            pcloud.enable = true;
+            pcloud.enable = false;
             protonDrive.enable = true;
           };
 
@@ -832,8 +816,11 @@ delib.host {
           };
 
           local-packages-common.enable = true;
+          npm-common.enable = true;
 
           flatpak-common.enable = true;
+
+          appimages-common.enable = true;
 
           logitech = {
             enable = false;
@@ -848,7 +835,7 @@ delib.host {
             laptop-borg-backup.enable = true;
             opencloud-mount.enable = true;
             smb.enable = true;
-            sshfs.enable = true;
+            sshfs.enable = false;
           };
 
           network-tools.enable = true;

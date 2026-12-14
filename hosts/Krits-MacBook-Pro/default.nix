@@ -114,10 +114,7 @@ delib.host {
         herdr.enable = false;
         npm = {
           enable = true;
-          packages = [
-            "@actual-app/cli" # Actual Budget CLI
-          ];
-          hostPackages = [ ];
+          hostPackages = [ ]; # host-specific npm packages go here; shared ones live in npm-common
         };
         prismlauncher.enable = false;
         pay-respects.enable = true;
@@ -181,6 +178,7 @@ delib.host {
           };
 
           local-packages-common.enable = true;
+          npm-common.enable = true;
 
           network-tools.enable = true;
         };
