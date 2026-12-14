@@ -22,6 +22,9 @@ delib.module {
       oxygen
     ];
 
+    # merkuro is installed by programs.kde-pim (plasma6 enables it), not by the plasma6 optional list, so excludePackages cannot remove it
+    programs.kde-pim.merkuro = false;
+
     # kwallet pieces cannot be excluded from plasma6: see Documentation/usage/gotchas/secret-service-single-provider.md
     systemd.user.services.plasma-kwallet-pam.enable = false;
 
