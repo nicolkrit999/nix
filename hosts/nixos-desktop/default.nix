@@ -306,7 +306,6 @@ delib.host {
           enable = true;
           packages = [
             "@actual-app/cli" # Actual Budget CLI
-            "yoinks" # Video downloader
           ];
           hostPackages = [ ];
         };
@@ -423,10 +422,6 @@ delib.host {
             {
               name = "remove-paywall";
               hash = "sha256-OIi07ZdBv0ncqUbRke4iGBnF0Z8OnpXsXi/ZVoxLat0=";
-            }
-            {
-              name = "video-downloader";
-              hash = "sha256-EsyV1+zfbcRovQIte7EYKuk2k9Rekqyd+nwRtvK6X8c=";
             }
             {
               name = "visual-studio-code-recent-projects";

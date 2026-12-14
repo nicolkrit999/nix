@@ -15,7 +15,7 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 - `hosts/nixos-desktop/default.nix` and `hosts/nixos-laptop/default.nix` `appimages.apps` entry: `version`, `url` (version appears in the tag and the file name), `hash`. Both hosts together.
 
 ### C - Vicinae Raycast extensions
-- `modules/nixos/programs/vicinae.nix` `raycastRev` (default, raycast/extensions main HEAD) + `extraRayCastExtensions` hashes in both host `default.nix` (9 entries each: downloads-manager, gif-search, google-search, google-translate [installName translate], lorem-ipsum, notion, remove-paywall, video-downloader, visual-studio-code-recent-projects [installName visual-studio-code]).
+- `modules/nixos/programs/vicinae.nix` `raycastRev` (default, raycast/extensions main HEAD) + `extraRayCastExtensions` hashes in both host `default.nix` (8 entries each: downloads-manager, gif-search, google-search, google-translate [installName translate], lorem-ipsum, notion, remove-paywall, visual-studio-code-recent-projects [installName visual-studio-code]).
 - A rev bump invalidates ALL hashes: recompute each via the fake-hash recipe. An extension missing upstream: report, never silently drop. The `bluetooth` extension stays commented (blocked upstream).
 - Both hosts get identical hashes.
 

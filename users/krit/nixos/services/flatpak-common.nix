@@ -136,7 +136,6 @@ delib.module {
 
           "io.github.iionel.Visu" # Algorithm visualizer
           "io.github.lluciocc.Vish" # Gui bash script editor
-          "io.github.shonebinu.Brief" # Brief, command lines cheatsheet application
           "io.github.tobagin.karere" # Karere, WhatsApp Web client (multi-account, hardware-accelerated video)
 
           # Ladybird browser, from its own signed repo (remote "ladybird" below)
