@@ -214,6 +214,8 @@ let
         ++ lib.attrByPath [ "home-manager" "users" user "services" "flatpak" "packages" ] [ ] config
       );
 
+      appimageNames = map (a: a.pname) (lib.attrByPath [ "myconfig" "programs" "appimages" "apps" ] [ ] config);
+
       isProvided = name: isProgramEnabled name || builtins.elem name userPackageNames;
     };
 
@@ -289,7 +291,7 @@ let
       )
       mediaRoles;
 
-  # Optional mail client (flatpak app id or its .desktop id) for mailto: links and .eml files; "" keeps the
+  # Optional mail client (flatpak app id, programs.appimages pname, or its .desktop id) for mailto: links and .eml files; "" keeps the
   # thunderbird/browser fallback. Not in mediaRoles: those always fall back to an installable default package.
   resolveMailClient =
     myconfig:
@@ -297,7 +299,9 @@ let
       want = myconfig.mime.mailClient;
       stem = lib.removeSuffix ".desktop" want;
       flatpakIds = (providedBy myconfig).flatpakIds;
-      present = isFlatpakId stem && builtins.elem stem flatpakIds;
+      present =
+        (isFlatpakId stem && builtins.elem stem flatpakIds)
+        || builtins.elem stem (providedBy myconfig).appimageNames;
     in
     {
       inherit want;
@@ -323,7 +327,7 @@ delib.module {
     sheetEditor = strOption "libreoffice"; # xlsx xls ods csv
     slideEditor = strOption "libreoffice"; # pptx ppt odp
     archiveManager = strOption "ark"; # zip tar gz 7z rar
-    mailClient = strOption ""; # mailto: links, .eml; flatpak app id (must be in services.flatpak.packages), "" = thunderbird when enabled, else the browser
+    mailClient = strOption ""; # mailto: links, .eml; flatpak app id (in services.flatpak.packages) or programs.appimages pname, "" = thunderbird when enabled, else the browser
 
     # Package names (pkgs, then pkgs.kdePackages) installed once into systemPackages for role overrides whose package
     # is not otherwise installed, e.g. docEditor = "org.kde.kate.desktop"; extraAppPackages = [ "kate" ]
@@ -355,7 +359,7 @@ delib.module {
               }; using the default \"${e.name}\" instead.")
           media
         ++ lib.optional (resolveMailClient myconfig).fellBack
-          "mime: mailClient = \"${myconfig.mime.mailClient}\" is not a flatpak id in services.flatpak.packages; using the thunderbird/browser fallback instead."
+          "mime: mailClient = \"${myconfig.mime.mailClient}\" is neither a flatpak id in services.flatpak.packages nor a programs.appimages pname; using the thunderbird/browser fallback instead."
         ++ lib.optional (extras.unresolved != [ ])
           "mime: extraAppPackages has names that are neither a package in pkgs/pkgs.kdePackages nor provided by an enabled module (${lib.concatStringsSep ", " extras.unresolved}); nothing is installed for them.";
     };
