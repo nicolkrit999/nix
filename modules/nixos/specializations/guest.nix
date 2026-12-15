@@ -9,6 +9,9 @@ let
   myUserName = config.myconfig.constants.user;
   guestUid = 2000;
   guestUidStr = toString guestUid;
+  # Thread-inclusive task cap of the guest slice (a browser with many tabs easily uses several
+  # hundred threads); the watchdog below acts at 80% of it.
+  guestTasksMax = 2048;
   outerHiddenHomes = config.myconfig.home.hiddenHomes;
   isLaptop = config.networking.hostName == "nixos-laptop";
   excludedPersistDirs = [
@@ -23,10 +26,22 @@ let
   moduleOff = lib.foldl' lib.recursiveUpdate { } (
     map (path: lib.setAttrByPath ([ "myconfig" ] ++ path ++ [ "enable" ]) (lib.mkForce false)) (
       lib.filter (path: lib.hasAttrByPath ([ "myconfig" ] ++ path) options) [
-        [ "programs" "openlogi" ]
-        [ "programs" "thunderbird" ]
-        [ "services" "autotrash" ]
-        [ "services" "snapshots" ]
+        [
+          "programs"
+          "openlogi"
+        ]
+        [
+          "programs"
+          "thunderbird"
+        ]
+        [
+          "services"
+          "autotrash"
+        ]
+        [
+          "services"
+          "snapshots"
+        ]
       ]
     )
   );
@@ -65,7 +80,11 @@ delib.module {
     let
       guestScaleScript = pkgs.writeShellApplication {
         name = "guest-scale";
-        runtimeInputs = [ pkgs.wlr-randr pkgs.util-linux pkgs.coreutils ];
+        runtimeInputs = [
+          pkgs.wlr-randr
+          pkgs.util-linux
+          pkgs.coreutils
+        ];
         text = ''
           out=""
           for _ in $(seq 1 50); do
@@ -197,12 +216,60 @@ delib.module {
         '';
 
         nix.settings.allowed-users = lib.mkForce [ myUserName ];
+
+        # The guest gets the internet only: no LAN, no tailnet, no link-local (NAS, router admin
+        # pages, printers, other devices). Matched on the guest uid, so the host's own traffic is
+        # untouched. DNS stays open (a resolver may live on the LAN); loopback is exempt.
+        # Side effects: LAN printers and LAN captive portals do not work for the guest.
+        networking.firewall.extraCommands = ''
+          for ipt in iptables ip6tables; do
+            $ipt -N guest-out 2>/dev/null || $ipt -F guest-out
+            $ipt -C OUTPUT -m owner --uid-owner ${guestUidStr} -j guest-out 2>/dev/null \
+              || $ipt -I OUTPUT -m owner --uid-owner ${guestUidStr} -j guest-out
+            $ipt -A guest-out -o lo -j RETURN
+            $ipt -A guest-out -p udp --dport 53 -j RETURN
+            $ipt -A guest-out -p tcp --dport 53 -j RETURN
+          done
+          for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10; do
+            iptables -A guest-out -d $net -j REJECT
+          done
+          for net in fc00::/7 fe80::/10; do
+            ip6tables -A guest-out -d $net -j REJECT
+          done
+        '';
+
+        # Cheap kernel info-leak / attack-surface reductions, only while the guest spec runs.
+        # mkDefault: a host that sets the same key wins.
+        boot.kernel.sysctl = {
+          "kernel.dmesg_restrict" = lib.mkDefault 1;
+          "kernel.kptr_restrict" = lib.mkDefault 2;
+          "kernel.unprivileged_bpf_disabled" = lib.mkDefault 1;
+          "net.core.bpf_jit_harden" = lib.mkDefault 2;
+          "kernel.yama.ptrace_scope" = lib.mkDefault 1;
+          "fs.protected_symlinks" = lib.mkDefault 1;
+          "fs.protected_hardlinks" = lib.mkDefault 1;
+          "fs.protected_fifos" = lib.mkDefault 2;
+          "fs.protected_regular" = lib.mkDefault 2;
+        };
         sops.secrets.github_fg_pat_token_nix.mode = lib.mkForce "0400";
 
         environment.persistence."/persist".directories = lib.mkForce (
-          map (d: { inherit (d) directory user group mode; }) (
-            lib.filter (d: !(lib.elem d.directory excludedPersistDirs)) config.environment.persistence."/persist".directories
-          )
+          map
+            (d: {
+              inherit (d)
+                directory
+                user
+                group
+                mode
+                ;
+            })
+            (
+              lib.filter
+                (
+                  d: !(lib.elem d.directory excludedPersistDirs)
+                )
+                config.environment.persistence."/persist".directories
+            )
         );
 
         users = {
@@ -212,7 +279,10 @@ delib.module {
             shell = pkgs.bashInteractive;
             uid = guestUid;
             group = "guest";
-            extraGroups = [ "audio" "video" ];
+            extraGroups = [
+              "audio"
+              "video"
+            ];
             hashedPassword = "$6$Cqklpmh3CX0Cix4Y$OCx6/ud5bn72K.qQ3aSjlYWX6Yqh9XwrQHSR1GnaPRud6W4KcyU9c3eh6Oqn7bjW3O60oEYti894sqVUE1e1O0";
             createHome = true;
           };
@@ -262,10 +332,78 @@ delib.module {
           ++ [
             "L+ /home/guest/.config/xfce4/labwc/autostart - - - - ${guestLabwcAutostart}"
           ];
+          # Resource containment for the guest cgroup (fork bombs, memory hogs, disk abuse).
+          # TasksMax is the actual fork-bomb stop: logind's default cap is 33% of pid_max, i.e.
+          # effectively unlimited. MemoryHigh throttles reclaim before the hard MemoryMax so the
+          # host does not thrash; no swap for the guest; oomd kills the guest cgroup on sustained
+          # memory pressure before the whole machine stalls. Verify the effective values with
+          # `systemctl show user-${guestUidStr}.slice -p TasksMax -p MemoryHigh -p MemoryMax`.
           slices."user-${guestUidStr}".sliceConfig = {
+            TasksMax = guestTasksMax;
+            MemoryHigh = "60%";
             MemoryMax = "75%";
-            CPUWeight = 90;
+            MemorySwapMax = 0;
+            CPUWeight = 50;
+            CPUQuota = "400%";
+            IOWeight = 50;
+            ManagedOOMMemoryPressure = "kill";
+            ManagedOOMMemoryPressureLimit = "50%";
           };
+
+          # Active cleanup: the limits above only contain a fork bomb, they do not kill it. This
+          # watchdog (root, cgroup v2) watches the guest slice and, when the task count stays near
+          # the cap for ~4 s, kills the heaviest sub-cgroup with cgroup.kill (atomic: also catches
+          # processes that fork while being killed). Memory hogs are handled by oomd/kernel OOM.
+          services.guest-watchdog = {
+            description = "Kill runaway guest cgroups (fork bombs)";
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig = {
+              Restart = "always";
+              RestartSec = 2;
+              Nice = -5;
+              ExecStart = lib.getExe (
+                pkgs.writeShellApplication {
+                  name = "guest-watchdog";
+                  runtimeInputs = [
+                    pkgs.coreutils
+                    pkgs.util-linux
+                  ];
+                  text = ''
+                    slice=/sys/fs/cgroup/user.slice/user-${guestUidStr}.slice
+                    limit=${toString (guestTasksMax * 8 / 10)}
+                    strikes=0
+                    while sleep 2; do
+                      if [ ! -r "$slice/pids.current" ]; then strikes=0; continue; fi
+                      cur=$(<"$slice/pids.current")
+                      if [ "$cur" -ge "$limit" ]; then strikes=$((strikes + 1)); else strikes=0; fi
+                      [ "$strikes" -ge 2 ] || continue
+                      # Descend into the child cgroup holding at least half of the tasks.
+                      target=$slice
+                      while :; do
+                        best=""; bestn=0
+                        for d in "$target"/*/; do
+                          [ -r "$d/pids.current" ] || continue
+                          n=$(<"$d/pids.current")
+                          if [ "$n" -gt "$bestn" ]; then best=''${d%/}; bestn=$n; fi
+                        done
+                        tot=$(<"$target/pids.current")
+                        if [ -n "$best" ] && [ $((bestn * 2)) -ge "$tot" ]; then target=$best; else break; fi
+                      done
+                      logger -t guest-watchdog "tasks=$cur >= $limit: killing $target"
+                      echo 1 > "$target/cgroup.kill" || logger -t guest-watchdog "cgroup.kill failed for $target"
+                      strikes=0
+                    done
+                  '';
+                }
+              );
+            };
+          };
+
+          # No core dumps: they would be written into RAM (tmpfs home) or the host journal.
+          coredump.extraConfig = ''
+            Storage=none
+            ProcessSizeMax=0
+          '';
         };
 
         environment = {
