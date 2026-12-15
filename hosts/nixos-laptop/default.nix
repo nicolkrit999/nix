@@ -764,7 +764,10 @@ delib.host {
       # ---------------------------------------------------------------
       specializations = {
         deep-focus.enable = false;
-        guest.enable = true;
+        guest = {
+          enable = true;
+          scale = 1.5; # 3200x2000 panel is unusable at 1.0
+        };
         ryoku.enable = false;
         safe-mode.enable = true;
         secure-travel.enable = true;

@@ -28,7 +28,7 @@ This NixOS configuration began as a local copy and adaptation of the excellent w
 While that repository laid the foundation, this setup has been **heavily customized** and expanded over time. Key changes include:
 
 - **Heavily improved host variables**: many more aspects configurable per host.
-- **Multiple Desktop Environments**: Hyprland (with waybar, caelestia, noctalia), Mango, niri, KDE, GNOME, Cosmic (XFCE only for the guest specialization).
+- **Multiple Desktop Environments**: Hyprland (with waybar, caelestia, noctalia), Mango, niri, KDE, GNOME, Cosmic (Xfce on Wayland only for the guest specialization).
 - **Ephemeral Guest User**: secure, non-persistent account with automatic RAM-based home wipe on reboot.
 - **Theming Overhaul**: base16 colorscheme + Catppuccin via `stylix`.
 - **Hybrid Declarative Aspects**: declarative config coexisting with official non-Nix customization methods.

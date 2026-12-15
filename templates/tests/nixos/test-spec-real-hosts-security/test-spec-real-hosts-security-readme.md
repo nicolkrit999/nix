@@ -52,14 +52,17 @@ secure-travel keeps tailscale on (it is the VPN, an exit node is picked by hand)
 | nix | `nix.settings.allowed-users == [ <main user> ]`; sops `github_fg_pat_token_nix` mode `0400` |
 | persistence | real guest `/persist` directories lack linger, docker, containers, tailscale, flatpak and snapper dirs |
 | background units | guest has no `flatpak-managed-install`, `nh-clean`, `snapperd`, snapper timers or `cleanup-trash` units and the openlogi and thunderbird modules are off (controls in the fixture table) |
-| display manager | autoLogin enabled for `guest` (user exists), `defaultSession == xfce`, xfce enabled |
+| display manager | autoLogin enabled for `guest` (user exists), `defaultSession == xfce-wayland` on every host, xfce enabled, `xfce.enableWaylandSession` true |
+| labwc session files | tmpfiles `L+` links for `~/.config/xfce4/labwc/rc.xml` and `autostart` point at store files on both hosts, the three config dirs are created owned by `guest`; the autostart text (read from the `.drv`, no build) imports the env via `dbus-update-activation-environment`, starts `guest-session.target` and always runs `guest-welcome`; `systemd.user.targets.guest-session` binds, wants and precedes `graphical-session.target`; no `xdg-desktop-portal` Requisite drop-in |
+| scale | `guest-scale.desktop` and the `guest-scale` call in the autostart exist exactly when `specializations.guest.scale != 1.0`; laptop: scale 1.5 on `eDP-1`; desktop: neither entry nor call; `guest-haptics-rebind.desktop` exists exactly where the base has `touchpad-haptics-rebind-boot` |
+| shell | `guest` login shell is `bashInteractive` |
 | groups | guest not in `wheel`; `extraGroups` are `audio` and `video` only |
-| packages | no `zenity` in `systemPackages`; `guest-welcome` autostart still exists |
-| AccountsService tmpfiles rule | contains escaped `[User]\nSession=xfce\n`, no real newline, session equals `defaultSession` |
+| packages | no `zenity` in `systemPackages`; no `guest-welcome.desktop` XDG autostart entry (the welcome runs from the labwc autostart) |
+| AccountsService tmpfiles rule | contains escaped `[User]\nSession=<per-host session>\n`, no real newline, session equals `defaultSession` |
 | guest hidden home | the guest spec's `/home/.hidden` does not list `guest`; the base lists it |
 | DEs | hyprland, niri, mango, gnome, kde, cosmic all `false` |
 | stylix, bluetooth | `false` |
-| tags / controls | tags contain `guest`; base has no guest user |
+| tags / controls | tags contain `guest`; base has no guest user; control: the autostart text reader returns a non-empty script |
 
 ### secure-travel (checked on a real host only when it declares the specialisation; the fixture controls always cover it)
 | Check | Expected |

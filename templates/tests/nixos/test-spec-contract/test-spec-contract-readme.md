@@ -45,7 +45,7 @@ check results as strings (`"ok"` / `"FAIL: ..."`).
 | `programs.headroom.enable` | `false` |
 | `headroom-proxy` user unit | absent (base present) |
 | `krit.programs.claude-code-wrappers.enable` | `false` |
-| autostart `.desktop` | Exec ends in `/bin/guest-welcome`, `OnlyShowIn=XFCE;`, absent in base |
+| labwc autostart | `~/.config/xfce4/labwc/autostart` is an `L+` link whose script (read from the `.drv`) runs `/bin/guest-welcome` and starts `guest-session.target`; no `guest-welcome.desktop` entry; base has no such link |
 | `myconfig.services.tailscale.enable`, `services.tailscale.enable` | `false` |
 | `myconfig.services.localsend.enable`, `services.openssh.enable`, `services.avahi.enable` | `false` |
 | `virtualisation.docker.enable`, `virtualisation.podman.enable` | `false` |
@@ -53,7 +53,7 @@ check results as strings (`"ok"` / `"FAIL: ..."`).
 | sops `github_fg_pat_token_nix` mode | `"0400"` (base `"0444"`) |
 | `environment.persistence."/persist".directories` | no `/var/lib/systemd/linger`, other entries kept (base has it) |
 | `users.users.guest.extraGroups` | `audio`, `video` only |
-| zenity | not in `environment.systemPackages` (the `guest-welcome` autostart still exists) |
+| zenity | not in `environment.systemPackages` (the labwc autostart still runs `guest-welcome`) |
 
 ### deep-focus
 | Check | Expected |

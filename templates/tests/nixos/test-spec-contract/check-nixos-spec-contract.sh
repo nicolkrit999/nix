@@ -75,7 +75,7 @@ run_check "check-guest-pat-token-mode"           "sops PAT secret mode == 0400"
 run_check "check-guest-no-linger-persistence"    "persistence lacks /var/lib/systemd/linger"
 run_check "check-guest-extra-groups"             "guest extraGroups == audio, video"
 run_check "check-guest-no-zenity-system-package" "zenity not in systemPackages"
-run_check "check-guest-welcome-desktop"    "autostart .desktop Exec points to guest-welcome"
+run_check "check-guest-welcome-desktop"    "labwc autostart runs guest-welcome, no .desktop entry"
 
 echo ""
 echo -e "${BOLD}deep-focus${NC}"

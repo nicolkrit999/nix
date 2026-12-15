@@ -52,7 +52,7 @@ Stock `hyprland.portal` (`UseIn` includes `wlroots`) can leak into mango
   is overlay-patched (`wlrDesktops` = `mango;sway;wlroots`); the manifest-only
   `gnome-keyring.portal` carries its own `UseIn=` list.
 - `portalConfig.mango`, `.cosmic` and `.common` (used by unlisted desktops such
-  as the guest XFCE) route the session-only interfaces `Background`,
+  as the guest Xfce) route the session-only interfaces `Background`,
   `GlobalShortcuts`, `RemoteDesktop`, `Clipboard`, `InputCapture`, `Usb` to
   `none` (`common` also `ScreenCast`). mango also sets `Inhibit = none`
   (an empty list renders as an empty `Inhibit=` line, which xdp treats as

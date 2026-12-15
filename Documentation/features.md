@@ -146,9 +146,10 @@ A secure, non-persistent account for visitors, implemented as a **NixOS speciali
 - **Credentials**: username and password are both `guest`.
 - **Autologin** the guest is already logged in after booting into the generation.
 - **Hidden homes**: every boot writes `/home/.hidden` (`myconfig.home.hiddenHomes`) listing the home directories of the other boot modes (guest, ryoku, school) so file managers show only the current user's home.
+- **Display scale**: the host sets `specializations.guest.scale` (laptop `1.5`) and the guest session applies it automatically at login, so guests never touch display settings.
 - **Restricted**: no `sudo`, no access to the NixOS config.
 - **Pre-loaded apps**: Firefox, file manager, text editor (Mousepad), screenshot tool and archive manager (File Roller).
-- **Forced DE**: only XFCE is accessible; all other WMs/DEs are disabled by the specialization.
+- **Forced DE**: only Xfce (Wayland session on labwc, one workspace, bash login shell) is accessible; all other WMs/DEs are disabled by the specialization.
 - **No krit services**: tailscale, sshd, avahi, localsend, uxplay, docker/podman, the NAS/cloud/Windows mounts, borg backups and the krit user-manager linger are switched off; the guest is not in the `networkmanager` group, is not allowed to use the nix daemon and cannot read the GitHub token secret (mode 0400).
 - **Resource cap**: systemd slice limits the guest to 75% of the total RAM available and a lower CPU weight (90%).
 - **Ephemeral home**: the entire home folder is stored in RAM (`tmpfs`) and wiped on every reboot/shutdown.

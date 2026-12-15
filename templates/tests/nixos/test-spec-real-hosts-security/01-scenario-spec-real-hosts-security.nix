@@ -41,7 +41,16 @@ let
     [ "services" "windows-mount" ]
   ];
   kritEnable = c: p: lib.attrByPath ([ "myconfig" "krit" ] ++ p ++ [ "enable" ]) false c;
+  expectedSession = "xfce-wayland";
   tmpRule = lib.findFirst (r: lib.hasInfix "AccountsService/users/guest" r && lib.hasPrefix "f " r) "" g.systemd.tmpfiles.rules;
+  guestRule = suffix: lib.findFirst (r: lib.hasInfix "/home/guest/${suffix}" r) "" g.systemd.tmpfiles.rules;
+  autostartRule = guestRule ".config/xfce4/labwc/autostart";
+  rcRule = guestRule ".config/xfce4/labwc/rc.xml";
+  drvText = rule: lib.concatMapStrings builtins.readFile (builtins.attrNames (builtins.getContext rule));
+  autostartText = drvText autostartRule;
+  guestScale = g.myconfig.specializations.guest.scale;
+  scaled = guestScale != 1.0;
+  hapticsHost = base.systemd.user.services ? touchpad-haptics-rebind-boot;
 
   s = spec "secure-travel";
   sysctl = s.boot.kernel.sysctl;
@@ -124,14 +133,36 @@ let
       eq "openlogi/thunderbird" [ g.myconfig.programs.openlogi.enable g.myconfig.programs.thunderbird.enable ] [ false false ];
     "guest: extraGroups are audio and video only" = eq "extraGroups" (lib.sort lib.lessThan g.users.users.guest.extraGroups) [ "audio" "video" ];
     "guest: no zenity in systemPackages" = yes "zenity installed system-wide" (!(builtins.elem "zenity" (pkgNames g.environment.systemPackages)));
-    "guest: welcome autostart still exists" = yes "guest-welcome autostart missing" (g.environment.etc ? "xdg/autostart/guest-welcome.desktop");
+    "guest: no guest-welcome XDG autostart entry" = yes "guest-welcome.desktop still present" (!(g.environment.etc ? "xdg/autostart/guest-welcome.desktop"));
+    "guest: labwc autostart link targets a store file" = yes "rule=${builtins.toJSON autostartRule}" (lib.hasPrefix "L+ " autostartRule && inRule " /nix/store/" autostartRule);
+    "guest: labwc rc.xml link targets a store file" = yes "rule=${builtins.toJSON rcRule}" (lib.hasPrefix "L+ " rcRule && inRule " /nix/store/" rcRule);
+    "guest: labwc config dirs are created owned by guest" =
+      yes "dirs missing" (lib.all (d: builtins.elem "d /home/guest/${d} 0700 guest guest -" g.systemd.tmpfiles.rules) [ ".config" ".config/xfce4" ".config/xfce4/labwc" ]);
+    "guest: labwc autostart starts guest-session.target and imports env" =
+      yes "autostart lacks guest-session.target start or env import" (inRule "start --no-block guest-session.target" autostartText && inRule "dbus-update-activation-environment --systemd WAYLAND_DISPLAY" autostartText);
+    "guest: labwc autostart always starts the welcome dialog" = yes "guest-welcome missing" (inRule "guest-welcome" autostartText);
+    "guest: guest-session.target binds, wants and precedes graphical-session.target" =
+      let t = g.systemd.user.targets.guest-session; in
+      eq "guest-session" [ t.bindsTo t.wants t.before ] (lib.genList (_: [ "graphical-session.target" ]) 3);
+    "guest: no xdg-desktop-portal Requisite drop-in" = yes "portal drop-in present" (!(g.systemd.user.services ? xdg-desktop-portal && (g.systemd.user.services.xdg-desktop-portal.unitConfig or { }) ? Requisite));
+    "guest: login shell is bashInteractive" = eq "guest shell" (g.users.users.guest.shell.pname or "") "bash-interactive";
+    "guest: scale autostart (entry + labwc autostart call) follows scale != 1.0" =
+      eq "scale wiring" [ (g.environment.etc ? "xdg/autostart/guest-scale.desktop") (inRule "/bin/guest-scale" autostartText) ] [ scaled scaled ];
+    "guest: laptop scales to 1.5 on eDP-1" =
+      if host == "nixos-laptop" then eq "scale/output" [ guestScale g.myconfig.specializations.guest.scaleOutput ] [ 1.5 "eDP-1" ] else "ok";
+    "guest: desktop has no scale entry and no scale call" =
+      if host == "nixos-desktop" then yes "scale wiring on desktop" (!(g.environment.etc ? "xdg/autostart/guest-scale.desktop") && !(inRule "/bin/guest-scale" autostartText)) else "ok";
+    "guest: haptics rebind entry exists exactly where the host has the unit" =
+      eq "haptics entry" (g.environment.etc ? "xdg/autostart/guest-haptics-rebind.desktop") hapticsHost;
+    "control: autostart text reader sees the script (not empty)" = yes "empty autostart text" (autostartText != "");
     "guest: autoLogin enabled for guest" = eq "autoLogin" [ g.services.displayManager.autoLogin.enable g.services.displayManager.autoLogin.user ] [ true "guest" ];
     "guest: autoLogin user exists in users.users" = yes "autoLogin user missing" (g.users.users ? ${g.services.displayManager.autoLogin.user});
-    "guest: defaultSession == xfce" = eq "defaultSession" g.services.displayManager.defaultSession "xfce";
+    "guest: defaultSession == xfce-wayland on every host" = eq "defaultSession" g.services.displayManager.defaultSession expectedSession;
     "guest: xfce desktop manager enabled" = eq "xfce" g.services.xserver.desktopManager.xfce.enable true;
+    "guest: xfce Wayland session enabled" = eq "enableWaylandSession" g.services.xserver.desktopManager.xfce.enableWaylandSession true;
     "guest: not in wheel" = yes "guest has wheel" (!(builtins.elem "wheel" g.users.users.guest.extraGroups));
     "guest: AccountsService rule has escaped \\n (no real newline)" =
-      yes "rule=${builtins.toJSON tmpRule}" (inRule "[User]\\nSession=xfce\\n" tmpRule && !(inRule "\n" tmpRule));
+      yes "rule=${builtins.toJSON tmpRule}" (inRule "[User]\\nSession=${expectedSession}\\n" tmpRule && !(inRule "\n" tmpRule));
     "guest: AccountsService session matches defaultSession" =
       yes "session mismatch" (inRule "Session=${g.services.displayManager.defaultSession}\\n" tmpRule);
     "guest: /home/.hidden in the spec omits guest and the base lists it" =

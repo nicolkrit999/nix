@@ -236,6 +236,8 @@ let
     if lib.strings.hasInfix substr str then "ok"
     else "FAIL: ${name}: expected to contain '${substr}'";
 
+  guestAutostartRule = c: lib.findFirst (r: lib.hasInfix "/.config/xfce4/labwc/autostart" r) "" c.systemd.tmpfiles.rules;
+  guestAutostartText = c: lib.concatMapStrings builtins.readFile (builtins.attrNames (builtins.getContext (guestAutostartRule c)));
   hasPkg = pkglist: pname: builtins.any (p: (p.pname or p.name or "") == pname) pkglist;
   checkPkgInList = name: basePkgs: pkglist: pname:
     if hasPkg basePkgs pname then "FAIL: ${name}: '${pname}' already in base home.packages, check is vacuous"
@@ -317,19 +319,20 @@ in
   check-guest-no-zenity-system-package =
     let
       has = c: hasPkg c.environment.systemPackages "zenity";
-      welcome = (spec "guest").environment.etc."xdg/autostart/guest-welcome.desktop".text;
     in
     if has (spec "guest") then "FAIL: zenity in guest environment.systemPackages"
-    else if !(lib.hasInfix "/bin/guest-welcome" welcome) then "FAIL: control: guest-welcome autostart missing, so the zenity-free systemPackages proves nothing"
+    else if !(lib.hasInfix "/bin/guest-welcome" (guestAutostartText (spec "guest"))) then "FAIL: control: guest labwc autostart does not run guest-welcome, so the zenity-free systemPackages proves nothing"
     else "ok";
   check-guest-welcome-desktop =
     let
       path = "xdg/autostart/guest-welcome.desktop";
-      text = (spec "guest").environment.etc.${path}.text;
+      text = guestAutostartText (spec "guest");
     in
-    if config.environment.etc ? ${path} then "FAIL: base host already has ${path}, check is vacuous"
-    else if !(lib.strings.hasInfix "/bin/guest-welcome\n" text) then "FAIL: guest autostart Exec does not end in /bin/guest-welcome"
-    else checkContains "guest autostart OnlyShowIn" text "OnlyShowIn=XFCE;";
+    if guestAutostartRule config != "" then "FAIL: base host already links a labwc autostart, check is vacuous"
+    else if (spec "guest").environment.etc ? ${path} then "FAIL: guest still has the old ${path} entry"
+    else if !(lib.hasPrefix "L+ " (guestAutostartRule (spec "guest"))) then "FAIL: guest labwc autostart is not an L+ link"
+    else if !(lib.hasInfix "/bin/guest-welcome" text) then "FAIL: guest labwc autostart does not run /bin/guest-welcome"
+    else checkContains "guest labwc autostart starts the session target" text "start --no-block guest-session.target";
 
   # ── deep-focus ───────────────────────────────────────────────────────────────
   check-deepfocus-swaync-enabled =
