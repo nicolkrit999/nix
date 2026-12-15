@@ -239,17 +239,17 @@ delib.module {
         '';
 
         # Cheap kernel info-leak / attack-surface reductions, only while the guest spec runs.
-        # mkDefault: a host that sets the same key wins.
+        # mkOverride 900: beats nixpkgs' own mkDefault values (e.g. kptr_restrict); a host plain value still wins.
         boot.kernel.sysctl = {
-          "kernel.dmesg_restrict" = lib.mkDefault 1;
-          "kernel.kptr_restrict" = lib.mkDefault 2;
-          "kernel.unprivileged_bpf_disabled" = lib.mkDefault 1;
-          "net.core.bpf_jit_harden" = lib.mkDefault 2;
-          "kernel.yama.ptrace_scope" = lib.mkDefault 1;
-          "fs.protected_symlinks" = lib.mkDefault 1;
-          "fs.protected_hardlinks" = lib.mkDefault 1;
-          "fs.protected_fifos" = lib.mkDefault 2;
-          "fs.protected_regular" = lib.mkDefault 2;
+          "kernel.dmesg_restrict" = lib.mkOverride 900 1;
+          "kernel.kptr_restrict" = lib.mkOverride 900 2;
+          "kernel.unprivileged_bpf_disabled" = lib.mkOverride 900 1;
+          "net.core.bpf_jit_harden" = lib.mkOverride 900 2;
+          "kernel.yama.ptrace_scope" = lib.mkOverride 900 1;
+          "fs.protected_symlinks" = lib.mkOverride 900 1;
+          "fs.protected_hardlinks" = lib.mkOverride 900 1;
+          "fs.protected_fifos" = lib.mkOverride 900 2;
+          "fs.protected_regular" = lib.mkOverride 900 2;
         };
         sops.secrets.github_fg_pat_token_nix.mode = lib.mkForce "0400";
 
