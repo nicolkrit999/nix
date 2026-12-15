@@ -400,10 +400,10 @@ delib.module {
           };
 
           # No core dumps: they would be written into RAM (tmpfs home) or the host journal.
-          coredump.extraConfig = ''
-            Storage=none
-            ProcessSizeMax=0
-          '';
+          coredump.settings.Coredump = {
+            Storage = "none";
+            ProcessSizeMax = 0;
+          };
         };
 
         environment = {
