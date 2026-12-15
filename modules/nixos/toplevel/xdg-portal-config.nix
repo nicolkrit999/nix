@@ -32,6 +32,8 @@ let
       "org.freedesktop.impl.portal.Screenshot" = lib.mkForce [ "wlr" ];
       "org.freedesktop.impl.portal.Inhibit" = lib.mkForce [ "none" ];
     } // noRoutes sessionOnlyNames;
+    # Xfce Wayland session (guest spec): nixpkgs' labwc module adds this key, so route Secret here too
+    wlroots = { default = [ "wlr" "gtk" ]; } // noRoutes sessionOnlyNames // secretPortal;
     common = { default = [ "gtk" ]; } // noRoutes (sessionOnlyNames ++ [ "ScreenCast" ]) // secretPortal;
   };
 in

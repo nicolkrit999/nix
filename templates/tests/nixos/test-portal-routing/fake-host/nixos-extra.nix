@@ -33,7 +33,11 @@ in
     displayManager.sessionPackages = lib.optional (case.steam or false) common.steamSession ++ lib.optionals ryoku common.ryokuSessions;
     xserver = lib.mkIf (on "xfce" || on "icewm") {
       enable = true;
-      desktopManager.xfce.enable = on "xfce";
+      desktopManager.xfce = {
+        enable = on "xfce";
+        # guest spec: the Wayland session pulls in programs.labwc (labwc-portals.conf, portal config)
+        enableWaylandSession = case.xfceWayland or false;
+      };
       windowManager.icewm.enable = on "icewm";
     };
   };

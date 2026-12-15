@@ -27,6 +27,7 @@ lib.mapAttrs
         ++ lib.optional x.desktopManager.xfce.enable "xfce"
         ++ lib.optional x.windowManager.icewm.enable "icewm";
       hmPortal = hmOn;
+      xfceWayland = x.desktopManager.xfce.enableWaylandSession or false;
       ryoku = c.programs.ryoku.enable or false;
       steam = c.programs.steam.gamescopeSession.enable or false;
     };
