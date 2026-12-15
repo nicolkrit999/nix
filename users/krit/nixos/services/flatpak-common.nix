@@ -161,8 +161,6 @@ delib.module {
           (craftBundle "gridcraft" "0.20.0" "sha256-Yij5PYRS8tUvo0HQXIV0euFtWZfIMood0dBdvfAo/4w=") # Excel-like spreadsheet
           (craftBundle "lightcraft" "0.22.0" "sha256-pLUKwOrCl4Rn9TPhM1/SlXrt3uNx58lPl0YbKGmu17I=") # Lightroom-like photo editor
           (craftBundle "materialcraft" "0.5.0" "sha256-wPairZxIfgpwI+vbnUioox6Km2yqiAA1AM3gEeO82vs=") # Node-based material designer
-          # MailCraft (ZIDAN44/mailcraft): community app, NOT made by the Craft team; standalone bundle, no launcher needed
-          (flatpakBundle "io.github.zidan44.MailCraft" "https://github.com/ZIDAN44/mailcraft/releases/download/v0.45.0/mailcraft-0.45.0-linux-x86_64.flatpak" "sha256-Tz8Injhs2G61j14fyFoOoW59WSZ0YC8E4ZHoDlOWoXA=") # Mail / calendar / contacts client (Outlook-like)
           # NoteCraft (AlienTechSoftware/notecraft): community app, NOT made by the Craft team; own appId, no launcher.
           # Bundle is already tight (no network, no Flatpak talk-name, only xdg-documents = default ~/Documents/NoteCraft); the only override
           # forces X11 for the clipboard (see overrides below).
@@ -198,9 +196,6 @@ delib.module {
         }
         // craftOverrides
         // {
-          # Community app, same hardening; network stays (IMAP/SMTP/OAuth). The bundle's own grants (Downloads, Secret
-          # Service, read-only home, Documents/MailCraft Files) are kept on purpose.
-          "io.github.zidan44.MailCraft" = craftOverride { network = true; };
           # TEMPORARY WORKAROUND (memory: project_notecraft_x11_clipboard_workaround): the app's clipboard crate only reaches X11, so as a
           # Wayland window it fails ("X11 server connection timed out", then an empty clipboard: Xwayland only mirrors the Wayland
           # selection while an X11 window has focus). Running it as an X11 client (Xwayland) makes copy/paste work both ways.

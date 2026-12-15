@@ -154,6 +154,9 @@ let
     ark = "org.kde.ark.desktop";
     file-roller = "org.gnome.FileRoller.desktop";
     kate = "org.kde.kate.desktop";
+    thunderbird = "thunderbird.desktop";
+    kmail = "org.kde.kmail2.desktop";
+    evolution = "org.gnome.Evolution.desktop";
   };
 
   officeDesktopIds = {
@@ -239,23 +242,25 @@ let
       unresolved = map (e: e.name) (lib.filter (e: !e.ok) entries);
     };
 
+  desktopIdProvidedBy =
+    names: id:
+    let
+      stem = lib.removeSuffix ".desktop" id;
+      lastSegment = lib.toLower (lib.last (lib.splitString "." stem));
+    in
+    lib.any
+      (n:
+      desktopIds.${n} or "${n}.desktop" == id
+      || lastSegment == lib.replaceStrings [ "-" "_" ] [ "" "" ] (lib.toLower n))
+      names;
+
   resolveMedia =
     myconfig:
     let
       p = providedBy myconfig;
       extras = resolveExtras myconfig;
 
-      desktopIdProvidedByExtra =
-        id:
-        let
-          stem = lib.removeSuffix ".desktop" id;
-          lastSegment = lib.toLower (lib.last (lib.splitString "." stem));
-        in
-        lib.any
-          (n:
-          desktopIds.${n} or "${n}.desktop" == id
-          || lastSegment == lib.replaceStrings [ "-" "_" ] [ "" "" ] (lib.toLower n))
-          extras.okNames;
+      desktopIdProvidedByExtra = desktopIdProvidedBy extras.okNames;
 
       isPresent =
         name:
@@ -291,23 +296,49 @@ let
       )
       mediaRoles;
 
-  # Optional mail client (flatpak app id, programs.appimages pname, or its .desktop id) for mailto: links and .eml files; "" keeps the
-  # thunderbird/browser fallback. Not in mediaRoles: those always fall back to an installable default package.
+  # Optional mail client (flatpak app id, programs.appimages pname, package name, or the .desktop id of one) for mailto: links and
+  # .eml files; "" keeps the thunderbird/browser fallback. Not in mediaRoles: those always fall back to an installable default package.
   resolveMailClient =
     myconfig:
     let
       want = myconfig.mime.mailClient;
       stem = lib.removeSuffix ".desktop" want;
-      flatpakIds = (providedBy myconfig).flatpakIds;
-      present =
-        (isFlatpakId stem && builtins.elem stem flatpakIds)
-        || builtins.elem stem (providedBy myconfig).appimageNames;
+      p = providedBy myconfig;
+      extras = resolveExtras myconfig;
+      isDesk = isDesktopId want;
+
+      externalPresent =
+        (isFlatpakId stem && builtins.elem stem p.flatpakIds)
+        || builtins.elem stem p.appimageNames;
+
+      candidates =
+        if isDesk then
+          lib.filter (n: !isFlatpakId n) (lib.attrNames (lib.filterAttrs (_: v: v == want) desktopIds) ++ [ stem ])
+        else
+          [ want ];
+
+      pkgPresent =
+        want != "" && !isFlatpakId stem && (
+          if isDesk then
+            lib.any p.isProvided candidates || desktopIdProvidedBy extras.okNames want
+          else
+            getPkg want != null || p.isProvided want
+        );
+
+      present = externalPresent || pkgPresent;
     in
     {
       inherit want;
-      desktop = if want != "" && present then "${stem}.desktop" else null;
+      desktop =
+        if want == "" || !present then null
+        else if externalPresent then "${stem}.desktop"
+        else if isDesk then want
+        else desktopIdOf "mailClient" want;
+      install = lib.optional
+        (want != "" && !externalPresent && !isDesk && !isFlatpakId want && getPkg want != null && !p.isProvided want)
+        (getPkg want);
       # No flatpaks at all (e.g. a specialisation without them): silent fallback; a typo on a host with flatpaks still warns
-      fellBack = want != "" && !present && flatpakIds != [ ];
+      fellBack = want != "" && !present && p.flatpakIds != [ ];
     };
 in
 delib.module {
@@ -327,7 +358,7 @@ delib.module {
     sheetEditor = strOption "libreoffice"; # xlsx xls ods csv
     slideEditor = strOption "libreoffice"; # pptx ppt odp
     archiveManager = strOption "ark"; # zip tar gz 7z rar
-    mailClient = strOption ""; # mailto: links, .eml; flatpak app id (in services.flatpak.packages) or programs.appimages pname, "" = thunderbird when enabled, else the browser
+    mailClient = strOption ""; # mailto: links, .eml; flatpak id (in services.flatpak.packages), programs.appimages pname or package name (pkgs/pkgs.kdePackages, installed if not otherwise provided), "" = thunderbird when enabled, else the browser
 
     # Package names (pkgs, then pkgs.kdePackages) installed once into systemPackages for role overrides whose package
     # is not otherwise installed, e.g. docEditor = "org.kde.kate.desktop"; extraAppPackages = [ "kate" ]
@@ -346,7 +377,7 @@ delib.module {
     {
       home-manager.users.${myconfig.constants.user}.xdg.configFile."mimeapps.list".force = true;
 
-      environment.systemPackages = lib.unique (lib.concatMap (e: e.install) media ++ extras.install);
+      environment.systemPackages = lib.unique (lib.concatMap (e: e.install) media ++ extras.install ++ (resolveMailClient myconfig).install);
 
       warnings =
         lib.concatMap
@@ -359,7 +390,7 @@ delib.module {
               }; using the default \"${e.name}\" instead.")
           media
         ++ lib.optional (resolveMailClient myconfig).fellBack
-          "mime: mailClient = \"${myconfig.mime.mailClient}\" is neither a flatpak id in services.flatpak.packages nor a programs.appimages pname; using the thunderbird/browser fallback instead."
+          "mime: mailClient = \"${myconfig.mime.mailClient}\" is neither a flatpak id in services.flatpak.packages, a programs.appimages pname nor a package name in pkgs/pkgs.kdePackages (or provided by an enabled module); using the thunderbird/browser fallback instead."
         ++ lib.optional (extras.unresolved != [ ])
           "mime: extraAppPackages has names that are neither a package in pkgs/pkgs.kdePackages nor provided by an enabled module (${lib.concatStringsSep ", " extras.unresolved}); nothing is installed for them.";
     };

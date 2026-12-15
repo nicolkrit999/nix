@@ -7,7 +7,6 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 ### A - Flatpak Craft bundles (storytold/<name>)
 - `users/krit/nixos/services/flatpak-common.nix` (shared by desktop and laptop): 17 `craftBundle name version hash` entries: anicraft, cadcraft, craft-anything, deckcraft, designcraft, effectcraft, figcraft, filmcraft, gridcraft, lightcraft, materialcraft, pdfcraft, photocraft, soundcraft, texturecraft, vectorcraft, wordcraft.
 - Source: GitHub releases of `storytold/<name>`; asset `<name>-<ver>-linux-x86_64.flatpak`; hash = SRI of that file (release `SHA256SUMS.txt`, convert).
-- Also `flatpakBundle` entry for community app MailCraft (`ZIDAN44/mailcraft`, appId `io.github.zidan44.MailCraft`, asset `mailcraft-<ver>-linux-x86_64.flatpak`, tag `v<ver>`); not a storytold product, bump the same way.
 - Also `flatpakBundle` entry for community app NoteCraft (`AlienTechSoftware/notecraft`, appId `com.alientechsoftware.notecraft` - NOT `ai.storyteller.*`, asset `notecraft-<ver>-linux-x86_64.flatpak`, tag `v<ver>`). Its release `SHA256SUMS.txt` has no flatpak lines: take the hash from `nix store prefetch-file --json <url>`. No `overrides` entry (bundle has no network, only xdg-documents); if a bump adds permissions (`strings` the bundle's `[Context]`), report.
 - Coupling: both files identical; the per-app `overrides` block is separate, leave it. If a release drops/renames the linux-x86_64 asset, report, do not guess.
 

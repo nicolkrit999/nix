@@ -27,7 +27,7 @@ delib.module {
       oxygen
     ];
 
-    # plasma6 enables kde-pim via mkDefault and excludePackages cannot remove it; calendar/contacts come from gnome-calendar/gnome-contacts (local-packages-common.nix), mail from MailCraft
+    # plasma6 enables kde-pim via mkDefault and excludePackages cannot remove it; calendar/contacts come from gnome-calendar/gnome-contacts (local-packages-common.nix), mail from the mime.mailClient app
     programs.kde-pim.enable = false;
 
     # kwallet pieces cannot be excluded from plasma6: see Documentation/usage/gotchas/secret-service-single-provider.md
