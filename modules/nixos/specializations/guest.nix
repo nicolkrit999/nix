@@ -78,22 +78,50 @@ delib.module {
   nixos.ifEnabled =
     { cfg, ... }:
     let
+      # Puts the host's panel (scaleOutput) in charge of the guest display: turns it ON at the
+      # configured scale at 0,0 and turns every other output OFF (the guest only ever uses the panel;
+      # a projector/dock plugged in just for power must not take over the session). Needed because
+      # xfsettingsd writes an auto "Default" display profile at session start, and when an external
+      # monitor is connected (diagnosed 2026-12-15: DP-1 "Arcus Technology") it DISABLES the laptop
+      # panel and moves the whole session onto the external output: black laptop screen while
+      # panel, dialog and Super+Return all run on the unseen external display.
+      #   guest-scale once    : apply immediately (labwc autostart, before the welcome dialog)
+      #   guest-scale         : apply, then re-apply a few times, because xfsettingsd re-profiles
+      #                         shortly after xfce4-session starts (XDG autostart entry)
       guestScaleScript = pkgs.writeShellApplication {
         name = "guest-scale";
         runtimeInputs = [
           pkgs.wlr-randr
           pkgs.util-linux
           pkgs.coreutils
+          pkgs.jq
         ];
         text = ''
-          out=""
-          for _ in $(seq 1 50); do
-            if out=$(wlr-randr --output ${cfg.scaleOutput} --scale ${toString cfg.scale} 2>&1); then
-              exit 0
-            fi
-            sleep 0.2
+          panel=${cfg.scaleOutput}
+          scale=${toString cfg.scale}
+          mode=''${1:-repeat}
+
+          apply() {
+            local err="" n
+            for _ in $(seq 1 50); do
+              if err=$(wlr-randr --output "$panel" --on --scale "$scale" --pos 0,0 2>&1); then
+                for n in $(wlr-randr --json | jq -r --arg o "$panel" '.[] | select(.name != $o) | .name'); do
+                  wlr-randr --output "$n" --off || true
+                done
+                return 0
+              fi
+              sleep 0.2
+            done
+            echo "wlr-randr failed after retries: $err" | logger -t guest-scale
+            return 1
+          }
+
+          apply || exit 0
+          [ "$mode" = once ] && exit 0
+          for _ in 1 2 3 4; do
+            sleep 4
+            apply || true
           done
-          echo "wlr-randr failed after retries: $out" | logger -t guest-scale
         '';
       };
       # Runs at compositor start, long before xfce4-session's XDG autostart: scale first
@@ -104,7 +132,7 @@ delib.module {
         ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
         ${config.systemd.package}/bin/systemctl --user start --no-block guest-session.target
         (
-          ${lib.optionalString (cfg.scale != 1.0) "${guestScaleScript}/bin/guest-scale"}
+          ${lib.optionalString (cfg.scale != 1.0) "${guestScaleScript}/bin/guest-scale once"}
           ${guestWelcomeScript}/bin/guest-welcome
         ) &
       '';
@@ -334,26 +362,39 @@ delib.module {
           ];
           # Resource containment for the guest cgroup (fork bombs, memory hogs, disk abuse).
           # TasksMax is the actual fork-bomb stop: logind's default cap is 33% of pid_max, i.e.
-          # effectively unlimited. MemoryHigh throttles reclaim before the hard MemoryMax so the
-          # host does not thrash; no swap for the guest; oomd kills the guest cgroup on sustained
-          # memory pressure before the whole machine stalls. Verify the effective values with
-          # `systemctl show user-${guestUidStr}.slice -p TasksMax -p MemoryHigh -p MemoryMax`.
+          # effectively unlimited. Memory: only the hard MemoryMax (kernel cgroup OOM kills the
+          # biggest process, i.e. the hog). Do NOT add MemoryHigh or ManagedOOMMemoryPressure here
+          # (stress test 2026-12-15): MemoryHigh pinned a hog at 60% for 5+ minutes (throttled, never
+          # reached MemoryMax, never killed), and with no swap the reclaim pressure lands on the
+          # session's file cache, so oomd killed session-N.scope (the whole login, also right after a
+          # fresh login) instead of the hog. Verify with
+          # `systemctl show user-${guestUidStr}.slice -p TasksMax -p MemoryMax`.
           slices."user-${guestUidStr}".sliceConfig = {
             TasksMax = guestTasksMax;
-            MemoryHigh = "60%";
             MemoryMax = "75%";
             MemorySwapMax = 0;
             CPUWeight = 50;
             CPUQuota = "400%";
             IOWeight = 50;
-            ManagedOOMMemoryPressure = "kill";
-            ManagedOOMMemoryPressureLimit = "50%";
           };
 
           # Active cleanup: the limits above only contain a fork bomb, they do not kill it. This
           # watchdog (root, cgroup v2) watches the guest slice and, when the task count stays near
           # the cap for ~4 s, kills the heaviest sub-cgroup with cgroup.kill (atomic: also catches
           # processes that fork while being killed). Memory hogs are handled by oomd/kernel OOM.
+          # Autologin race (diagnosed 2026-12-15 from boot journals): on a fast boot sddm starts at
+          # ~8 s, before the xe GPU is bound (~15 s). sddm then adds its seat0 display twice within
+          # 6 ms, the second (greeter) display kills the autologin helper ("Process crashed",
+          # exit 15) and the guest lands on the greeter with no session. Slow boots (sddm at 21-29 s,
+          # after the GPU) never hit it. Wait for a DRM card and for udev to settle before sddm starts.
+          services.display-manager.preStart = lib.mkBefore ''
+            for _ in $(seq 1 100); do
+              ${pkgs.coreutils}/bin/ls /dev/dri/card* >/dev/null 2>&1 && break
+              ${pkgs.coreutils}/bin/sleep 0.3
+            done
+            ${config.systemd.package}/bin/udevadm settle --timeout=20 || true
+          '';
+
           services.guest-watchdog = {
             description = "Kill runaway guest cgroups (fork bombs)";
             wantedBy = [ "multi-user.target" ];
