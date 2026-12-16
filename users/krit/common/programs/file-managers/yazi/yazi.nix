@@ -277,6 +277,20 @@ delib.module {
           recycle-bin = lib.mkDefault pkgs.yaziPlugins.recycle-bin;
           relative-motions = lib.mkDefault pkgs.yaziPlugins.relative-motions;
           rich-preview = lib.mkDefault pkgs.yaziPlugins.rich-preview;
+          smart-enter = lib.mkDefault pkgs.yaziPlugins.smart-enter;
+          smart-filter = lib.mkDefault pkgs.yaziPlugins.smart-filter;
+
+          # nurl https://github.com/AnirudhG07/plugins-yazi 3f4f1a3ea58707ce87b6455ebc25e7954b261e43
+          copy-file-contents =
+            let
+              src = pkgs.fetchFromGitHub {
+                owner = "AnirudhG07";
+                repo = "plugins-yazi";
+                rev = "3f4f1a3ea58707ce87b6455ebc25e7954b261e43";
+                hash = "sha256-hNw+1BRVHPR1LgUE6MYtnJEAO4fhSI3m+3M8wzw53UQ=";
+              };
+            in
+            pkgs.runCommand "copy-file-contents.yazi" { } "cp -r ${src}/copy-file-contents.yazi $out";
 
           smart-remove = pkgs.writeTextDir "main.lua" ''
             local M = {}

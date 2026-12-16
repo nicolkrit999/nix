@@ -202,6 +202,22 @@ delib.module {
           {
             on = [
               "u"
+              "y"
+            ];
+            run = "plugin copy-file-contents -- multi";
+            desc = "Copy file contents with path headers and code fences";
+          }
+          {
+            on = [
+              "u"
+              "Y"
+            ];
+            run = "plugin copy-file-contents -- plain";
+            desc = "Copy file contents (plain)";
+          }
+          {
+            on = [
+              "u"
               "D"
             ];
             run = "plugin recycle-bin -- emptyDays";
@@ -290,8 +306,23 @@ delib.module {
           }
           {
             on = [ "<Enter>" ];
-            run = "open";
-            desc = "Enter file or directory";
+            run = "plugin smart-enter";
+            desc = "Enter directory or open file";
+          }
+          {
+            on = [ "l" ];
+            run = "plugin smart-enter";
+            desc = "Enter directory or open file";
+          }
+          {
+            on = [ "<Right>" ];
+            run = "plugin smart-enter";
+            desc = "Enter directory or open file";
+          }
+          {
+            on = [ "f" ];
+            run = "plugin smart-filter";
+            desc = "Smart filter";
           }
           {
             on = [ "P" ];
