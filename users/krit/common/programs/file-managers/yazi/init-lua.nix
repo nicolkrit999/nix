@@ -13,7 +13,11 @@ delib.module {
         -- Format Modified Time
         local mtime = math.floor(self._file.cha.mtime or 0)
         local mtime_str = mtime ~= 0 and os.date("%d.%m.%y", mtime) or "unk"
-        return string.format(" %s | mod: %s | cre: %s ", size_mb, mtime_str, btime_str)
+        -- Owner (user:group), so root-owned trees are visible at a glance
+        local uid, gid = self._file.cha.uid, self._file.cha.gid
+        local owner = (uid and (ya.user_name(uid) or tostring(uid)) or "?")
+          .. ":" .. (gid and (ya.group_name(gid) or tostring(gid)) or "?")
+        return string.format(" %s | %s | mod: %s | cre: %s ", owner, size_mb, mtime_str, btime_str)
     end
 
     -- 2. Recycle Bin

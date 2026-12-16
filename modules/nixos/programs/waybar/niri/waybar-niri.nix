@@ -37,6 +37,7 @@ delib.module {
 
         "niri/workspaces" = {
           format = "{index}";
+          tooltip = false;
           on-click = "activate";
         };
 

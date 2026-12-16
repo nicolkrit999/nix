@@ -39,6 +39,7 @@ delib.module {
         modules-right = w.modulesRight "hyprland/language";
 
         "hyprland/workspaces" = {
+          tooltip = false;
           disable-scroll = true;
           show-special = true;
           all-outputs = false;
