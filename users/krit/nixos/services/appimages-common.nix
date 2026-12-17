@@ -21,6 +21,15 @@ delib.module {
         hash = "sha256-SCx+sa8u2YYX3Nbhkm/qkdrypp/6XhaeZLCkWQegH48=";
         extraPkgs = [ ];
       }
+      {
+        # https://github.com/danieldaeschle/rusty-teams/releases (Rust/GPUI app, not Electron: no --no-sandbox)
+        pname = "rusty-teams";
+        version = "0.10.1";
+        url = "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.AppImage";
+        hash = "sha256-d8UYtPzQ8DdLF+47ylfKZYs4v+edQ22G3DLdksKtX0I=";
+        extraPkgs = [ ];
+        execArgs = "";
+      }
     ];
   };
 }

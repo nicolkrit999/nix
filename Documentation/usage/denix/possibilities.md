@@ -185,7 +185,7 @@ These modules are always active on NixOS hosts and handle platform integration. 
 
 #### Programs (`programs.`)
 
-* **`programs.appimages`**: Installs pre-built upstream AppImages declaratively. `apps` is a list of `{ pname, version, url, hash, extraPkgs }`; each entry is fetched with `fetchurl` (hash-pinned) and wrapped with `appimageTools.wrapType2`, reusing the AppImage's own `.desktop` file and icons so it shows up in launchers. `extraPkgs` adds libraries to the wrapper's FHS environment. x86_64-linux only.
+* **`programs.appimages`**: Installs pre-built upstream AppImages declaratively. `apps` is a list of `{ pname, version, url, hash, extraPkgs, execArgs }`; each entry is fetched with `fetchurl` (hash-pinned) and wrapped with `appimageTools.wrapType2`, reusing the AppImage's own `.desktop` file and icons so it shows up in launchers. `extraPkgs` adds libraries to the wrapper's FHS environment; `execArgs` (default `--no-sandbox`) is placed between the binary and `%U` in the desktop entry `Exec=` line, set it to `""` for non-Electron apps. x86_64-linux only.
 * **`programs.cava`**: Configures cava, a terminal audio spectrum visualizer, with stylix color integration.
 * **`programs.claude-desktop`**: Installs the Claude Desktop GUI application via the claude-desktop flake input (FHS-wrapped for NixOS compatibility).
 * **`programs.concord`**: Installs the Concord Discord TUI client, the unmodified default package of the `concord` flake input (`voice-playback` is one of its default Cargo features).

@@ -10,8 +10,8 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 - Also `flatpakBundle` entry for community app NoteCraft (`AlienTechSoftware/notecraft`, appId `com.alientechsoftware.notecraft` - NOT `ai.storyteller.*`, asset `notecraft-<ver>-linux-x86_64.flatpak`, tag `v<ver>`). Its release `SHA256SUMS.txt` has no flatpak lines: take the hash from `nix store prefetch-file --json <url>`. No `overrides` entry (bundle has no network, only xdg-documents); if a bump adds permissions (`strings` the bundle's `[Context]`), report.
 - Coupling: both files identical; the per-app `overrides` block is separate, leave it. If a release drops/renames the linux-x86_64 asset, report, do not guess.
 
-### B - AppImages `actual` (actualbudget/actual) and `flectar-mail` (flectar/mail)
-- `users/krit/nixos/services/appimages-common.nix` `apps` entries: `version`, `url` (version appears in the tag and the file name), `hash`. `flectar-mail` asset is `flectar-mail-<ver>-linux-x64.AppImage`, tag `v<ver>` (prereleases, e.g. `0.1.0-beta.1`); it is the `mime.mailClient` of both hosts (desktop id `flectar-mail.desktop`, from the wrapper pname).
+### B - AppImages `actual` (actualbudget/actual), `flectar-mail` (flectar/mail) and `rusty-teams` (danieldaeschle/rusty-teams)
+- `users/krit/nixos/services/appimages-common.nix` `apps` entries: `version`, `url` (version appears in the tag and the file name), `hash`. `flectar-mail` asset is `flectar-mail-<ver>-linux-x64.AppImage`, tag `v<ver>` (prereleases, e.g. `0.1.0-beta.1`); it is the `mime.mailClient` of both hosts (desktop id `flectar-mail.desktop`, from the wrapper pname). `rusty-teams` asset is `rusty-teams-<ver>-linux-x86_64.AppImage`, tag `v<ver>`; pin the stable release, not nightly.
 
 ### C - Vicinae Raycast extensions
 - `modules/nixos/programs/vicinae.nix` `raycastRev` (default, raycast/extensions main HEAD) + `extraRayCastExtensions` hashes in both host `default.nix` (8 entries each: downloads-manager, gif-search, google-search, google-translate [installName translate], lorem-ipsum, notion, remove-paywall, visual-studio-code-recent-projects [installName visual-studio-code]).
