@@ -50,20 +50,62 @@ drv_text() { nix derivation show "$1" | jq -r '.derivations | to_entries[0].valu
 
 write_stubs() {
   cat >"$WORK/stubs.sh" <<'STUBS'
+timeout() {
+  while :; do
+    case $1 in
+      -k) shift 2 ;;
+      -*) shift ;;
+      [0-9]*) shift ;;
+      *) break ;;
+    esac
+  done
+  "$@"
+}
 distrobox_stub() {
-  local sub=$1 a script="" extra=0 seen=0
+  local sub=$1 a script="" extra=0 seen=0 name="" image="" yes=0
   shift
+  [ -e "/proc/$BASHPID/fd/9" ] && printf '%s\n' "$sub" >>"$STUB_DIR/fd9leak"
   case $sub in
-    create) touch "$STUB_DIR/c.$2" ;;
+    create)
+      while [ $# -gt 0 ]; do
+        case $1 in
+          --name) name=$2; shift ;;
+          --image) image=$2; shift ;;
+          --yes) yes=1 ;;
+        esac
+        shift
+      done
+      printf 'create %s %s %s\n' "$name" "$image" "$yes" >>"$STUB_DIR/calls"
+      [ -n "$name" ] && touch "$STUB_DIR/c.$name"
+      ;;
+    rm)
+      printf 'rm %s\n' "$1" >>"$STUB_DIR/calls"
+      if [ -e "$STUB_DIR/rmfail" ]; then echo "rm: stub failure" >&2; return 1; fi
+      rm -f "$STUB_DIR/c.$1" "$STUB_DIR/inst.$1"
+      ;;
     enter)
+      local cont=$1
       for a in "$@"; do
         if [ $seen = 1 ]; then script=$a; seen=2
         elif [ $seen = 2 ]; then extra=$((extra + 1))
         elif [ "$a" = -c ]; then seen=1; fi
       done
+      if [ $seen = 0 ]; then
+        printf 'enter-true %s\n' "$*" >>"$STUB_DIR/calls"
+        return "${STUB_ENTER_TRUE_RC:-0}"
+      fi
       printf 'enter %s %s %s %s\n' "$#" "$extra" "$(printf %s "$script" | base64 -w0)" "$(printf %s "${!#}" | base64 -w0)" >>"$STUB_DIR/log"
       case $script in *bsdtar*) [ -r "${!#}" ] && cp -- "${!#}" "$STUB_DIR/rpm-seen" ;; esac
-      case $script in "command -v"* | "test -x"*) return 1 ;; esac
+      case $script in
+        "command -v"* | "test -x"*)
+          printf 'check %s\n' "$cont" >>"$STUB_DIR/calls"
+          [ -e "$STUB_DIR/inst.$cont" ]
+          return
+          ;;
+        *bsdtar* | *"apt-get install"*)
+          [ -e "$STUB_DIR/install-noop" ] || touch "$STUB_DIR/inst.$cont"
+          ;;
+      esac
       ;;
   esac
   return 0
@@ -71,7 +113,17 @@ distrobox_stub() {
 podman_stub() {
   case $1 in
     container) [ -e "$STUB_DIR/c.$3" ] ;;
+    inspect)
+      printf 'inspect %s\n' "$4" >>"$STUB_DIR/calls"
+      [ -e "$STUB_DIR/mounts.$4" ] || return 0
+      case $3 in
+        *'eq .Type "bind"'*) sed -n 's/^bind //p' "$STUB_DIR/mounts.$4" ;;
+        *) sed 's/^[a-z]* //' "$STUB_DIR/mounts.$4" ;;
+      esac
+      return 0
+      ;;
     exec) printf 'exec %s 0 %s %s\n' "$#" "$(printf %s "${!#}" | base64 -w0)" "$(printf %s "${!#}" | base64 -w0)" >>"$STUB_DIR/log" ;;
+    *) printf 'podman %s\n' "$*" >>"$STUB_DIR/calls" ;;
   esac
 }
 STUBS
@@ -84,7 +136,7 @@ STUBS
 rewrite_stubs() {
   sed -E -e "s#/nix/store/[a-z0-9]{32}-school-sqldeveloper-rpm-resolve#$3#g" \
     -e "s#/nix/store/[a-z0-9]{32}-school-stage-file#$4#g" \
-    -e 's#/nix/store/[a-z0-9]{32}-coreutils[^/ ]*/bin/##g' \
+    -e 's#/nix/store/[a-z0-9]{32}-(coreutils|gnugrep|util-linux)[^/ ]*/bin/##g' \
     -e 's#/nix/store/[a-z0-9]+-(distrobox|podman)[^/ ]*/bin/(distrobox|podman)#\2_stub#g' "$1" >"$2"
 }
 
@@ -117,7 +169,7 @@ run_resolve() {
   local gen=$1 fs=${2:-} bin
   bin=$(mktemp -d "$WORK/rbin.XXXXXX")
   [[ -n $fs ]] && make_findmnt_stub "$bin" "$fs"
-  RESOLVE_OUT=$(PATH="$bin:$PATH" HOME="$WORK/$h.rhome" SCHOOL_OPENCLOUD_GENERAL_DIR="$gen" SCHOOL_RPM_MOUNT_TRIES=1 SCHOOL_RPM_MOUNT_SLEEP=0 bash "$WORK/$h.resolve.sh" 2>"$bin/err")
+  RESOLVE_OUT=$(env ${RESOLVE_STAGE:+"SCHOOL_STAGE_DIR=$RESOLVE_STAGE"} PATH="$bin:$PATH" HOME="$WORK/$h.rhome" SCHOOL_OPENCLOUD_GENERAL_DIR="$gen" SCHOOL_RPM_MOUNT_TRIES=1 SCHOOL_RPM_MOUNT_SLEEP=0 bash "$WORK/$h.resolve.sh" 2>"$bin/err")
   RESOLVE_RC=$?
   RESOLVE_ERR=$(cat "$bin/err")
 }
@@ -127,6 +179,7 @@ run_setup_scenario() {
   mkdir -p "$d/home" "$d/bin"
   cp "$WORK/stubs.sh" "$d/stubs.sh"
   : >"$d/log"
+  : >"$d/calls"
   [[ -n $fs ]] && make_findmnt_stub "$d/bin" "$fs"
   [[ -n ${SETUP_PRE:-} ]] && eval "$SETUP_PRE"
   rewrite_stubs "$WORK/$h.d/school-distrobox-setup" "$d/setup.sh" "$WORK/$h.resolve.sh" "$WORK/$h.stage.sh"
@@ -136,6 +189,7 @@ run_setup_scenario() {
 }
 SETUP_ENV=()
 SETUP_PRE=""
+RESOLVE_STAGE=""
 
 log_stats() {
   local kind argc extra b64 last text lastp
@@ -164,8 +218,234 @@ file_lacks() { ! grep -qE "$1" "$2"; }
 out_has() { grep -qF -- "$1" "$2"; }
 out_lacks() { ! grep -qF -- "$1" "$2"; }
 
+pre_ctr() {
+  touch "$d/c.$1"
+  [[ ${2:-} == noinst ]] || touch "$d/inst.$1"
+  printf 'bind %s\n' "$d/home" >"$d/mounts.$1"
+}
+pre_marker() {
+  mkdir -p "$d/home/.cache/school-distrobox/state"
+  : >"$d/home/.cache/school-distrobox/state/$1"
+}
+wait_cmdline() { local i; for i in $(seq 1 100); do tr '\0' ' ' <"/proc/$1/cmdline" 2>/dev/null | grep -q "$2" && return 0; sleep 0.05; done; return 1; }
+wait_locked() { local i; for i in $(seq 1 100); do flock -n "$1" true 2>/dev/null || return 0; sleep 0.05; done; return 1; }
+pre_lock_live() {
+  local st="$d/home/.cache/school-distrobox/state"
+  mkdir -p "$st"
+  bash -c 'exec 9>>"$1" && flock -n 9 && exec sleep 120' _ "$st/setup.lock" &
+  echo $! >"$d/livepid"
+  wait_locked "$st/setup.lock"
+  cp "$d/livepid" "$st/setup.pid"
+}
+pre_lock_dead() {
+  pre_lock_live
+  kill_live "$d"
+  flock -n "$d/home/.cache/school-distrobox/state/setup.lock" true
+}
+pre_lock_unopenable() {
+  mkdir -p "$d/home/.cache/school-distrobox/state/setup.lock"
+}
+kill_live() { [[ -s $1/livepid ]] && kill "$(cat "$1/livepid")" 2>/dev/null; wait 2>/dev/null; return 0; }
+nstate() { find "$1/home/.cache/school-distrobox/state" -mindepth 1 ! -name setup.lock ! -name setup.pid 2>/dev/null | wc -l; }
+state_of() { printf '%s' "$1/home/.cache/school-distrobox/state"; }
+staged_files() { find "$1/home/.cache" -type f ! -path '*/state/*' 2>/dev/null; }
+ncalls() { grep -cxF -- "$1" "$2/calls" || true; }
+nout() { grep -cF -- "$1" "$2/out" || true; }
+
+run_clear_scenario() {
+  local tag=$1 d="$WORK/$h.clear.$1"
+  mkdir -p "$d/home" "$d/bin"
+  cp "$WORK/stubs.sh" "$d/stubs.sh"
+  : >"$d/log"
+  : >"$d/calls"
+  [[ -n ${SETUP_PRE:-} ]] && eval "$SETUP_PRE"
+  rewrite_stubs "$WORK/$h.d/school-distrobox-clear" "$d/clear.sh" x y
+  env STUB_DIR="$d" HOME="$d/home" PATH="$d/bin:$PATH" bash -c 'source "$1"; source "$2"' _ "$d/stubs.sh" "$d/clear.sh" >"$d/out" 2>&1
+  echo $? >"$d/rc"
+}
+
+pre_clear_full() {
+  pre_ctr school-ubuntu
+  pre_ctr school-arch
+  mkdir -p "$d/home/distrobox-bin"
+  : >"$d/home/distrobox-bin/tkgate"
+  pre_marker school-ubuntu.initializing
+  pre_marker tkgate.installing
+  ln -s 99999 "$d/home/.cache/school-distrobox/state/lock"
+  : >"$d/home/.cache/school-distrobox/state/setup.lock"
+  echo 4242 >"$d/home/.cache/school-distrobox/state/setup.pid"
+}
+
+setup_distrobox_checks() {
+  local gen=$1 dA=$2 d p
+  local U=school-ubuntu A=school-arch
+
+  d="$dA"
+  printf "  %-70s " "setup, fresh: create --name <c> --image <registry/...> --yes for both containers, in order, once each"
+  if [[ $(ncalls "create $U docker.io/library/ubuntu:latest 1" "$d") -eq 1 && $(ncalls "create $A docker.io/library/archlinux:latest 1" "$d") -eq 1 && $(grep -c '^create ' "$d/calls") -eq 2 ]]; then pass
+  else fail "$h: setup create args" "calls: $(grep '^create ' "$d/calls" | tr '\n' ';')"; fi
+  printf "  %-70s " "setup, fresh: step 3 waits with 'distrobox enter <c> -- true' (under timeout) for each container, no podman start/stop/inspect, no rm"
+  if [[ $(grep -c '^enter-true school-ubuntu -- true$' "$d/calls") -eq 1 && $(grep -c '^enter-true school-arch -- true$' "$d/calls") -eq 1 ]] && ! grep -qE '^(podman |inspect |rm )' "$d/calls" && grep -qF 'timeout --foreground -k 10 1800' "$d/setup.sh"; then pass
+  else fail "$h: setup init wait" "calls: $(tr '\n' ';' <"$d/calls")"; fi
+  printf "  %-70s " "setup, fresh: both tools are verified after the install (check runs before and after), log lines carry [HH:MM:SS]"
+  if out_has "tkgate installed and verified" "$d/out" && out_has "oracle-sqldeveloper installed and verified" "$d/out" && grep -qE '^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\] step 4/4: installing tkgate' "$d/out" && [[ $(ncalls "check $U" "$d") -eq 2 && $(ncalls "check $A" "$d") -eq 2 ]]; then pass
+  else fail "$h: setup verify" "$(tail -6 "$d/out" | tr '\n' ' '); checks: $(grep -c '^check' "$d/calls")"; fi
+  printf "  %-70s " "setup, fresh success: no marker and no old lock symlink left; setup.pid holds a pid; setup.lock is free again (no leaked holder)"
+  if [[ $(nstate "$d") -eq 0 && -f $(state_of "$d")/setup.lock && $(cat "$(state_of "$d")/setup.pid") =~ ^[0-9]+$ ]] && flock -n "$(state_of "$d")/setup.lock" true; then pass
+  else fail "$h: setup state clean" "left: $(ls -A "$(state_of "$d")" | tr '\n' ' '); pid=$(cat "$(state_of "$d")/setup.pid" 2>&1)"; fi
+  printf "  %-70s " "setup, fresh: fd 9 (the lock) is closed in every distrobox call, so the containers podman starts never hold it"
+  if [[ ! -e $d/fd9leak ]]; then pass; else fail "$h: setup fd 9 leak" "distrobox called with fd 9 open: $(sort -u "$d/fd9leak" | tr '\n' ' ')"; fi
+
+  SETUP_PRE='pre_ctr school-ubuntu; pre_ctr school-arch'
+  run_setup_scenario healthy "$gen" ext4
+  d="$WORK/$h.stub.healthy"
+  printf "  %-70s " "setup, healthy containers with the tools installed: nothing recreated, nothing reinstalled, both skipped, exit 0"
+  if [[ $(cat "$d/rc") -eq 0 && $(nout "already installed and verified, skipping" "$d") -eq 2 && $(nout "container already created, skipping" "$d") -eq 2 ]] && ! grep -qE '^(create|rm|podman) ' "$d/calls" && ! grep -qE 'bsdtar|apt-get install|pacman' <(log_scripts "$d/log") && [[ -z $(staged_files "$d") ]]; then pass
+  else fail "$h: setup healthy" "rc=$(cat "$d/rc"); calls: $(tr '\n' ';' <"$d/calls"); $(tail -4 "$d/out" | tr '\n' ' ')"; fi
+  printf "  %-70s " "setup, healthy: the stale-mount probe ran (podman inspect per container) but started and stopped nothing"
+  if [[ $(ncalls "inspect $U" "$d") -eq 1 && $(ncalls "inspect $A" "$d") -eq 1 ]] && ! grep -qE '^podman ' "$d/calls"; then pass
+  else fail "$h: setup healthy inspect" "calls: $(tr '\n' ';' <"$d/calls")"; fi
+
+  SETUP_PRE='pre_ctr school-ubuntu; pre_ctr school-arch; printf "bind %s\nbind %s\n" "$d/home" "$d/gone/nix/store/x-distrobox/bin/distrobox" >"$d/mounts.school-ubuntu"'
+  run_setup_scenario stale "$gen" ext4
+  d="$WORK/$h.stub.stale"
+  printf "  %-70s " "setup, a bind-mount source that no longer exists: that container is removed and recreated, the other is untouched"
+  if [[ $(cat "$d/rc") -eq 0 && $(ncalls "rm $U" "$d") -eq 1 && $(ncalls "create $U docker.io/library/ubuntu:latest 1" "$d") -eq 1 && $(ncalls "rm $A" "$d") -eq 0 && $(grep -c '^create ' "$d/calls") -eq 1 ]] && out_has "refers to files that are gone" "$d/out" && out_has "missing: $d/gone/nix/store/x-distrobox/bin/distrobox" "$d/out"; then pass
+  else fail "$h: setup stale mount" "rc=$(cat "$d/rc"); calls: $(tr '\n' ';' <"$d/calls"); $(tail -6 "$d/out" | tr '\n' ' ')"; fi
+  printf "  %-70s " "setup, stale mount: the recreated container is reinstalled, the healthy one is skipped, no podman start/stop"
+  if out_has "tkgate installed and verified" "$d/out" && out_has "oracle-sqldeveloper already installed and verified, skipping" "$d/out" && ! grep -qE '^podman ' "$d/calls" && [[ $(nstate "$d") -eq 0 ]]; then pass
+  else fail "$h: setup stale reinstall" "$(tail -6 "$d/out" | tr '\n' ' ')"; fi
+
+  SETUP_PRE='pre_ctr school-ubuntu; pre_ctr school-arch; printf "volume %s\n" "$d/gone/volumes/x/_data" >>"$d/mounts.school-ubuntu"'
+  run_setup_scenario volume "$gen" ext4
+  d="$WORK/$h.stub.volume"
+  printf "  %-70s " "setup, a volume mount whose source is unreadable (not a bind mount): the container is NOT stale, nothing removed or recreated"
+  if [[ $(cat "$d/rc") -eq 0 && $(ncalls "inspect $U" "$d") -eq 1 ]] && ! grep -qE '^(create|rm) ' "$d/calls" && out_lacks "refers to files that are gone" "$d/out" && out_has "container already created, skipping" "$d/out"; then pass
+  else fail "$h: setup volume mount" "rc=$(cat "$d/rc"); calls: $(tr '\n' ';' <"$d/calls"); $(tail -4 "$d/out" | tr '\n' ' ')"; fi
+
+  SETUP_PRE='pre_ctr school-ubuntu; pre_ctr school-arch; pre_marker school-ubuntu.initializing'
+  run_setup_scenario initmarker "$gen" ext4
+  d="$WORK/$h.stub.initmarker"
+  printf "  %-70s " "setup, left-over .initializing marker (killed run): container removed and recreated, marker cleared, the other untouched"
+  if [[ $(cat "$d/rc") -eq 0 && $(ncalls "rm $U" "$d") -eq 1 && $(ncalls "create $U docker.io/library/ubuntu:latest 1" "$d") -eq 1 && $(ncalls "rm $A" "$d") -eq 0 && $(grep -c '^create ' "$d/calls") -eq 1 && $(nstate "$d") -eq 0 ]] && out_has "previous run did not finish initialising school-ubuntu" "$d/out" && out_has "tkgate installed and verified" "$d/out"; then pass
+  else fail "$h: setup init marker" "rc=$(cat "$d/rc"); calls: $(tr '\n' ';' <"$d/calls"); state: $(nstate "$d")"; fi
+
+  SETUP_PRE='pre_ctr school-ubuntu; pre_ctr school-arch; pre_marker tkgate.installing'
+  run_setup_scenario instmarker "$gen" ext4
+  d="$WORK/$h.stub.instmarker"
+  printf "  %-70s " "setup, left-over .installing marker: the install is repeated (no recreate), marker cleared, the other tool skipped"
+  if [[ $(cat "$d/rc") -eq 0 ]] && out_has "the previous install of tkgate did not finish, repeating it" "$d/out" && grep -q 'apt-get install -y tkgate' <(log_scripts "$d/log") && ! grep -qE '^(create|rm) ' "$d/calls" && out_has "oracle-sqldeveloper already installed and verified, skipping" "$d/out" && [[ $(nstate "$d") -eq 0 ]]; then pass
+  else fail "$h: setup install marker" "rc=$(cat "$d/rc"); calls: $(tr '\n' ';' <"$d/calls"); state: $(ls -A "$d/home/.cache/school-distrobox/state" | tr '\n' ' ')"; fi
+
+  SETUP_PRE='touch "$d/install-noop"'
+  run_setup_scenario verifyfail "$gen" ext4
+  d="$WORK/$h.stub.verifyfail"
+  printf "  %-70s " "setup, installer exits 0 but the tool is not there: verification fails, exit 1, .installing markers stay"
+  if [[ $(cat "$d/rc") -eq 1 && $(nout "install finished but the verification check does not pass" "$d") -eq 2 ]] && out_lacks "installed and verified" "$d/out" && out_has "tool(s) failed to provision" "$d/out" && [[ -e $d/home/.cache/school-distrobox/state/tkgate.installing && -e $d/home/.cache/school-distrobox/state/oracle-sqldeveloper.installing ]]; then pass
+  else fail "$h: setup verification" "rc=$(cat "$d/rc"); $(tail -5 "$d/out" | tr '\n' ' ')"; fi
+
+  SETUP_PRE='pre_ctr school-ubuntu; pre_marker school-ubuntu.initializing; touch "$d/rmfail"'
+  run_setup_scenario rmfail "$gen" ext4
+  d="$WORK/$h.stub.rmfail"
+  printf "  %-70s " "setup, the container cannot be removed: FAILED line, exit 1, no create over it, marker kept, the other tool still provisioned"
+  if [[ $(cat "$d/rc") -eq 1 ]] && out_has "FAILED to remove school-ubuntu" "$d/out" && ! grep -q "^create $U" "$d/calls" && [[ -e $d/home/.cache/school-distrobox/state/school-ubuntu.initializing ]] && out_has "oracle-sqldeveloper installed and verified" "$d/out"; then pass
+  else fail "$h: setup rm failure" "rc=$(cat "$d/rc"); calls: $(tr '\n' ';' <"$d/calls"); $(tail -5 "$d/out" | tr '\n' ' ')"; fi
+
+  SETUP_PRE='pre_lock_live'
+  run_setup_scenario locklive "$gen" ext4
+  d="$WORK/$h.stub.locklive"
+  p=$(cat "$d/livepid")
+  printf "  %-70s " "setup, setup.lock flock held by a live process: exit 4, 'already running', nothing done, setup.pid and holder untouched"
+  if [[ $(cat "$d/rc") -eq 4 && $(nout "already running" "$d") -eq 1 && ! -s $d/calls && -z $(cat "$d/log") && $(cat "$(state_of "$d")/setup.pid") == "$p" && $(nstate "$d") -eq 0 ]] && kill -0 "$p" 2>/dev/null; then pass
+  else fail "$h: setup live lock" "rc=$(cat "$d/rc"); $(tail -3 "$d/out" | tr '\n' ' '); pid=$(cat "$(state_of "$d")/setup.pid" 2>&1)"; fi
+  kill_live "$d"
+
+  SETUP_PRE='pre_lock_dead'
+  run_setup_scenario lockdead "$gen" ext4
+  d="$WORK/$h.stub.lockdead"
+  p=$(cat "$d/livepid")
+  printf "  %-70s " "setup, holder died (lock file and old setup.pid left, flock free): run succeeds (exit 0), setup.pid rewritten, no takeover logic"
+  if [[ $(cat "$d/rc") -eq 0 && $(nout "already running" "$d") -eq 0 && $(nstate "$d") -eq 0 && $(cat "$(state_of "$d")/setup.pid") =~ ^[0-9]+$ && $(cat "$(state_of "$d")/setup.pid") != "$p" ]]; then pass
+  else fail "$h: setup dead holder" "rc=$(cat "$d/rc"); $(tail -3 "$d/out" | tr '\n' ' '); pid=$(cat "$(state_of "$d")/setup.pid" 2>&1)"; fi
+
+  SETUP_PRE='pre_lock_unopenable'
+  run_setup_scenario lockopen "$gen" ext4
+  d="$WORK/$h.stub.lockopen"
+  printf "  %-70s " "setup, setup.lock cannot be opened (a directory): exit 1, 'cannot open', nothing done"
+  if [[ $(cat "$d/rc") -eq 1 && $(nout "cannot open" "$d") -eq 1 && ! -s $d/calls && -z $(cat "$d/log") ]]; then pass
+  else fail "$h: setup unopenable lock" "rc=$(cat "$d/rc"); $(tail -3 "$d/out" | tr '\n' ' ')"; fi
+  SETUP_PRE=""
+
+  SETUP_PRE='cp -a "$dA/home/.cache" "$d/home/"'
+  run_setup_scenario reuse "$WORK/$h.stubcase/plain" ""
+  d="$WORK/$h.stub.reuse"
+  printf "  %-70s " "setup, OpenCloud unmounted but the kept staged RPM exists: SQL Developer installs from it (exit 0, not blocked)"
+  if [[ $(cat "$d/rc") -eq 0 && -f $d/rpm-seen && $(cat "$d/rpm-seen") == rpm-bytes ]] && out_lacks "not mounted" "$d/out" && out_has "installer file: $d/home/.cache/school-distrobox/sqldeveloper-1.2.3.noarch.rpm" "$d/out"; then pass
+  else fail "$h: setup kept rpm reuse" "rc=$(cat "$d/rc"); $(tail -4 "$d/out" | tr '\n' ' ')"; fi
+  SETUP_PRE=""
+}
+
+clear_checks() {
+  local d p
+  SETUP_PRE='pre_clear_full'
+  run_clear_scenario full
+  d="$WORK/$h.clear.full"
+  local st
+  st=$(state_of "$d")
+  printf "  %-70s " "clear: removes both containers, the exported binaries, the markers and the old lock symlink, keeps setup.lock and setup.pid, exit 0"
+  if [[ $(cat "$d/rc") -eq 0 && $(ncalls "rm school-ubuntu" "$d") -eq 1 && $(ncalls "rm school-arch" "$d") -eq 1 && ! -e $d/c.school-ubuntu && ! -e $d/c.school-arch && -z $(ls -A "$d/home/distrobox-bin") && $(nstate "$d") -eq 0 && ! -L $st/lock && -f $st/setup.lock && $(cat "$st/setup.pid") == 4242 ]] && out_has "Removed:" "$d/out" && out_has "setup progress markers" "$d/out"; then pass
+  else fail "$h: clear full" "rc=$(cat "$d/rc"); state: $(ls -A "$st" | tr '\n' ' '); $(tail -5 "$d/out" | tr '\n' ' ')"; fi
+  printf "  %-70s " "clear, fd 9 (the lock) is closed in every distrobox call"
+  if [[ ! -e $d/fd9leak ]]; then pass; else fail "$h: clear fd 9 leak" "distrobox called with fd 9 open: $(sort -u "$d/fd9leak" | tr '\n' ' ')"; fi
+
+  SETUP_PRE='pre_clear_full; touch "$d/rmfail"'
+  run_clear_scenario rmfail
+  d="$WORK/$h.clear.rmfail"
+  printf "  %-70s " "clear, a container cannot be removed: exit 1, FAILED line, containers and progress markers stay"
+  if [[ $(cat "$d/rc") -eq 1 ]] && out_has "FAILED to remove container school-ubuntu" "$d/out" && out_lacks "setup progress markers" "$d/out" && [[ -e $d/c.school-ubuntu && -e $d/home/.cache/school-distrobox/state/school-ubuntu.initializing ]]; then pass
+  else fail "$h: clear rm failure" "rc=$(cat "$d/rc"); $(tail -5 "$d/out" | tr '\n' ' ')"; fi
+
+  SETUP_PRE='pre_clear_full; pre_lock_live'
+  run_clear_scenario locklive
+  d="$WORK/$h.clear.locklive"
+  p=$(cat "$d/livepid")
+  printf "  %-70s " "clear while a setup holds the flock: exit 4, nothing removed (containers, binaries, markers, old lock, setup.pid intact)"
+  if [[ $(cat "$d/rc") -eq 4 && ! -s $d/calls && -e $d/c.school-ubuntu && -e $d/home/distrobox-bin/tkgate && -e $d/home/.cache/school-distrobox/state/tkgate.installing && -L $d/home/.cache/school-distrobox/state/lock && $(cat "$d/home/.cache/school-distrobox/state/setup.pid") == "$p" ]] && kill -0 "$p" 2>/dev/null && out_has "stop it before clearing" "$d/out"; then pass
+  else fail "$h: clear during setup" "rc=$(cat "$d/rc"); $(tail -3 "$d/out" | tr '\n' ' ')"; fi
+  kill_live "$d"
+
+  SETUP_PRE='pre_clear_full; pre_lock_dead'
+  run_clear_scenario lockdead
+  d="$WORK/$h.clear.lockdead"
+  printf "  %-70s " "control: clear after the holder died (flock free) clears normally, exit 0"
+  if [[ $(cat "$d/rc") -eq 0 && $(ncalls "rm school-ubuntu" "$d") -eq 1 ]] && out_has "Removed:" "$d/out"; then pass
+  else fail "$h: clear dead holder" "rc=$(cat "$d/rc"); $(tail -3 "$d/out" | tr '\n' ' ')"; fi
+
+  SETUP_PRE='pre_lock_unopenable'
+  run_clear_scenario lockopen
+  d="$WORK/$h.clear.lockopen"
+  printf "  %-70s " "clear, setup.lock cannot be opened (a directory): exit 1, 'cannot open', no call"
+  if [[ $(cat "$d/rc") -eq 1 && ! -s $d/calls ]] && out_has "cannot open" "$d/out"; then pass
+  else fail "$h: clear unopenable lock" "rc=$(cat "$d/rc"); $(tail -3 "$d/out" | tr '\n' ' ')"; fi
+
+  SETUP_PRE=""
+  run_clear_scenario nothing
+  d="$WORK/$h.clear.nothing"
+  printf "  %-70s " "clear on a clean HOME: exit 0, prints Nothing to clear, no Removed line, no call"
+  if [[ $(cat "$d/rc") -eq 0 && ! -s $d/calls ]] && out_has "Nothing to clear" "$d/out" && out_lacks "Removed:" "$d/out"; then pass
+  else fail "$h: clear nothing" "rc=$(cat "$d/rc"); $(tail -3 "$d/out" | tr '\n' ' ')"; fi
+
+  SETUP_PRE='mkdir -p "$d/home/.cache/school-distrobox/state"; : >"$d/home/.cache/school-distrobox/state/setup.lock"; echo 4242 >"$d/home/.cache/school-distrobox/state/setup.pid"'
+  run_clear_scenario kept
+  d="$WORK/$h.clear.kept"
+  printf "  %-70s " "clear after a finished setup (only setup.lock and setup.pid in the state dir): Nothing to clear, both files kept"
+  if [[ $(cat "$d/rc") -eq 0 ]] && out_has "Nothing to clear" "$d/out" && [[ -f $d/home/.cache/school-distrobox/state/setup.lock && $(cat "$d/home/.cache/school-distrobox/state/setup.pid") == 4242 ]]; then pass
+  else fail "$h: clear kept files" "rc=$(cat "$d/rc"); $(tail -3 "$d/out" | tr '\n' ' ')"; fi
+  SETUP_PRE=""
+}
+
 stub_run_setup() {
-  local rpm_dir gen rpm d dA dB dC dD dE staged stagedir
+  local rpm_dir gen rpm d dA dB dC dE staged stagedir
   d="$WORK/$h.stubcase"
   mkdir -p "$d"
   gen="$d/General Space"
@@ -195,17 +475,11 @@ stub_run_setup() {
   if [[ $ORIGSEEN -eq 0 ]]; then pass; else fail "$h: original path in container" "$ORIGSEEN container commands got the OpenCloud path $rpm"; fi
   printf "  %-70s " "the container sees a readable staged file with the original content at install time"
   if [[ -f $dA/rpm-seen && $(cat "$dA/rpm-seen") == rpm-bytes ]]; then pass; else fail "$h: staged content" "staged file unreadable or different at install time: $(cat "$dA/rpm-seen" 2>&1)"; fi
-  printf "  %-70s " "after a successful install the staged copy and the empty stage dir are gone, the original is intact"
-  if [[ ! -e $staged && ! -e $stagedir && $(cat "$rpm") == rpm-bytes ]]; then pass
-  else fail "$h: staged cleanup" "staged=$([[ -e $staged ]] && echo present || echo gone) dir=$([[ -e $stagedir ]] && echo present || echo gone) original=$(cat "$rpm" 2>&1)"; fi
+  printf "  %-70s " "after a successful install the staged copy is KEPT (plain file, original content), the original is intact, no .part file"
+  if [[ -f $staged && ! -L $staged && $(cat "$staged") == rpm-bytes && $(cat "$rpm") == rpm-bytes && -z $(parts_in "$stagedir") ]]; then pass
+  else fail "$h: staged kept" "staged=$([[ -e $staged ]] && echo present || echo gone) original=$(cat "$rpm" 2>&1)"; fi
 
-  SETUP_PRE='mkdir -p "$d/home/.cache/school-distrobox" && printf keep >"$d/home/.cache/school-distrobox/keep.txt"'
-  run_setup_scenario keepdir "$gen" ext4
-  SETUP_PRE=""
-  dD="$WORK/$h.stub.keepdir"
-  printf "  %-70s " "setup: a stage dir that holds other files keeps them; only the staged copy is removed"
-  if [[ $(cat "$dD/rc") -eq 0 && -f $dD/home/.cache/school-distrobox/keep.txt && ! -e $dD/home/.cache/school-distrobox/sqldeveloper-1.2.3.noarch.rpm && $(cat "$dD/rpm-seen") == rpm-bytes ]]; then pass
-  else fail "$h: setup keepdir" "rc=$(cat "$dD/rc"); stage dir: $(ls -A "$dD/home/.cache/school-distrobox" 2>&1 | tr '\n' ' ')"; fi
+  setup_distrobox_checks "$gen" "$dA"
 
   SETUP_ENV=(SCHOOL_STAGE_MARGIN_BYTES=999999999999999999)
   run_setup_scenario stagefail "$gen" ext4
@@ -213,17 +487,17 @@ stub_run_setup() {
   dE="$WORK/$h.stub.stagefail"
   printf "  %-70s " "setup, staging fails (not enough space): exit 1, FAILED to stage line, no container install, nothing left staged"
   if [[ $(cat "$dE/rc") -eq 1 ]] && out_has "FAILED to stage the installer for oracle-sqldeveloper" "$dE/out" && out_has "not enough free space" "$dE/out" \
-    && out_lacks "Cannot install" "$dE/out" && ! log_scripts "$dE/log" | grep -q bsdtar && [[ ! -e $dE/rpm-seen ]] \
-    && [[ -z $(find "$dE/home/.cache" -type f 2>/dev/null) && $(cat "$rpm") == rpm-bytes ]]; then pass
+    && out_lacks "Cannot install" "$dE/out" && ! grep -q bsdtar <(log_scripts "$dE/log") && [[ ! -e $dE/rpm-seen ]] \
+    && [[ -z $(staged_files "$dE") && $(cat "$rpm") == rpm-bytes ]]; then pass
   else fail "$h: setup stage failure" "rc=$(cat "$dE/rc"); $(tail -5 "$dE/out" | tr '\n' ' ')"; fi
   printf "  %-70s " "setup, staging fails: tkgate still installs, the failure is not reported as BLOCKED (exit 3)"
-  if out_has "tkgate installed." "$dE/out" && [[ $(cat "$dE/rc") -ne 3 ]]; then pass
+  if out_has "tkgate installed and verified" "$dE/out" && [[ $(cat "$dE/rc") -ne 3 ]]; then pass
   else fail "$h: setup stage failure scope" "tkgate missing or exit 3; $(tail -5 "$dE/out" | tr '\n' ' ')"; fi
 
   run_setup_scenario missing /proc ""
   dB="$WORK/$h.stub.missing"
   printf "  %-70s " "setup, General space mounted but RPM missing: exit 1, FAILED line, no container install, nothing staged"
-  if [[ $(cat "$dB/rc") -eq 1 ]] && out_has "FAILED to install oracle-sqldeveloper" "$dB/out" && out_lacks "Cannot install" "$dB/out" && ! log_scripts "$dB/log" | grep -q bsdtar && [[ ! -e $dB/home/.cache ]]; then pass
+  if [[ $(cat "$dB/rc") -eq 1 ]] && out_has "FAILED to install oracle-sqldeveloper" "$dB/out" && out_lacks "Cannot install" "$dB/out" && ! grep -q bsdtar <(log_scripts "$dB/log") && [[ -z $(staged_files "$dB") ]]; then pass
   else fail "$h: setup rpm missing" "rc=$(cat "$dB/rc"); $(tail -4 "$dB/out" | tr '\n' ' ')"; fi
 
   run_setup_scenario unmounted "$d/plain" ""
@@ -233,9 +507,9 @@ stub_run_setup() {
     && out_has "Cannot install oracle-sqldeveloper: OpenCloud is not mounted, nothing was installed." "$dC/out" \
     && out_lacks "FAILED to install oracle-sqldeveloper" "$dC/out" && out_lacks "FAILED to stage" "$dC/out" && out_lacks "not found" "$dC/out" && out_lacks "upload it" "$dC/out"; then pass
   else fail "$h: setup not mounted" "rc=$(cat "$dC/rc"); $(tail -5 "$dC/out" | tr '\n' ' ')"; fi
-  printf "  %-70s " "setup, OpenCloud not mounted: no container command for SQL Developer, nothing staged, tkgate still installs"
-  if ! log_scripts "$dC/log" | grep -qE 'pacman|bsdtar' && out_has "tkgate installed." "$dC/out" && [[ ! -e $dC/home/.cache ]]; then pass
-  else fail "$h: setup not mounted containers" "a pacman/bsdtar command ran, something was staged or tkgate did not install"; fi
+  printf "  %-70s " "setup, OpenCloud not mounted: no container command for SQL Developer, nothing staged, no .installing marker, tkgate still installs"
+  if ! grep -qE 'pacman|bsdtar' <(log_scripts "$dC/log") && out_has "tkgate installed and verified" "$dC/out" && [[ -z $(staged_files "$dC") && ! -e $dC/home/.cache/school-distrobox/state/oracle-sqldeveloper.installing ]]; then pass
+  else fail "$h: setup not mounted containers" "a pacman/bsdtar command ran, something was staged, a marker stayed or tkgate did not install"; fi
 }
 
 resolver_checks() {
@@ -244,7 +518,7 @@ resolver_checks() {
   mkdir -p "$d/plain" "$d/General Space/software/oracle-sql-developer" "$d/empty"
   gen="$d/General Space"
   rpm="$gen/software/oracle-sql-developer/sqldeveloper-9.9.9.noarch.rpm"
-  : >"$rpm"
+  printf 'rpm-bytes' >"$rpm"
 
   line=$(grep -m1 'dir="${SCHOOL_OPENCLOUD_GENERAL_DIR:-' "$WORK/$h.resolve.sh")
   dflt=${line#*:-}
@@ -273,6 +547,37 @@ resolver_checks() {
   run_resolve "$d/empty" ext4
   printf "  %-70s " "control: rpm-resolve exits 11, not 10, when a mounted directory merely lacks the RPM"
   if [[ $RESOLVE_RC -eq 11 ]]; then pass; else fail "$h: rpm-resolve mounted empty" "rc=$RESOLVE_RC"; fi
+
+  mkdir -p "$d/zero/software/oracle-sql-developer" "$d/multi/software/oracle-sql-developer" "$d/cache1" "$d/cache2" "$d/cache3"
+  : >"$d/zero/software/oracle-sql-developer/sqldeveloper-1.0.0.noarch.rpm"
+  run_resolve "$d/zero" ext4
+  printf "  %-70s " "control: rpm-resolve ignores a 0-byte RPM on OpenCloud (exit 11, nothing printed)"
+  if [[ $RESOLVE_RC -eq 11 && -z $RESOLVE_OUT ]]; then pass; else fail "$h: rpm-resolve empty rpm" "rc=$RESOLVE_RC out='$RESOLVE_OUT'"; fi
+
+  local v
+  for v in 9.9.9 10.1.0 9.10.0; do printf 'rpm-bytes' >"$d/multi/software/oracle-sql-developer/sqldeveloper-$v.noarch.rpm"; done
+  run_resolve "$d/multi" ext4
+  printf "  %-70s " "rpm-resolve: several RPMs on OpenCloud, the highest VERSION wins (10.1.0 over 9.10.0 and 9.9.9)"
+  if [[ $RESOLVE_RC -eq 0 && $RESOLVE_OUT == "$d/multi/software/oracle-sql-developer/sqldeveloper-10.1.0.noarch.rpm" ]]; then pass; else fail "$h: rpm-resolve highest" "rc=$RESOLVE_RC out='$RESOLVE_OUT'"; fi
+  printf "  %-70s " "control: a plain lexical sort of the same names would pick 9.9.9 (the data tells version sort from string sort)"
+  if [[ $(printf '%s\n' sqldeveloper-9.9.9 sqldeveloper-10.1.0 sqldeveloper-9.10.0 | LC_ALL=C sort | tail -n 1) == sqldeveloper-9.9.9 ]]; then pass; else fail "$h: resolver sort control" "lexical sort no longer differs from version sort"; fi
+
+  for v in 2.0.0 10.0.0; do printf 'rpm-bytes' >"$d/cache1/sqldeveloper-$v.noarch.rpm"; done
+  RESOLVE_STAGE="$d/cache1"
+  run_resolve "$d/plain"
+  printf "  %-70s " "rpm-resolve: the kept staged copies win over OpenCloud even when it is unmounted; highest version first (10.0.0 over 2.0.0)"
+  if [[ $RESOLVE_RC -eq 0 && $RESOLVE_OUT == "$d/cache1/sqldeveloper-10.0.0.noarch.rpm" ]]; then pass; else fail "$h: rpm-resolve cache" "rc=$RESOLVE_RC out='$RESOLVE_OUT' err='$RESOLVE_ERR'"; fi
+  printf 'rpm-bytes' >"$d/cache2/sqldeveloper-1.0.0.noarch.rpm"
+  RESOLVE_STAGE="$d/cache2"
+  run_resolve "$gen" ext4
+  printf "  %-70s " "rpm-resolve: a staged copy is preferred over a (newer) RPM on a mounted OpenCloud"
+  if [[ $RESOLVE_RC -eq 0 && $RESOLVE_OUT == "$d/cache2/sqldeveloper-1.0.0.noarch.rpm" ]]; then pass; else fail "$h: rpm-resolve cache first" "rc=$RESOLVE_RC out='$RESOLVE_OUT'"; fi
+  : >"$d/cache3/sqldeveloper-5.0.0.noarch.rpm"
+  RESOLVE_STAGE="$d/cache3"
+  run_resolve "$d/plain"
+  printf "  %-70s " "control: a 0-byte staged copy is ignored (falls through to the not-mounted exit 10)"
+  if [[ $RESOLVE_RC -eq 10 && -z $RESOLVE_OUT ]]; then pass; else fail "$h: rpm-resolve empty cache" "rc=$RESOLVE_RC out='$RESOLVE_OUT'"; fi
+  RESOLVE_STAGE=""
 }
 
 run_deep() {
@@ -283,6 +588,48 @@ run_deep() {
   STUB_HAVE=$have STUB_ENTER_RC=$enter_rc PATH="$d/bin:$PATH" HOME="$d" SCHOOL_OPENCLOUD_GENERAL_DIR="$gen" SCHOOL_RPM_MOUNT_TRIES=1 SCHOOL_RPM_MOUNT_SLEEP=0 \
     bash -c 'source "$1"; source "$2"' _ "$WORK/deep-stubs.sh" "$d/deep.sh" >"$d/out" 2>&1
   echo $? >"$d/rc"
+}
+
+deep_pre() {
+  local st="$WORK/$h.deep.$1/.cache/school-distrobox/state"
+  mkdir -p "$st"
+  : >"$st/tkgate.installing"
+  echo "$2" >"$st/setup.pid"
+}
+
+deep_pid_checks() {
+  local d=$1 o pid st="$WORK/$h.deep.pidlive/.cache/school-distrobox/state"
+  mkdir -p "$st"
+  mkfifo "$WORK/$h.deep.fifo"
+  (exec -a school-distrobox-setup bash -c 'exec 9>>"$1" && flock -n 9 && read -r -t 120 _ <>"$2"' _ "$st/setup.lock" "$WORK/$h.deep.fifo") &
+  pid=$!
+  wait_cmdline "$pid" school-distrobox-setup
+  wait_locked "$st/setup.lock"
+  deep_pre pidlive "$pid"
+  run_deep pidlive 1 0 "$d/plain" ""
+  o="$WORK/$h.deep.pidlive"
+  printf "  %-70s " "deep check, setup.pid is a live school-distrobox-setup: reports it is running, ignores the markers"
+  if out_has "school-distrobox-setup is running" "$o/out" && out_lacks "setup did not finish" "$o/out"; then pass
+  else fail "$h: deep running setup" "rc=$(cat "$o/rc"); $(tail -4 "$o/out" | tr '\n' ' ')"; fi
+  kill "$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+  deep_pre piddead "$pid"
+  run_deep piddead 1 0 "$d/plain" ""
+  o="$WORK/$h.deep.piddead"
+  printf "  %-70s " "control: setup.pid of a dead process: not running, the leftover marker is reported (exit 1)"
+  if [[ $(cat "$o/rc") -eq 1 ]] && out_lacks "is running" "$o/out" && out_has "tkgate.installing(setup did not finish)" "$o/out"; then pass
+  else fail "$h: deep dead pid" "rc=$(cat "$o/rc"); $(tail -4 "$o/out" | tr '\n' ' ')"; fi
+  sleep 120 &
+  pid=$!
+  deep_pre pidforeign "$pid"
+  run_deep pidforeign 1 0 "$d/plain" ""
+  o="$WORK/$h.deep.pidforeign"
+  printf "  %-70s " "control: setup.pid of a live process that is not a setup run: not running, marker reported (pid reuse is not trusted)"
+  if [[ $(cat "$o/rc") -eq 1 ]] && out_lacks "is running" "$o/out" && out_has "tkgate.installing(setup did not finish)" "$o/out"; then pass
+  else fail "$h: deep foreign pid" "rc=$(cat "$o/rc"); $(tail -4 "$o/out" | tr '\n' ' ')"; fi
+  kill "$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+  return 0
 }
 
 deep_checks() {
@@ -302,6 +649,7 @@ deep_checks() {
   printf "  %-70s " "deep check, mounted without RPM: exit 1, upload hint, no cannot-verify message"
   if [[ $(cat "$o/rc") -eq 1 ]] && out_has "upload it" "$o/out" && out_lacks "cannot verify" "$o/out"; then pass
   else fail "$h: deep rpm missing" "rc=$(cat "$o/rc"); $(tail -5 "$o/out" | tr '\n' ' ')"; fi
+  deep_pid_checks "$d"
   run_deep installed 1 0 "$d/plain" ""
   o="$WORK/$h.deep.installed"
   printf "  %-70s " "deep check, everything installed: exit 0 and the resolver is not run"
@@ -504,6 +852,18 @@ stage_checks() {
   printf "  %-70s " "stage: an empty source argument exits 1"
   if [[ $STAGE_RC -eq 1 && -z $STAGE_OUT && ! -e $d/s7 ]]; then pass; else fail "$h: stage empty arg" "rc=$STAGE_RC"; fi
 
+  : >"$d/empty.rpm"
+  run_stage "$d/empty.rpm" "$d/s7b"
+  printf "  %-70s " "stage: a 0-byte source is rejected (exit 1, 'is empty'), nothing staged"
+  if [[ $STAGE_RC -eq 1 && -z $STAGE_OUT && $STAGE_ERR == *"is empty"* && -z $(find "$d/s7b" -type f 2>/dev/null) ]]; then pass
+  else fail "$h: stage empty source" "rc=$STAGE_RC err='$STAGE_ERR'"; fi
+  mkdir -p "$d/s7c"
+  : >"$d/s7c/.sqldeveloper-1.2.3.noarch.rpm.part.4242"
+  run_stage "$src" "$d/s7c"
+  printf "  %-70s " "stage: an orphan .part file of a SIGKILLed earlier run is removed at start, the new copy is staged"
+  if [[ $STAGE_RC -eq 0 && -z $(parts_in "$d/s7c") && $(cat "$d/s7c/sqldeveloper-1.2.3.noarch.rpm") == rpm-bytes ]]; then pass
+  else fail "$h: stage orphan part" "rc=$STAGE_RC left: $(ls -A "$d/s7c" | tr '\n' ' ')"; fi
+
   mkdir -p "$d/s8"
   printf 'victim-xx' >"$d/victim"
   ln -s "$d/victim" "$d/s8/sqldeveloper-1.2.3.noarch.rpm"
@@ -525,48 +885,8 @@ stage_checks() {
   if [[ $rc9 -eq 143 && -e $d/ready && -z $(parts_in "$d/s9") && ! -e $d/s9/sqldeveloper-1.2.3.noarch.rpm ]]; then pass
   else fail "$h: stage SIGTERM" "left: $(ls -A "$d/s9" 2>&1 | tr '\n' ' '); out: $(cat "$d/out9")"; fi
   printf "  %-70s " "stage: the script traps EXIT (temp removal), INT (130) and TERM (143)"
-  if grep -qF "trap 'rm -f -- \"\$tmp\"' EXIT" "$WORK/$h.stage.sh" && grep -qF "trap 'exit 130' INT" "$WORK/$h.stage.sh" && grep -qF "trap 'exit 143' TERM" "$WORK/$h.stage.sh"; then pass
+  if grep -qF "trap 'kill \"\$cpid\" 2>/dev/null; rm -f -- \"\$tmp\"' EXIT" "$WORK/$h.stage.sh" && grep -qF "trap 'exit 130' INT" "$WORK/$h.stage.sh" && grep -qF "trap 'exit 143' TERM" "$WORK/$h.stage.sh"; then pass
   else fail "$h: stage traps" "one of the EXIT/INT/TERM traps is missing"; fi
-}
-
-cleanup_checks() {
-  local d="$WORK/$h.cleanup" fn out rc
-  rm -rf "$d"
-  mkdir -p "$d/a" "$d/b" "$d/c" "$d/dd/staged-dir" "$d/e"
-  fn=$(awk '/^cleanup_staged\(\) \{/,/^}/' "$WORK/$h.stub.mounted/setup.sh")
-  printf "  %-70s " "cleanup_staged: the function is found in the setup script (probe for the cases below)"
-  if [[ $fn == *'rm -f -- "$STAGED_FILE"'* ]]; then pass; else fail "$h: cleanup extraction" "cleanup_staged not found in setup.sh"; fi
-
-  printf x >"$d/a/f"
-  out=$(CLEAN_FN="$fn" bash -c 'eval "$CLEAN_FN"; STAGED_FILE=$1; cleanup_staged; echo "[$STAGED_FILE]"' _ "$d/a/f")
-  printf "  %-70s " "cleanup_staged: removes a plain staged file and then the empty stage dir, and forgets the path"
-  if [[ ! -e $d/a && $out == "[]" ]]; then pass; else fail "$h: cleanup plain" "dir: $(ls -A "$d/a" 2>&1) out=$out"; fi
-
-  printf x >"$d/b/f"; printf keep >"$d/b/other"
-  CLEAN_FN="$fn" bash -c 'eval "$CLEAN_FN"; STAGED_FILE=$1; cleanup_staged' _ "$d/b/f"
-  printf "  %-70s " "cleanup_staged: removes only the staged file; a non-empty stage dir and its other files stay"
-  if [[ ! -e $d/b/f && $(cat "$d/b/other") == keep ]]; then pass; else fail "$h: cleanup nonempty" "dir: $(ls -A "$d/b" 2>&1 | tr '\n' ' ')"; fi
-
-  printf victim >"$d/victim"
-  ln -s "$d/victim" "$d/c/link"
-  CLEAN_FN="$fn" bash -c 'eval "$CLEAN_FN"; STAGED_FILE=$1; cleanup_staged' _ "$d/c/link"
-  printf "  %-70s " "cleanup_staged: a symlink at the staged path is neither removed nor followed; its target and dir stay"
-  if [[ -L $d/c/link && $(cat "$d/victim") == victim ]]; then pass; else fail "$h: cleanup symlink" "link or target was removed"; fi
-
-  CLEAN_FN="$fn" bash -c 'eval "$CLEAN_FN"; STAGED_FILE=$1; cleanup_staged' _ "$d/dd/staged-dir"
-  printf "  %-70s " "cleanup_staged: a directory at the staged path is left alone"
-  if [[ -d $d/dd/staged-dir ]]; then pass; else fail "$h: cleanup dir" "directory was removed"; fi
-
-  printf keep >"$d/e/f"
-  (cd "$d/e" && CLEAN_FN="$fn" bash -c 'eval "$CLEAN_FN"; STAGED_FILE=""; cleanup_staged; STAGED_FILE=/nonexistent/path; cleanup_staged')
-  rc=$?
-  printf "  %-70s " "cleanup_staged: an empty or missing staged path is a no-op (nothing else is removed, exit 0)"
-  if [[ $rc -eq 0 && $(cat "$d/e/f") == keep && -d $d/e ]]; then pass; else fail "$h: cleanup noop" "no-op cleanup failed or touched the working dir"; fi
-
-  printf "  %-70s " "control: a mutated cleanup (rm -rf instead of rmdir) deletes the sibling file, so the non-empty-dir case can fail"
-  mkdir -p "$d/f"; printf keep >"$d/f/other"; printf x >"$d/f/f"
-  CLEAN_FN="${fn//rmdir --/rm -rf --}" bash -c 'eval "$CLEAN_FN"; STAGED_FILE=$1; cleanup_staged' _ "$d/f/f"
-  if [[ ! -e $d/f/other && $fn != "${fn//rmdir --/rm -rf --}" ]]; then pass; else fail "$h: cleanup control" "the mutated cleanup did not delete the sibling file, so the non-empty-dir case cannot fail"; fi
 }
 
 leftovers_checks() {
@@ -683,7 +1003,7 @@ for h in "${HOSTS[@]}"; do
 
   stub_run_setup
   stage_checks
-  cleanup_checks
+  clear_checks
   leftovers_checks
   resolver_checks
   printf "  %-70s " "deep check calls the rpm-resolve helper (and no compgen lookup)"
@@ -709,6 +1029,9 @@ printf "  %-70s " "control: bash -n rejects a broken script"
 echo 'if then' >"$WORK/broken.sh"
 if bash -n "$WORK/broken.sh" 2>/dev/null; then fail "control bash -n" "broken script accepted"; else pass; fi
 
+printf "  %-70s " "control: the fd-9 probe flags a call with fd 9 open and passes one with it closed"
+fd9_probe() { [ -e "/proc/$BASHPID/fd/9" ]; }
+if ( exec 9>/dev/null; fd9_probe && ! fd9_probe 9>&- ); then pass; else fail "control fd 9 probe" "probe did not tell an open fd 9 from a closed one"; fi
 printf "  %-70s " "control: the undefined-command guard records a missing command (also from a subshell)"
 : >"$UNDEFINED"
 ( no_such_function_for_guard_control ) 2>/dev/null

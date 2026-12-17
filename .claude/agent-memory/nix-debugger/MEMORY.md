@@ -37,3 +37,5 @@
 - [optionalAttrs leaf guard trap](project_optionalattrs_leaf_guard_trap.md) - `a.b.c = optionalAttrs false {..}` still defines a.b.c={} -> "option does not exist" in fixtures; guard via imports module
 - [Dart LD_LIBRARY_PATH wrapper traps](project_dart_runtimedeps_multi_entry_trap.md) - multi-entry runtimeDeps (pre-11-30) + structuredAttrs quoted path/literal $out (nixpkgs#597053); grep bin wrapper
 - [stdenv.isLinux warning tracing](project_stdenv_deprecation_warning_sources.md) - 2026-12-11: all 6 desktop warnings cleared (uxplay fixed, concord locally patched); bisect recipe when abort-on-warn is blocked by the stylix warning
+- [distrobox Ctrl-C exit codes](project_distrobox_ctrlc_exit_codes.md) - tty distrobox enter: ^C during apt dpkg phase -> 100, pacman transaction -> 1, never 130; run_step 130/143 check misses it
+- [pipefail + grep -q SIGPIPE](project_pipefail_grep_q_sigpipe.md) - `producer | grep -q` = 141 under pipefail when lines follow the match; `!` form false-passes; use `grep -q p <(producer)`
