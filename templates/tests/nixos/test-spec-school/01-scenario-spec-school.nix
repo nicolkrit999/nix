@@ -65,7 +65,7 @@ let
   githubPin = (c.programs.ssh.knownHosts."github.com" or { publicKey = null; }).publicKey;
 
   leftoverWrappers = lib.filter (n: lib.hasPrefix "chrome-school" n || lib.hasPrefix "vscode-school" n || lib.hasPrefix "idea-school" n) (map (p: p.name or "") hm.home.packages);
-  plainApps = [ "google-chrome" "vscode" "intellij-idea" "proton-pass" "drawio" "pay-respects" "tealdeer" "teams-for-linux" ];
+  plainApps = [ "google-chrome" "vscode" "intellij-idea" "proton-pass" "drawio" "pay-respects" "tealdeer" ];
   installedAs = pkg: lib.any (p: (p.name or "") == pkg.name) hm.home.packages;
   missingPlain = lib.filter (n: !(installedAs sysPkgs.${n})) plainApps;
   pwaChrome = e: lib.hasPrefix "${chromeBin} --app=" (e.exec or "");
@@ -271,6 +271,7 @@ let
     [ "no github_general_ssh_* or hevy_api_key secret in the spec, all present in the base (control)" (chk (lib.all (n: !(c.sops.secrets ? ${n}) && base.sops.secrets ? ${n}) [ "github_general_ssh_key" "github_general_ssh_pub" "hevy_api_key" ]) "personal secrets leak into the spec or the base lacks them (vacuous)") ]
 
     [ "personal modules (clouds, NAS, borg, windows-mount, flatpak, local-packages, ssh-config, dotfiles-private, snapshots, home base, dolphin, gaming, proton-cli, pwas, network-tools, concord, npm, openlogi, prismlauncher, thunderbird, zapfast) are off in the spec" (chk (declaredPersonal != [ ] && stillOn c == [ ]) "still on in the spec: ${toString (map showPath (stillOn c))}") ]
+    [ "the spec's flatpak set is exactly Visu, Vish and DevToolbox and its AppImage set exactly rusty-teams, whatever the host profile enables" (chk (lib.sort (a: b: a < b) (map (p: p.appId or p) c.services.flatpak.packages) == [ "io.github.iionel.Visu" "io.github.lluciocc.Vish" "me.iepure.devtoolbox" ] && map (a: a.pname) c.myconfig.programs.appimages.apps == [ "rusty-teams" ]) "spec flatpaks ${toString (map (p: p.appId or p) c.services.flatpak.packages)}, appimages ${toString (map (a: a.pname) c.myconfig.programs.appimages.apps)}") ]
     [ "control: the same personal modules are on in the base (the off-probe bites)" (chk (stillOn base != [ ]) "no probed module is on in the base, the off check is vacuous") ]
     [ "re-enabled in the spec (not switched off): claude-code-wrappers, claude-code-personal, krit and generic discord, claude-desktop, agent-reach, vikunja-desktop, spotifyAdblock, sidra" (chk (reEnabledOff c == [ ]) "not on in the spec: ${toString (map showPath (reEnabledOff c))}") ]
     [ "control: the re-enabled apps are on in the base too, so the spec cannot be reading a default (on-probe bites)" (chk (reEnabledOff base == [ ]) "not on in the base: ${toString (map showPath (reEnabledOff base))}") ]
@@ -559,7 +560,7 @@ let
     [ "tkgate and sqldeveloper grant X access only to the local user (si:localuser:), never bare xhost +" (chk (lib.all (n: let t = scriptText n; in lib.hasInfix "xhostEntry=\"si:localuser:" t && lib.hasInfix "\"+$xhostEntry\"" t && lib.hasInfix "\"-$xhostEntry\"" t && !(lib.hasInfix "xhost +" t)) [ "tkgate-school" "sqldeveloper-school" ]) "xhost line is not the narrow localuser form with revoke") ]
     [ "no chrome-school, vscode-school or idea-school wrapper, desktop item or desktop entry is left in the school home" (chk (leftoverWrappers == [ ] && !(lib.any (n: lib.hasPrefix "chrome-school" n || lib.hasPrefix "vscode-school" n || lib.hasPrefix "idea-school" n) (lib.attrNames entries))) "leftover wrappers: ${toString leftoverWrappers}; entries ${toString (lib.attrNames entries)}") ]
     [ "control: the wrapper-name probe finds a real school launcher script (tkgate-school), so the absence check is not vacuous" (chk (lib.any (p: lib.hasPrefix "tkgate-school" (p.name or "")) hm.home.packages) "no tkgate-school package visible to the probe") ]
-    [ "plain apps are installed in the school home (no wrappers): google-chrome, vscode, intellij-idea, proton-pass, drawio, pay-respects, tealdeer, teams-for-linux" (chk (missingPlain == [ ]) "not in the school home.packages: ${toString missingPlain}") ]
+    [ "plain apps are installed in the school home (no wrappers): google-chrome, vscode, intellij-idea, proton-pass, drawio, pay-respects, tealdeer" (chk (missingPlain == [ ]) "not in the school home.packages: ${toString missingPlain}") ]
     [ "control: the installed-app probe rejects a package that the school home does not install (hello)" (chk (!(installedAs sysPkgs.hello) && installedAs sysPkgs.google-chrome) "installedAs accepts hello or rejects google-chrome") ]
     [ "every PWA launches the plain google-chrome package via --app=<url> (no chrome-school)" (chk (pwaBad pwaChrome == [ ]) "PWA exec not '<google-chrome>/bin/google-chrome-stable --app=...': ${toString (pwaBad pwaChrome)}") ]
     [ "control: the PWA chrome predicate rejects a chrome-school exec" (chk (pwaChrome entries.${lib.head pwaNames} && !(pwaChrome (entries.${lib.head pwaNames} // { exec = "chrome-school --app=\"https://x\""; }))) "PWA chrome predicate accepts chrome-school") ]

@@ -3,8 +3,9 @@ delib.module {
   name = "krit.services.laptop.flatpak";
   options = delib.singleEnableOption false;
 
-  nixos.ifEnabled = {
-    services.flatpak.packages = [
+  myconfig.ifEnabled.programs.flatpak = {
+    enable = true;
+    packages = [
       "dev.mariinkys.StarryDex" # Pokedex
     ];
   };

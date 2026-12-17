@@ -144,7 +144,6 @@ let
     [ "krit" "services" "cloud" "protonDrive" ]
     [ "krit" "services" "flatpak-common" ]
     [ "krit" "services" "appimages-common" ]
-    [ "programs" "appimages" ]
     [ "krit" "services" "desktop" "flatpak" ]
     [ "krit" "services" "laptop" "flatpak" ]
     [ "krit" "services" "desktop" "local-packages" ]
@@ -518,6 +517,42 @@ delib.module {
 
           # Replace the default profile autostart
           programs = {
+            flatpak = {
+              # Own small set: the personal flatpak-common module has no way to cherry-pick apps and stays off here.
+              enable = lib.mkForce true;
+              packages = lib.mkForce [
+                "io.github.iionel.Visu"
+                "io.github.lluciocc.Vish"
+                "me.iepure.devtoolbox"
+              ];
+              remotes = lib.mkForce [
+                {
+                  name = "flathub";
+                  location = "https://dl.flathub.org/repo/flathub.flatpakrepo";
+                }
+              ];
+              overrides = lib.mkForce { "me.iepure.devtoolbox".Context.filesystems = [ "home" ]; };
+              update.auto = {
+                enable = true;
+                onCalendar = "weekly";
+              };
+            };
+
+            appimages = {
+              enable = lib.mkForce true;
+              # Keep in sync with the rusty-teams entry in users/krit/nixos/services/appimages-common.nix.
+              apps = lib.mkForce [
+                {
+                  pname = "rusty-teams";
+                  version = "0.10.1";
+                  url = "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.AppImage";
+                  hash = "sha256-d8UYtPzQ8DdLF+47ylfKZYs4v+edQ22G3DLdksKtX0I=";
+                  extraPkgs = [ ];
+                  execArgs = "";
+                }
+              ];
+            };
+
             kde.enable = lib.mkForce true;
 
             # The host pins personal apps that are not installed here; only desktop ids present in this generation.
@@ -796,7 +831,6 @@ delib.module {
               drawio
               pay-respects
               tealdeer
-              teams-for-linux
 
               # Required Tools
               mars-mips # MIPS simulator (tecnica digitale)

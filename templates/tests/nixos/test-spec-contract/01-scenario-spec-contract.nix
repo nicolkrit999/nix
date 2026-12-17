@@ -81,6 +81,8 @@ let
     (src + "/modules/common/programs/fastfetch.nix")
     (src + "/modules/nixos/programs/claude-desktop.nix")
     (src + "/modules/nixos/programs/google-antigravity.nix")
+    (src + "/modules/nixos/programs/appimages.nix")
+    (src + "/modules/nixos/programs/flatpak.nix")
     (src + "/modules/nixos/programs/nix-alien.nix")
     (src + "/modules/nixos/programs/nix-ld.nix")
 

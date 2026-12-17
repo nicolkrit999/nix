@@ -22,7 +22,10 @@ let
     };
   assertionsOf =
     path: system:
-    ((load path system).nixos.ifEnabled { myconfig.constants.timeZone = "UTC"; }).assertions;
+    let
+      b = (load path system).nixos.ifEnabled;
+    in
+    (if builtins.isFunction b then b { myconfig.constants.timeZone = "UTC"; } else b).assertions;
 
   files = {
     flatpak-common = "${flakeRoot}/users/krit/nixos/services/flatpak-common.nix";

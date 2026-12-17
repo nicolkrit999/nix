@@ -19,11 +19,11 @@
 
 ## Module stack
 
-Off in school (forced `enable = false` where the option exists on the host): the personal clouds, NAS / borg / OpenCloud-mount / smb / sshfs, windows-mount, snapshots, ssh-config, local-packages (host and common), flatpak (common), the PWAs module (school PWAs are declared in the spec), thunderbird, zapfast, npm, openlogi, proton-cli, concord, prismlauncher, the gaming stack, dolphin personal layer, dotfiles-private, network-tools and every desktop except Hyprland and KDE Plasma.
+Off in school (forced `enable = false` where the option exists on the host): the personal clouds, NAS / borg / OpenCloud-mount / smb / sshfs, windows-mount, snapshots, ssh-config, local-packages (host and common), flatpak (common; school declares its own small flatpak set: Visu, Vish, DevToolbox, plus the Rusty Teams AppImage), the PWAs module (school PWAs are declared in the spec), thunderbird, zapfast, npm, openlogi, proton-cli, concord, prismlauncher, the gaming stack, dolphin personal layer, dotfiles-private, network-tools and every desktop except Hyprland and KDE Plasma.
 
 On in school: the Claude stack (`claude-code-wrappers`, `claude-code-personal`, claude-desktop), `agent-reach`, the common and krit Discord modules (`concord` stays off), `vikunja-desktop`, `spotifyAdblock` and `sidra`.
 
-Packages: plain `google-chrome`, `vscode` and `intellij-idea` (no `-school` wrappers), `proton-pass`, `drawio`, `pay-respects`, `tealdeer`, `teams-for-linux`. The iCorsi, SUPSI Portal and other school PWAs launch through `google-chrome-stable --app`; the iCorsi and SUPSI icons are real PNGs (touch icon, converted favicon).
+Packages: plain `google-chrome`, `vscode` and `intellij-idea` (no `-school` wrappers), `proton-pass`, `drawio`, `pay-respects`, `tealdeer`. The iCorsi, SUPSI Portal and other school PWAs launch through `google-chrome-stable --app`; the iCorsi and SUPSI icons are real PNGs (touch icon, converted favicon).
 
 ## Claude stack
 

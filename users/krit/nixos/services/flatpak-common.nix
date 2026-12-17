@@ -1,5 +1,4 @@
 { delib
-, inputs
 , pkgs
 , ...
 }:
@@ -7,11 +6,7 @@ delib.module {
   name = "krit.services.flatpak-common";
   options = delib.singleEnableOption false;
 
-  nixos.always = {
-    imports = [ inputs.nix-flatpak.nixosModules.nix-flatpak ];
-  };
-
-  nixos.ifEnabled =
+  myconfig.ifEnabled =
     { myconfig, ... }:
     let
       tz = myconfig.constants.timeZone;
@@ -119,14 +114,7 @@ delib.module {
       );
     in
     {
-      assertions = [
-        {
-          assertion = pkgs.stdenv.hostPlatform.isx86_64;
-          message = "krit.services.flatpak-common: the Craft bundles are linux-x86_64 only";
-        }
-      ];
-
-      services.flatpak = {
+      programs.flatpak = {
         enable = true;
         packages = [
           "co.logonoff.awakeonlan" # AwakeOnLan, a tool to wake up computers on the network
@@ -134,7 +122,6 @@ delib.module {
           "com.github.tchx84.Flatseal" # Flatseal, a permissions manager for Flatpak applications
           "com.github.unrud.VideoDownloader" # Video Downloader, a tool for downloading videos from various platforms
 
-          "io.github.iionel.Visu" # Algorithm visualizer
           "io.github.lluciocc.Vish" # Gui bash script editor
           "io.github.tobagin.karere" # Karere, WhatsApp Web client (multi-account, hardware-accelerated video)
 
@@ -164,7 +151,10 @@ delib.module {
           # NoteCraft (AlienTechSoftware/notecraft): community app, NOT made by the Craft team; own appId, no launcher.
           # Bundle is already tight (no network, no Flatpak talk-name, only xdg-documents = default ~/Documents/NoteCraft); the only override
           # forces X11 for the clipboard (see overrides below).
-          (flatpakBundle "com.alientechsoftware.notecraft" "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.34/notecraft-0.0.34-linux-x86_64.flatpak" "sha256-GG2m1C/ah/kKEBbdCDM8lBQp0qS1xdTG5uaWkD1D5JA=") # OneNote-like notebooks as plain local files
+          (flatpakBundle "com.alientechsoftware.notecraft"
+            "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.34/notecraft-0.0.34-linux-x86_64.flatpak"
+            "sha256-GG2m1C/ah/kKEBbdCDM8lBQp0qS1xdTG5uaWkD1D5JA="
+          ) # OneNote-like notebooks as plain local files
           (craftBundle "pdfcraft" "0.23.2" "sha256-yp3vkyew6iR2Cuwq8G2rKXsni8JFytQwJutLKkdqZHU=") # Acrobat-like PDF editor
           (craftBundle "photocraft" "0.24.6" "sha256-ZkpD/1r1rguJdk+n2U5nULEpcJAZRvvP4TFTGZj1GY0=") # Photoshop-like image editor
           (craftBundle "soundcraft" "0.21.0" "sha256-N9rPyLVJlooRP4sxDRUCI9kjNGhzZn/QnzyVOCpya1M=") # Audio editor / DAW-like
@@ -199,8 +189,20 @@ delib.module {
           # TEMPORARY WORKAROUND (memory: project_notecraft_x11_clipboard_workaround): the app's clipboard crate only reaches X11, so as a
           # Wayland window it fails ("X11 server connection timed out", then an empty clipboard: Xwayland only mirrors the Wayland
           # selection while an X11 window has focus). Running it as an X11 client (Xwayland) makes copy/paste work both ways.
-          "com.alientechsoftware.notecraft".Context.sockets = [ "x11" "!wayland" ];
+          "com.alientechsoftware.notecraft".Context.sockets = [
+            "x11"
+            "!wayland"
+          ];
         }; # storytold Craft apps: see craftExtra / craftOverride above
       };
     };
+
+  nixos.ifEnabled = {
+    assertions = [
+      {
+        assertion = pkgs.stdenv.hostPlatform.isx86_64;
+        message = "krit.services.flatpak-common: the Craft bundles are linux-x86_64 only";
+      }
+    ];
+  };
 }

@@ -2,8 +2,9 @@
 delib.module {
   name = "krit.services.desktop.flatpak";
   options = delib.singleEnableOption false;
-  nixos.ifEnabled = {
-    services.flatpak.packages = [
+  myconfig.ifEnabled.programs.flatpak = {
+    enable = true;
+    packages = [
     ];
   };
 }
