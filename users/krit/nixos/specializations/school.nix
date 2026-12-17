@@ -475,6 +475,14 @@ delib.module {
 
   nixos.always = {
     imports = [ inputs.nix-sops.nixosModules.sops ];
+
+    # Always on, even with the spec disabled: the main user keeps read-only access (ACL) to the school
+    # home from the default profile. A missing path is skipped by tmpfiles.
+    # Base system only: inside a specialisation this module is re-evaluated with constants.user
+    # overridden, which would turn the names into nonsense (krit-school-school).
+    systemd.tmpfiles.rules = lib.mkIf (config.system.nixos.tags == [ ]) [
+      "A+ /home/${schoolUserName} - - - - u:${baseUserName}:rX,d:u:${baseUserName}:rX"
+    ];
   };
 
   nixos.ifEnabled = {

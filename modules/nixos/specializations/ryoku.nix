@@ -250,6 +250,14 @@ delib.module {
 
   nixos.always = {
     imports = [ inputs.ryoku.nixosModules.default ];
+
+    # Always on, even with the spec disabled: the main user keeps read-only access (ACL) to the old
+    # Ryoku home from the default profile. A missing path is skipped by tmpfiles.
+    # Base system only: inside a specialisation this module is re-evaluated with constants.user
+    # overridden, which would turn the names into nonsense.
+    systemd.tmpfiles.rules = lib.mkIf (config.system.nixos.tags == [ ]) [
+      "A+ ${ryokuHome} - - - - u:${baseUser}:rX,d:u:${baseUser}:rX"
+    ];
   };
 
   nixos.ifEnabled = {
