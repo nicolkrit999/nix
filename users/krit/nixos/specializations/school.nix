@@ -184,6 +184,15 @@ let
   # Exit codes: 0 found, 10 General space not mounted (RPM state unknown), 11 mounted but no RPM.
   # Overrides for tests: SCHOOL_OPENCLOUD_GENERAL_DIR, SCHOOL_RPM_MOUNT_TRIES, SCHOOL_RPM_MOUNT_SLEEP.
   sqlDeveloperRpmResolve = pkgs.writeShellScript "school-sqldeveloper-rpm-resolve" ''
+    # A previously staged copy wins: no OpenCloud, Tailscale or 400 MiB davfs download needed.
+    cache="${"$"}{SCHOOL_STAGE_DIR:-$HOME/.cache/school-distrobox}"
+    for rpm in "$cache"/sqldeveloper-*.noarch.rpm; do
+      if [ -f "$rpm" ] && [ ! -L "$rpm" ]; then
+        echo "$rpm"
+        exit 0
+      fi
+    done
+
     dir="${"$"}{SCHOOL_OPENCLOUD_GENERAL_DIR:-$HOME/opencloud/University/0001-General}"
     tries="${"$"}{SCHOOL_RPM_MOUNT_TRIES:-20}"
     nap="${"$"}{SCHOOL_RPM_MOUNT_SLEEP:-3}"
@@ -307,7 +316,7 @@ let
   # Per-app install steps of school-distrobox-setup. An app with hostArg first runs that command
   # on the host (before `distrobox enter`) and passes its stdout into the container command as
   # ONE argument ($1); exit code 10 means "cannot tell yet" and is reported as blocked, not as failed.
-  # With hostStage the resolved path is first copied to a plain file under $HOME (STAGED_FILE, removed
+  # With hostStage the resolved path is first copied to a plain file under $HOME (STAGED_FILE, kept
   # after the install and by the EXIT trap of the setup script) and that copy becomes $1.
   distroboxInstallSteps = app:
     let
@@ -353,7 +362,6 @@ let
           else
             HOST_ARG="$STAGED_FILE"
             ${steps}
-            cleanup_staged
           fi
         '' else steps}
       fi
@@ -990,15 +998,8 @@ delib.module {
                 BLOCKED=0
                 STAGED_FILE=""
 
-                # Only ever removes the staged copy (a plain file under ~/.cache/school-distrobox), never the OpenCloud original.
-                cleanup_staged() {
-                  if [ -n "$STAGED_FILE" ] && [ -f "$STAGED_FILE" ] && [ ! -L "$STAGED_FILE" ]; then
-                    ${pkgs.coreutils}/bin/rm -f -- "$STAGED_FILE"
-                    ${pkgs.coreutils}/bin/rmdir -- "$(${pkgs.coreutils}/bin/dirname -- "$STAGED_FILE")" 2>/dev/null || true
-                  fi
-                  STAGED_FILE=""
-                }
-                trap cleanup_staged EXIT
+                # The staged RPM under ~/.cache/school-distrobox is kept on purpose: a recreated container
+                # reinstalls from it without OpenCloud/Tailscale. Delete it by hand to force a fresh download.
                 trap 'exit 130' INT
                 trap 'exit 143' TERM
 
