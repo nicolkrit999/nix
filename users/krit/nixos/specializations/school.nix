@@ -1007,6 +1007,13 @@ delib.module {
                 ${lib.concatMapStringsSep "\n\n" (app: ''
                   # --- ${app.name} in ${app.container} ---
                   echo "==> Checking ${app.name}..."
+                  # A container created by an older distrobox keeps a /nix/store path to its entrypoint
+                  # helpers; after a GC or bump it cannot start any more. Recreate it (home is a host
+                  # bind mount, only the installed tools are reinstalled below).
+                  if container_exists "${app.container}" && ! ${pkgs.podman}/bin/podman start "${app.container}" >/dev/null 2>&1; then
+                    echo "    ${app.container} cannot start (stale distrobox store path?), recreating..."
+                    ${pkgs.distrobox}/bin/distrobox rm "${app.container}" --force >/dev/null 2>&1 || true
+                  fi
                   if ! container_exists "${app.container}"; then
                     echo "    Creating ${app.container}..."
                     if ! ${pkgs.distrobox}/bin/distrobox create --name "${app.container}" --image "${app.image}" --yes; then
