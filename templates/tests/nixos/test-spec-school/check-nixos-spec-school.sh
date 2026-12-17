@@ -232,9 +232,11 @@ wait_locked() { local i; for i in $(seq 1 100); do flock -n "$1" true 2>/dev/nul
 pre_lock_live() {
   local st="$d/home/.cache/school-distrobox/state"
   mkdir -p "$st"
-  bash -c 'exec 9>>"$1" && flock -n 9 && exec sleep 120' _ "$st/setup.lock" &
+  # flock -w, not -n: wait_locked below probes the same lock with flock -n, and a holder that
+  # lost that probe race would exit and leave nothing holding the lock (flaky 'clear during setup').
+  bash -c 'exec 9>>"$1" && flock -w 10 9 && exec sleep 120' _ "$st/setup.lock" &
   echo $! >"$d/livepid"
-  wait_locked "$st/setup.lock"
+  wait_locked "$st/setup.lock" || echo "pre_lock_live: the holder never took $st/setup.lock" >&2
   cp "$d/livepid" "$st/setup.pid"
 }
 pre_lock_dead() {
