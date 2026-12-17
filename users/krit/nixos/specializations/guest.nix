@@ -19,6 +19,8 @@ let
         [ "services" "nas" "smb" ]
         [ "services" "nas" "sshfs" ]
         [ "services" "flatpak-common" ]
+        [ "services" "desktop" "flatpak" ]
+        [ "services" "laptop" "flatpak" ]
         [ "services" "windows-mount" ]
       ]
     )

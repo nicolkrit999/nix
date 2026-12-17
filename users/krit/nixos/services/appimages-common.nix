@@ -1,4 +1,4 @@
-{ delib, ... }:
+{ delib, pkgs, ... }:
 delib.module {
   name = "krit.services.appimages-common";
   options = delib.singleEnableOption false;
@@ -27,7 +27,8 @@ delib.module {
         version = "0.10.1";
         url = "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.AppImage";
         hash = "sha256-d8UYtPzQ8DdLF+47ylfKZYs4v+edQ22G3DLdksKtX0I=";
-        extraPkgs = [ ];
+        # gpui only scans /usr/share/fonts, which the FHS env lacks: without a font package it panics at startup.
+        extraPkgs = [ pkgs.dejavu_fonts ];
         execArgs = "";
       }
     ];
