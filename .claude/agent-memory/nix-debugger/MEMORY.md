@@ -1,7 +1,6 @@
 - [Separate nixpkgs import config trap](project_pkgs_unstable_separate_config.md) - `import inputs.nixpkgs-* {}` (e.g. pkgsStableFor) does not inherit host nixpkgs.config; forward `inherit (pkgs) config;`
 - [x86_64-darwin dropped from unstable](project_x86_64_darwin_dropped_unstable.md) - nixpkgs unstable hard-throws on x86_64-darwin; templates dropped it and a test guards it, so a nix flake check --all-systems throwIf means someone re-added it
 - [wallpapers targetMonitor must be literal](project_wallpapers_targetmonitor_literal.md) - mk-wallpaperd spec `<target>=<path>` is a plain argv string: no `$(`/backtick substitution (eval assert); list shared by all WMs, can't be split per-consumer
-- [flake check misses build-phase failures](project_flake_check_misses_build_failures.md) - check/--dry-run only evaluate; also never deep-evals homeConfigurations; bisect via git+file?rev=
 - [sops MCP secrets wiring asymmetry](project_sops_mcp_secrets_asymmetry.md) - NixOS/home derive `claude_mcp_*` from the `mcpSecrets` option list; all platforms derive them from mcpSecrets (only while claude-code-personal is on); NAS overrides it on purpose
 - [denix ifEnabled arg set](project_denix_ifenabled_arg_set.md) - block AND delib.host lambdas get only {name,myconfig,cfg,parent}; need config -> nested imports module
 - [home.packages buildEnv collisions](project_home_packages_buildenv_collisions.md) - two python envs collide via bin/idle, poppler vs poppler-utils; only the SPECIALISATION home-manager-path catches it
@@ -27,7 +26,6 @@
 - [Portal test cache-listing design](project_portal_test_cache_listing_design.md) - test-portal-routing (heavy-a, cap 25 min) uses fake hosts plus cache.nixos.org NAR listings plus an empty-store guard; structuredAttrs and transient-404 traps
 - [Python structuredAttrs default](project_python_structuredattrs_default.md) - buildPython* defaults to structuredAttrs, so makeWrapperArgs strings break; gearlever overlay removed (fixed upstream); the isPyEnv test heuristic needs a derivation check
 - [Spec mkForce needs harness decl](project_spec_mkforce_needs_harness_decl.md) - new option set in guest/secure-travel breaks arch-compat/spec-contract/coffee hand-listed harnesses; FLAKE_ROOT for worktrees
-- [Greeter pipewire USB audio race](project_greeter_pipewire_usb_audio_race.md) - FIXED in audio.nix (ConditionUser=!@system); nixos-desktop MSI ALC4080 USB audio lost sinks after boots because the sddm greeter's pipewire grabbed the PCMs and wireplumber never retried
 - [cosmic-manager null-default keys](project_cosmic_manager_shortcut_shape.md) - evaluated shortcuts carry description=null, compositor input_* = null: test == null not hasAttr; normKey sorts modifiers
 - [glibc bare locale names](project_glibc_locale_bare_name_supported.md) - en_IN/hi_IN are `xx_YY/UTF-8` in SUPPORTED: extraLocaleSettings needs bare `en_IN`; all spellings resolve; Python getlocale quirk
 - [tmpfs root: /home not neededForBoot](project_tmpfs_root_home_not_needed_for_boot.md) - new users get root-owned home (initrd activation before @home); HM "no profile dir", Hyprland segv, Plasma empty
@@ -35,7 +33,6 @@
 - [Test controls coupled to host toggles](project_test_controls_host_toggle_coupling.md) - red "control:" check after a host disables a module = test coupling; move control onto a mkForce variant
 - [Fixture paths miss new krit layer](project_fixture_paths_miss_new_krit_layer.md) - generic->krit refactor adds a new users/krit file; hand-listed fake-host paths drop it (app-resolution neovim-mime)
 - [optionalAttrs leaf guard trap](project_optionalattrs_leaf_guard_trap.md) - `a.b.c = optionalAttrs false {..}` still defines a.b.c={} -> "option does not exist" in fixtures; guard via imports module
-- [Dart LD_LIBRARY_PATH wrapper traps](project_dart_runtimedeps_multi_entry_trap.md) - multi-entry runtimeDeps (pre-11-30) + structuredAttrs quoted path/literal $out (nixpkgs#597053); grep bin wrapper
 - [stdenv.isLinux warning tracing](project_stdenv_deprecation_warning_sources.md) - 2026-12-11: all 6 desktop warnings cleared (uxplay fixed, concord locally patched); bisect recipe when abort-on-warn is blocked by the stylix warning
 - [distrobox Ctrl-C exit codes](project_distrobox_ctrlc_exit_codes.md) - tty distrobox enter: ^C during apt dpkg phase -> 100, pacman transaction -> 1, never 130; run_step 130/143 check misses it
 - [pipefail + grep -q SIGPIPE](project_pipefail_grep_q_sigpipe.md) - `producer | grep -q` = 141 under pipefail when lines follow the match; `!` form false-passes; use `grep -q p <(producer)`

@@ -29,4 +29,4 @@ metadata:
 
 3. No merged or open PRs addressing the node-gyp sandbox issue for bluetooth extension
 
-**Recommendation:** Keep the workaround active (the bluetooth extension is commented out in the vicinae extensions list of hosts/nixos-laptop/default.nix and hosts/nixos-desktop/default.nix, with a pointer to #314). Re-check on next major update cycle.
+**Recommendation:** Keep the workaround active: the bluetooth extension is simply absent from the vicinae `extraExtensions` list in hosts/nixos-laptop/default.nix and hosts/nixos-desktop/default.nix (as of 2026-12-18 no comment or #314 pointer remains there). Upstream state above was not re-checked in this audit.

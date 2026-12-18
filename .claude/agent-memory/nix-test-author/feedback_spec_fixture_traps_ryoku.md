@@ -11,7 +11,7 @@ metadata:
 - Twin control that overrides a nested path of an option an upstream spec `mkForce`d at option level does nothing: the partial def is discarded at the option level. Override the WHOLE option at `mkOverride 40` with `recursiveUpdate evaluatedValue {...}`.
 - Mutants of a module text: `builtins.replaceStrings` + `builtins.toFile`, load as `/. + unsafeDiscardStringContext path`; rewrite relative imports to absolute (string, no context); assert the anchor matches exactly once. Scratch repo copy + `FLAKE_ROOT` (36 MB) proves mutations without touching tracked files.
 - Stock `programs.hyprland` with `withUWSM = false` instantiates an UNCACHED hyprland variant; `withUWSM = true` uses the cached `pkgs.hyprland` (portal-routing fake hosts must stay cache.nixos.org-served).
-- test-portal-routing took 871 s on 2026-11-12 after the ryoku case (cap 15 min): flag to the orchestrator if it creeps up.
+- test-portal-routing took 871 s on 2026-11-12 after the ryoku case (test.conf timeout is now 25): flag to the orchestrator if it creeps up.
 
 **Why:** each cost an eval round while writing test-spec-ryoku (2026-11-12).
 **How to apply:** any fixture host for a user-changing specialisation, any assertion probe, any portal-routing case.

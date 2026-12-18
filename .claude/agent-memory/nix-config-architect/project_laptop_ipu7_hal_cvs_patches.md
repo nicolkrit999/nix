@@ -29,7 +29,7 @@ that source as needing re-fetch, not assumed-cached).
 patches fix the link setup (the `failed to setup Link` / `stream on failed:-38`
 errors are gone), but captured frames are still black. That remaining failure
 is an open upstream issue, not something this overlay can fix. The intel_cvs
-wake-irq kernel patch is no longer in the repo (fix is upstream in 7.4-rc1). Camera overlay pins (camera.nix) are still present.
+wake-irq kernel patch is no longer in the repo (fix is upstream in 7.4-rc1). Camera overlay pins (camera.nix) are still present. Update 2026-12-13: camera.nix now also carries an intel_ipu6 blacklist + `intel_ipu7 force_probe=1` trial (see the comment block in the file and the main project memory on the IPU7 trial); the black-frame status above predates it.
 
 **How to apply:** the source-fetch hashes and patch-fetchurl hashes are
 final/confirmed (re-resolved via `nurl`/`nix flake prefetch`). A real build of
