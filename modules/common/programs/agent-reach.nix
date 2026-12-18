@@ -4,14 +4,14 @@ let
 
   mkAgentReach = withCookies: py.toPythonApplication (py.buildPythonPackage rec {
     pname = "agent-reach";
-    version = "1.6.1";
+    version = "1.6.2";
     pyproject = true;
 
     src = pkgs.fetchFromGitHub {
       owner = "Panniantong";
       repo = "Agent-Reach";
       tag = "v${version}";
-      hash = "sha256-l2mRKME24eoLwUUQPuEl0y6gEIGVNuEJc9pz23hX8Z0=";
+      hash = "sha256-cFII9K3/89QCVOvZFTGQrjnDFRC7IyJeoMx/Dpl6HV0=";
     };
 
     nativeBuildInputs = [ pkgs.makeWrapper ];

@@ -335,15 +335,15 @@ delib.host {
           extraRayCastExtensions = [
             {
               name = "downloads-manager";
-              hash = "sha256-N/bScS+q/5Xn6T+CmCvXG7RgYIw+nY1cbqpcE1lnVkQ=";
+              hash = "sha256-ox4JR0yDcd2HZzucyYvl670ip6B3JIENoxEXkinVcDc=";
             }
             {
               name = "gif-search";
-              hash = "sha256-9iyd6nV5kSF01tlC9sSrx7MwFDkcR6y5EOrDCt20Wyk=";
+              hash = "sha256-E7uzn4U/6tALc9Y5xM+xffFhgIKYaJ0sMFWSFT3uBBI=";
             }
             {
               name = "google-search";
-              hash = "sha256-BLtYLJ6NgDjpmuPBrMFzt+OOSNz3QFG8o9BWdTXUNZg=";
+              hash = "sha256-6DoPMOrxCJDMHuYu/AXnytMj8u7bzie70HE41m+hb6Q=";
             }
             {
               name = "google-translate";
