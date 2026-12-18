@@ -135,7 +135,7 @@ let
     : > "$sentinel"
   '';
 
-  stylixLiteOn = [ "bat" "blender" "cava" "fzf" "gdu" "gedit" "lazygit" "nixcord" "tmux" "zathura" "zen-browser" ];
+  stylixLiteOn = [ "bat" "blender" "cava" "fzf" "gdu" "gedit" "lazygit" "tmux" "zathura" "zen-browser" ];
   stylixLiteOff = [ "gtk" "hyprland" "kde" "kitty" "starship" "swaync" "yazi" ];
 
   yaziUserConfig = cf: pkgs.linkFarm "yazi-user-config" (lib.mapAttrsToList

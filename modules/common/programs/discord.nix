@@ -53,9 +53,8 @@ delib.module {
 
   home.always.imports = [ inputs.nixcord.homeModules.nixcord ];
 
-  # stylix's nixcord target still reads the removed legacy option
-  # programs.nixcord.discord.equicord.enable (no value in new nixcord).
-  myconfig.ifEnabled.stylix.targets.nixcord.enable = false;
+  # stylix's nixcord target reads the legacy programs.nixcord.discord.equicord.enable (no default in new nixcord).
+  myconfig.always.stylix.targets.nixcord.enable = false;
 
   home.ifEnabled = { cfg, ... }: {
     programs.nixcord = {

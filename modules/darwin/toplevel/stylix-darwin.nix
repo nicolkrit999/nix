@@ -62,6 +62,7 @@ delib.module {
         {
           neovim.enable = false;
           rofi.enable = false;
+          river.enable = false; # river is unused; its stylix target trips the river -> river-classic rename warning
           bat.enable = !isCatppuccin;
           lazygit.enable = !isCatppuccin;
           starship.enable = !isCatppuccin;

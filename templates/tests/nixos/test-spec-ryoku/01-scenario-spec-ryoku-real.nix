@@ -121,8 +121,8 @@ let
   aliasMatch = builtins.match "cd [^ ]*/users/([^/ ]+)/common/sops && sops ([^ ]+)" sopsAlias;
   secretSops = n: spec.sops.secrets.${n}.sopsFile;
 
-  stylixOn = [ "bat" "blender" "cava" "fzf" "gdu" "gedit" "lazygit" "nixcord" "tmux" "zathura" "zen-browser" ];
-  stylixOff = [ "gtk" "hyprland" "kde" "kitty" "starship" "swaync" "yazi" "fontconfig" "font-packages" "nixos-icons" ];
+  stylixOn = [ "bat" "blender" "cava" "fzf" "gdu" "gedit" "lazygit" "tmux" "zathura" "zen-browser" ];
+  stylixOff = [ "gtk" "hyprland" "kde" "kitty" "starship" "swaync" "yazi" "fontconfig" "font-packages" "nixos-icons" "nixcord" ];
   # Removed upstream targets (e.g. wayprompt) throw on read: tryEval keeps the enumeration total.
   tgtOn = targets: n: let r = builtins.tryEval (targets.${n}.enable or false); in r.success && r.value == true;
   hmTargetsOn = lib.sort (a: b: a < b) (lib.filter (tgtOn hm.stylix.targets) (lib.attrNames hm.stylix.targets));

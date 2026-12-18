@@ -2,9 +2,15 @@
 
 ## Step 5 - Memory bookkeeping (main loop, no agent)
 
-- **Reverted and `nix-checker` green:** do not delete or mark resolved yet.
-  Edit the file: reverted on today's date, verification passed, pending the
-  user's live rebuild-and-test confirmation. Leave the `MEMORY.md` index line.
+- **Reverted and `nix-checker` green:** a true removal (the code is now plain
+  upstream/vanilla, nothing of the tweak remains) means every memory file that
+  mentions it is **DELETED, never updated**, together with its `MEMORY.md`
+  index line. A "reverted, pending test" note only burns context window for
+  nothing. Delete once `nix-checker` is green; if the user's live test later
+  shows the tweak was needed, the restore is recorded fresh. Check other
+  memory files for references to the removed tweak and delete or trim those
+  mentions too. Only if the revert is partial (some of the tweak stays) edit
+  the file to what remains.
 - **Still needed (fix not in the locked revision, or upstream unresolved):**
   add today's check date and refresh content if anything changed (new issue
   comment, PR opened/merged, status change). Mirror the existing
@@ -25,9 +31,10 @@ For every candidate reverted and green, ask the user in ONE batched list (not
 mid-run, not one question per candidate): did you rebuild and test
 **<specific feature>** live, and did the reversal work?
 
-- **Yes** -> delete that memory file and its `MEMORY.md` index line.
-- **No / not tested yet** -> leave the memory file as edited in Step 5 and
-  `MEMORY.md` untouched. Normal outcome, not a failure.
+- **Yes** -> confirms the removal; nothing left to clean up (files were
+  already deleted in Step 5).
+- **No / not tested yet** -> normal outcome, not a failure. **Broken** ->
+  restore the tweak and recreate its memory file.
 
 ## Step 7 - Final report
 

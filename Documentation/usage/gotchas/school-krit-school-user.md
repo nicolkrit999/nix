@@ -23,7 +23,7 @@ Off in school (forced `enable = false` where the option exists on the host): the
 
 On in school: the Claude stack (`claude-code-wrappers`, `claude-code-personal`, claude-desktop), `agent-reach`, the common and krit Discord modules (`concord` stays off), `vikunja-desktop`, `spotifyAdblock` and `sidra`.
 
-Packages: plain `google-chrome`, `vscode` and `intellij-idea` (no `-school` wrappers), `proton-pass`, `drawio`, `pay-respects`, `tealdeer`. The iCorsi, SUPSI Portal and other school PWAs launch through `google-chrome-stable --app`; the iCorsi and SUPSI icons are real PNGs (touch icon, converted favicon).
+Packages: plain `google-chrome` and `vscode` (no `-school` wrappers), `proton-pass`, `drawio`, `pay-respects`, `tealdeer`. IntelliJ IDEA Ultimate is the Flathub flatpak `com.jetbrains.IntelliJ-IDEA-Ultimate` (the nixpkgs package is unfree, never in the binary cache and was built locally on every update). Its overrides: `--filesystem=home`, `--filesystem=/nix/store:ro` (home-manager git config files are symlinks into the store) and `--socket=ssh-auth` (binds `$SSH_AUTH_SOCK`, i.e. the gcr agent socket, into the sandbox for commit signing). Meant for editing, commit, push and pull only. The iCorsi, SUPSI Portal and other school PWAs launch through `google-chrome-stable --app`; the iCorsi and SUPSI icons are real PNGs (touch icon, converted favicon).
 
 ## Claude stack
 
@@ -44,7 +44,7 @@ One-time step: open Zen once, quit it fully, then reboot. The next activation of
 
 ## Pinned KDE launchers
 
-The spec overrides `myconfig.programs.kde.pinnedApps` on purpose: the host list pins apps that do not exist in school (github-desktop, proton-pass, Actual, ...). School pins, in order: `zen-beta`, the terminal, `yazi`, `custom-nvim`, `school-pwa-icorsi`, `school-pwa-supsi-portal`, `code`, `intellij-idea`, OBS and LocalSend. Do not sync it back to the host list; add new school pins only for desktop ids present in the school generation.
+The spec overrides `myconfig.programs.kde.pinnedApps` on purpose: the host list pins apps that do not exist in school (github-desktop, proton-pass, Actual, ...). School pins, in order: `zen-beta`, the terminal, `yazi`, `custom-nvim`, `school-pwa-icorsi`, `school-pwa-supsi-portal`, `code`, `com.jetbrains.IntelliJ-IDEA-Ultimate`, OBS and LocalSend. Do not sync it back to the host list; add new school pins only for desktop ids present in the school generation.
 
 ## LocalSend
 

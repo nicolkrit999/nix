@@ -127,6 +127,7 @@ delib.module {
             lazygit.enable = !isCatppuccin;
             starship.enable = !isCatppuccin;
             wofi.enable = false;
+            river.enable = false; # river is unused; its stylix target trips the river -> river-classic rename warning
             rofi.enable = false;
             waybar.enable = false;
             kde.enable = !isCatppuccin;

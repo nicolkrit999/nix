@@ -81,7 +81,7 @@ re-verify (outcome: reverted-then-restored).
 ## Steps 5-7 - BOOKKEEPING, CONFIRMATION, REPORT
 
 Follow [./memory-bookkeeping-and-report.md](./memory-bookkeeping-and-report.md).
-Memory is edited by the main loop (agents do not own memory). Ask the user one
+Memory is edited by the main loop (agents do not own memory); a truly removed tweak has its memory files DELETED, not updated. Ask the user one
 batched confirmation question for everything reverted and green. Sort every
 candidate into exactly one report bucket.
 

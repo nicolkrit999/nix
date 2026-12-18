@@ -594,6 +594,7 @@ delib.module {
                 "io.github.iionel.Visu"
                 "io.github.lluciocc.Vish"
                 "me.iepure.devtoolbox"
+                "com.jetbrains.IntelliJ-IDEA-Ultimate"
               ];
               remotes = lib.mkForce [
                 {
@@ -601,7 +602,13 @@ delib.module {
                   location = "https://dl.flathub.org/repo/flathub.flatpakrepo";
                 }
               ];
-              overrides = lib.mkForce { "me.iepure.devtoolbox".Context.filesystems = [ "home" ]; };
+              overrides = lib.mkForce {
+                "me.iepure.devtoolbox".Context.filesystems = [ "home" ];
+                "com.jetbrains.IntelliJ-IDEA-Ultimate".Context = {
+                  filesystems = [ "home" "/nix/store:ro" ];
+                  sockets = [ "ssh-auth" ];
+                };
+              };
               update.auto = {
                 enable = true;
                 onCalendar = "weekly";
@@ -635,7 +642,7 @@ delib.module {
               "school-pwa-icorsi.desktop"
               "school-pwa-supsi-portal.desktop"
               "code.desktop"
-              "intellij-idea.desktop"
+              "com.jetbrains.IntelliJ-IDEA-Ultimate.desktop"
               "com.obsproject.Studio.desktop"
               "LocalSend.desktop"
             ];
@@ -894,7 +901,6 @@ delib.module {
             packages = with pkgs; [
               # Unwrapped: krit-school has its own home, no profile isolation needed
               google-chrome
-              intellij-idea
               proton-pass
               vscode
 
