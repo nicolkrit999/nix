@@ -957,6 +957,8 @@ delib.host {
             steamSessionOutput = "DP-1";
             gpu = "amd";
             amdLact = true;
+            # Elite Series 2 over Bluetooth gets no input in Steam/Proton with xpadneo; use hid-microsoft.
+            xpadneo = false;
           };
           helium.enable = false;
           kitty.enable = true;
