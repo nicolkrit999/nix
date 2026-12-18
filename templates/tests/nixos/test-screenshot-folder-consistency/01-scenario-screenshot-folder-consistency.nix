@@ -48,8 +48,7 @@ let
   spectacle = hm.programs.plasma.configFile.spectaclerc or { };
   spectacleVal = sec: key: (spectacle.${sec}.${key} or { value = null; }).value;
   niriSettings = hm.programs.niri.settings or { };
-  gnomeScripts = lib.filter (s: has "launch-screenshot" s)
-    (map (v: v.command or "") (lib.attrValues (hm.dconf.settings or { })));
+  gnomePictures = if (hm.xdg.userDirs.enable or false) then hm.xdg.userDirs.pictures or null else null;
 
   src = name: expands: raw: { inherit name expands raw; };
 
@@ -76,8 +75,8 @@ let
       ++ map (src "niri screenshot-path (dirname)" false)
         (lib.optional (niriSettings ? screenshot-path) (dirOf' niriSettings.screenshot-path))))
     (lib.optionals (en "gnome")
-      (map (src "gnome launch-screenshot script" true)
-        (lib.concatMap scriptDir (lib.take 1 gnomeScripts))))
+      (map (src "gnome-shell native screenshot UI (xdg pictures dir + /Screenshots)" true)
+        (lib.optional (gnomePictures != null) "${toString gnomePictures}/Screenshots")))
     (lib.optionals (en "kde")
       (map (src "kde spectaclerc imageSaveLocation" false)
         (lib.optional (spectacleVal "ImageSave" "imageSaveLocation" != null) (stripUrl (spectacleVal "ImageSave" "imageSaveLocation")))))

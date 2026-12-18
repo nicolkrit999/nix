@@ -1,5 +1,4 @@
 { delib
-, pkgs
 , lib
 , ...
 }:
@@ -12,13 +11,6 @@ delib.module {
     , ...
     }:
     let
-      screenshotScript = pkgs.writeShellScript "launch-screenshot" ''
-        FILENAME="${myconfig.constants.screenshots}/Screenshot_$(date +%F_%H-%M-%S).png"
-        mkdir -p "${myconfig.constants.screenshots}"
-        ${pkgs.gnome-screenshot}/bin/gnome-screenshot --file="$FILENAME"
-        ${pkgs.libnotify}/bin/notify-send "Screenshot Saved" "Saved to $FILENAME" -i camera-photo
-      '';
-
       vicinaeEnabled = parent.vicinae.enable or true;
       termApps = myconfig.constants.terminalApps;
       inTerminal = app: "${myconfig.constants.terminal.name} -e ${app}";
@@ -74,11 +66,6 @@ delib.module {
             command = launchCommand myconfig.constants.editor;
             binding = "<Super>c";
           }
-          {
-            name = "Take Screenshot (Native)";
-            command = "${screenshotScript}";
-            binding = "Print";
-          }
         ]
         ++ cfg.extraBinds;
 
@@ -100,7 +87,6 @@ delib.module {
           custom-keybindings = dconfList;
           screensaver = [ "<Super>Delete" ];
           logout = [ "<Super><Shift>Delete" ];
-          screenshot = [ ];
         };
 
         "org/gnome/desktop/wm/keybindings" = cfg.wmKeybindings // {

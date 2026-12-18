@@ -57,20 +57,6 @@ else
 fi
 
 echo ""
-echo -e "${BOLD}GNOME screenshot script syntax${NC}"
-if nix eval --json --impure --file "$SCENARIO" gnome-scripts >"$WORK/scripts.json" 2>"$WORK/err"; then
-  for v in $(jq -r 'keys[]' "$WORK/scripts.json"); do
-    jq -r --arg v "$v" '.[$v]' "$WORK/scripts.json" >"$WORK/$v.sh"
-    if [[ ! -s $WORK/$v.sh ]]; then report "[$v] bash -n launch-screenshot" "empty script"; continue; fi
-    if out=$(bash -n "$WORK/$v.sh" 2>&1); then report "[$v] bash -n launch-screenshot" ok; else report "[$v] bash -n launch-screenshot" "$out"; fi
-  done
-else
-  report "evaluate gnome-scripts" "EVAL ERROR: $(grep -E 'error:' "$WORK/err" | head -3 | tr '\n' ' ')"
-fi
-printf 'if then fi (\n' >"$WORK/bad.sh"
-if bash -n "$WORK/bad.sh" 2>/dev/null; then report "control: bash -n rejects broken script" "bash accepted invalid script"; else report "control: bash -n rejects broken script" ok; fi
-
-echo ""
 echo -e "${DIM}──────────────────────────────────────────────────────────────────────${NC}"
 if [[ $FAIL -eq 0 ]]; then
   echo -e "${GREEN}${BOLD}All $PASS checks passed.${NC}"

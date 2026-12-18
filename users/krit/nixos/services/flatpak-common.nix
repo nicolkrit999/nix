@@ -182,6 +182,8 @@ delib.module {
           "com.github.unrud.VideoDownloader".Context.filesystems = [ "xdg-download" ]; # Save downloaded videos
           "me.iepure.devtoolbox".Context.filesystems = [ "home" ]; # Open/save files for conversion tools
           "io.github.tobagin.karere".Context.filesystems = [ "home" ]; # Send attachments from any folder (bundle grants only Downloads)
+          # NixOS /etc/localtime points into the nix store, which Flatpak can't map, so the sandbox falls back to UTC
+          "io.github.tobagin.karere".Environment.TZ = tz;
           "org.ladybird.Ladybird".Context.filesystems = [ "xdg-download" ]; # Open/save in Downloads by path
         }
         // craftOverrides

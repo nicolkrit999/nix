@@ -1,9 +1,8 @@
-{
-  delib,
-  inputs,
-  lib,
-  pkgs,
-  ...
+{ delib
+, inputs
+, lib
+, pkgs
+, ...
 }:
 let
   branchPname = {
@@ -21,7 +20,7 @@ let
           pkgs.discord.override (
             old:
             (removeAttrs args [ "branch" ])
-            // {
+              // {
               pname = branchPname.${args.branch or "stable"};
               commandLineArgs = lib.concatStringsSep " " (
                 lib.filter (s: s != "") [

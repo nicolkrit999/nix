@@ -225,8 +225,7 @@ let
       "gnome-entries-complete" = chk (lib.all (e: lib.all (f: (e.${f} or "") != "") [ "name" "command" "binding" ]) entries) "entry missing name/command/binding";
       "gnome-custom-bindings-unique" = chk (dups (map gnomeNorm bindings) == [ ]) "duplicate bindings: ${lib.concatStringsSep ", " (dups (map gnomeNorm bindings))}";
       "gnome-all-bindings-unique" = chk (dups allNormed == [ ]) "custom/wm/shell/screensaver/logout collide: ${lib.concatStringsSep ", " (dups allNormed)}";
-      "gnome-native-screenshot-key-freed" = chk (unwrap (mk.screenshot or null) == [ ]) "media-keys.screenshot is not []";
-      "gnome-native-screenshot-custom-print" = chk (lib.any (e: e.binding == "Print") entries) "no custom Print binding for the screenshot script";
+      "gnome-native-screenshot-ui-on-print" = chk (!(lib.any (e: gnomeNorm e.binding == gnomeNorm "Print") entries) && lib.elem "Print" (unwrap (ds."org/gnome/shell/keybindings".show-screenshot-ui or [ "Print" ]))) "Print is taken by a custom binding or show-screenshot-ui no longer holds it";
     };
 
   kdeChecks = c:
@@ -293,25 +292,6 @@ let
     // lib.optionalAttrs (enabled c "kde") (kdeChecks c)
     // lib.optionalAttrs (enabled c "cosmic") (cosmicChecks c);
 
-  readDrv = d: builtins.readFile (builtins.appendContext d { ${d} = { path = true; }; });
-  scriptTextOf = cmd:
-    let
-      drv = readDrv (lib.head (lib.filter (lib.hasSuffix ".drv") (builtins.attrNames (builtins.getContext cmd))));
-      esc = lib.head (lib.splitString "\"),(\"out\"" (lib.elemAt (lib.splitString "(\"__json\",\"" drv) 1));
-      json = builtins.replaceStrings [ "\\\\" "\\\"" "\\n" "\\t" "\\r" ] [ "\\" "\"" "\n" "\t" "\r" ] esc;
-    in
-    (builtins.fromJSON (builtins.unsafeDiscardStringContext json)).text;
-
-  gnomeScripts = lib.filterAttrs (_: v: v != "") (lib.mapAttrs
-    (_name: c:
-      if !(enabled c "gnome") then ""
-      else
-        let
-          ds = (hmOf c).dconf.settings;
-          shot = lib.filter (e: (e.binding or "") == "Print") (map (n: ds.${n}) (lib.filter (lib.hasPrefix gnomePrefix) (builtins.attrNames ds)));
-        in
-        if shot == [ ] then "" else scriptTextOf (lib.head shot).command)
-    variants);
   isFail = lib.hasPrefix "FAIL";
   laptop = variants."nixos-laptop";
   synthMedia = k: { action.spawn = [ "true" ]; } // lib.optionalAttrs (lib.elem k lockedMediaKeys) { allow-when-locked = true; };
@@ -355,8 +335,6 @@ let
 in
 {
   results = lib.filterAttrs (_: v: v != { }) (lib.mapAttrs perVariant variants);
-
-  gnome-scripts = gnomeScripts;
 
   control = {
     "hypr-detects-order-and-case" = chk (dups (map hyprNorm [ "SUPER+SHIFT + C" "shift+super + c" "SUPER + C" ]) != [ ]) "hyprNorm misses a reordered/case-variant duplicate";

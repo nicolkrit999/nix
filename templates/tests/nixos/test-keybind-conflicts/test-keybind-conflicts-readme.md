@@ -18,11 +18,11 @@ bash check-nixos-keybind-conflicts.sh
 
 ## How it works
 
-`01-scenario-keybind-conflicts.nix` evaluates the real flake (`nixosConfigurations.nixos-desktop` / `nixos-laptop`) plus every specialisation of each, and for every variant where a desktop module is enabled reads the final home-manager values. Bind strings are normalised (lowercased, modifiers sorted, `Mod`/`Meta`/`Win` aliased to `super`) before comparing, so reordered or differently-cased duplicates are caught. Checks are exposed as `"ok"` / `"FAIL: ..."` strings under `results`; `control` holds matcher self-tests on synthetic inputs (the niri/mango/Hyprland mutation controls use small literal bind sets, only the niri action lists are parsed from the real niri package source), and `gnome-scripts` holds the GNOME screenshot script text, taken from the `.drv` (its `__json` `text` field, context kept) so the script is never built or realised.
+`01-scenario-keybind-conflicts.nix` evaluates the real flake (`nixosConfigurations.nixos-desktop` / `nixos-laptop`) plus every specialisation of each, and for every variant where a desktop module is enabled reads the final home-manager values. Bind strings are normalised (lowercased, modifiers sorted, `Mod`/`Meta`/`Win` aliased to `super`) before comparing, so reordered or differently-cased duplicates are caught. Checks are exposed as `"ok"` / `"FAIL: ..."` strings under `results`; `control` holds matcher self-tests on synthetic inputs (the niri/mango/Hyprland mutation controls use small literal bind sets, only the niri action lists are parsed from the real niri package source).
 
 The niri action lists are parsed at test time from the source of the niri package the host actually uses (`programs.niri.package.src`): `niri-config/src/binds.rs` `enum Action` minus the `#[knuffel(skip)]` variants is what a `config.kdl` bind node may name (IPC-only actions like `load-config-file` are skipped there and rejected by `niri validate`), `niri-ipc/src/lib.rs` `enum Action` is what `niri msg action X` accepts. Names are converted from CamelCase to kebab-case. Nothing is hardcoded except the contract itself (the 8 `allow-when-locked` keys).
 
-`check-nixos-keybind-conflicts.sh` runs `nix eval --json --impure` on each attribute, prints a per-check PASS/FAIL list and `bash -n`s the screenshot script. It exits non-zero on any failure. Eval-only (the screenshot script is read from its `.drv`, never built); about 10-20 s warm.
+`check-nixos-keybind-conflicts.sh` runs `nix eval --json --impure` on each attribute, prints a per-check PASS/FAIL list and exits non-zero on any failure. Eval-only; about 10-20 s warm.
 
 ## Checks
 
@@ -65,9 +65,7 @@ The niri action lists are parsed at test time from the source of the niri packag
 | `gnome-wm-keybindings-merged` | `org/gnome/desktop/wm/keybindings` `close` contains the module's `<Super><Shift>c` plus every host-declared `programs.gnome.wmKeybindings.close` entry, and every other declared key is rendered unchanged |
 | `gnome-minimize-maximize-mapped` | on hosts whose `wmKeybindings` declares `minimize`: every declared `minimize` key is in rendered `minimize` and not in `close`; `toggle-maximized` holds `<Super>m`; `close` keeps `<Super><Shift>c` (hosts without the map skip it) |
 | `gnome-message-tray-frees-super-m` | `org/gnome/shell/keybindings` `toggle-message-tray` does not contain `<Super>m` |
-| `gnome-native-screenshot-key-freed` | `media-keys.screenshot == []` |
-| `gnome-native-screenshot-custom-print` | a custom `Print` binding exists |
-| `bash -n launch-screenshot` | rendered screenshot script parses |
+| `gnome-native-screenshot-ui-on-print` | no custom binding takes `Print`, and `org/gnome/shell/keybindings` `show-screenshot-ui` (schema default `Print` when unset) still holds `Print` |
 
 ### KDE (per variant with kde enabled)
 | Check | Expected |
@@ -113,4 +111,3 @@ The niri action lists are parsed at test time from the source of the niri packag
 | `cosmic-mutation-disable-unknown-key-fails` / `-disable-with-description-fails` | a `Disable` outside the shadow set, or one carrying a description, fails `cosmic-shadows-only-defaults` |
 | `cosmic-mutation-empty-list-fails` | an empty bind list fails `cosmic-binds-present` |
 | `dups-ignores-unique` | duplicate helper returns only real duplicates |
-| `bash -n rejects broken script` | the syntax check can fail |
