@@ -261,7 +261,7 @@ delib.host {
           hostPackages = [ ]; # host-specific npm packages go here; shared ones live in npm-common
         };
         openlogi.enable = true;
-        prismlauncher.enable = false;
+        prismlauncher.enable = true;
         pay-respects.enable = true;
         shell-aliases.enable = true;
         shell-env.javaHome = true;
