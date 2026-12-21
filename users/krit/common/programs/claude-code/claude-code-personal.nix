@@ -108,7 +108,6 @@ delib.module {
         extraPackages = mcpLaunchers;
         extraGitIgnores = [
           ".worker-clean-shutdown"
-          "claude-mem.db*"
           "chroma-sync-state.json"
           "backfill.json"
           "telemetry.json"
