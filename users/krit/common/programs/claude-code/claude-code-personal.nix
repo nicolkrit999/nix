@@ -135,18 +135,32 @@ delib.module {
           "**/.claude/plugins/installed_plugins.json"
           "**/.claude/plugins/known_marketplaces.json"
 
-          # claude-mem: track only claude-mem.db, settings.json and corpora/; the rest
-          # is runtime/transient (the WAL alone churns >4MB/session, logs ~2MB/day).
+          # claude-mem: track the databases (claude-mem.db, work-view-reviews.db),
+          # settings.json and corpora/. Ignore runtime state that churns constantly or
+          # is regenerated (WAL/SHM, heartbeat, logs, backups, context cache, work-view
+          # agent runs, observer transcripts, markers, telemetry).
           "**/.claude-mem/claude-mem.db-wal"
           "**/.claude-mem/claude-mem.db-shm"
+          "**/.claude-mem/work-view-reviews.db-wal"
+          "**/.claude-mem/work-view-reviews.db-shm"
           "**/.claude-mem/spawn.lock"
           "**/.claude-mem/worker.pid"
+          "**/.claude-mem/worker-heartbeat.json"
           "**/.claude-mem/supervisor.json"
+          "**/.claude-mem/observer-health.json"
+          "**/.claude-mem/observer-loss.json"
+          "**/.claude-mem/auto-update-state.json"
+          "**/.claude-mem/telemetry*.json"
+          "**/.claude-mem/RULES-AND-TOOLS.md"
           "**/.claude-mem/logs/"
+          "**/.claude-mem/run/"
+          "**/.claude-mem/state/"
+          "**/.claude-mem/work-view/"
+          "**/.claude-mem/year-in-review/"
           "**/.claude-mem/backups/"
           "**/.claude-mem/observer-sessions/"
-          "**/.claude-mem/.cwd-remap-applied*"
-          "**/.claude-mem/.cleanup-*"
+          "**/.claude-mem/.*"
+          "**/.claude-mem/*.marker"
 
           # context-mode: track only content/*.db and sessions/*.db; the rest is
           # runtime/transient (insight-cache is a 379M node_modules+build).
