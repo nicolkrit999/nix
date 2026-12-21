@@ -305,7 +305,8 @@ delib.module {
     specialisation.ryoku.configuration = { config, pkgs, ... }:
       let
         dm = config.services.displayManager;
-        sessions = lib.filter (p: !(lib.elem "ryoku-mango" p.providedSessions)) dm.sessionPackages;
+        dropped = [ "ryoku-mango" "ryoku-umbriel" ];
+        sessions = lib.filter (p: !(lib.any (s: lib.elem s dropped) p.providedSessions)) dm.sessionPackages;
         sessionNames = lib.concatMap (p: p.providedSessions) sessions;
         desktops = pkgs.runCommand "desktops" { preferLocalBuild = true; allowSubstitutes = false; } ''
           mkdir -p "$out/share/"{xsessions,wayland-sessions}

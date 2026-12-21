@@ -137,7 +137,7 @@ check results as strings (`"ok"` / `"FAIL: ..."`).
 | stays on | `myconfig.services.audio`, `services.pipewire`, gnome-keyring, `security.polkit`, NetworkManager, sddm, `power-profiles-daemon`, `programs.gpu-screen-recorder` are `true` in the spec; control: forcing each off in the spec (priority 10) makes the same probe read `false` |
 | sddm theme | `"ryoku"` in the spec; control: base twin (sddm-astronaut on) has another theme |
 | power-profiles-daemon | `true` in the spec; control: the twin base (auto-cpufreq and tlp on) has it forced off |
-| sessions | `ryoku-hyprland`, `ryoku-niri` offered by `sessionData.sessionNames` and `ryoku-mango` not (no mango autologin); controls: absent in the base, and Ryoku still adds `ryoku-mango` to `sessionPackages` in the spec |
+| sessions | `ryoku-hyprland`, `ryoku-niri` offered by `sessionData.sessionNames` and `ryoku-umbriel` not (no umbriel autologin); controls: absent in the base, and Ryoku still adds `ryoku-umbriel` to `sessionPackages` in the spec |
 
 ## Store independence
 

@@ -75,11 +75,11 @@ let
   reenableLost = lib.filter (p: optOf spec p != true) reenableBaseOn;
 
   sessions = c: lib.concatMap (p: p.providedSessions or [ ]) c.services.displayManager.sessionPackages;
-  ryokuSessions = [ "ryoku-hyprland" "ryoku-niri" "ryoku-mango" ];
+  ryokuSessions = [ "ryoku-hyprland" "ryoku-niri" "ryoku-umbriel" ];
   keptSessions = [ "ryoku-hyprland" "ryoku-niri" ];
   sessionPkgs = c: c.services.displayManager.sessionPackages;
-  mangoPkgs = c: lib.filter (p: lib.elem "ryoku-mango" p.providedSessions) (sessionPkgs c);
-  otherPkgs = c: lib.filter (p: !(lib.elem "ryoku-mango" p.providedSessions)) (sessionPkgs c);
+  umbrielPkgs = c: lib.filter (p: lib.elem "ryoku-umbriel" p.providedSessions) (sessionPkgs c);
+  otherPkgs = c: lib.filter (p: !(lib.elem "ryoku-umbriel" p.providedSessions)) (sessionPkgs c);
   linked = c: p: lib.hasInfix (builtins.unsafeDiscardStringContext (toString p)) (builtins.unsafeDiscardStringContext c.services.displayManager.sessionData.desktops.buildCommand);
   persist = c: map (d: d.directory) c.environment.persistence."/persist".directories;
   tmp = spec.systemd.tmpfiles.rules;
@@ -235,16 +235,16 @@ let
     "ryoku: sddm is enabled with theme ryoku while the base theme differs" =
       yes "spec ${builtins.toJSON [ spec.services.displayManager.sddm.enable spec.services.displayManager.sddm.theme ]}, base theme ${builtins.toJSON base.services.displayManager.sddm.theme}"
         (spec.services.displayManager.sddm.enable && spec.services.displayManager.sddm.theme == "ryoku" && base.services.displayManager.sddm.theme != "ryoku");
-    "ryoku: Ryoku adds all three sessions to sessionPackages in the spec and in no other config (control for the mango filter below)" =
+    "ryoku: Ryoku adds all three sessions to sessionPackages in the spec and in no other config (control for the umbriel filter below)" =
       yes "spec ${builtins.toJSON (sessions spec)}, base ${builtins.toJSON (sessions base)}"
         (lib.all (s: lib.elem s (sessions spec) && !(lib.elem s (sessions base))) ryokuSessions);
-    "ryoku: the session data offers ryoku-hyprland and ryoku-niri, not ryoku-mango, and does not autologin into it" =
+    "ryoku: the session data offers ryoku-hyprland and ryoku-niri, not ryoku-umbriel, and does not autologin into it" =
       let sd = spec.services.displayManager.sessionData; in
       yes "sessionNames ${builtins.toJSON sd.sessionNames}, autologin ${builtins.toJSON sd.autologinSession}"
-        (lib.all (s: lib.elem s sd.sessionNames) keptSessions && !(lib.elem "ryoku-mango" sd.sessionNames) && sd.autologinSession != "ryoku-mango");
-    "ryoku: the session desktops derivation links every other session package and the ryoku-mango one is left out (by build command, nothing built)" =
-      yes "mango packages ${toString (lib.length (mangoPkgs spec))}, linked ${builtins.toJSON (map (linked spec) (mangoPkgs spec))}, others linked ${builtins.toJSON (map (linked spec) (otherPkgs spec))}"
-        (mangoPkgs spec != [ ] && otherPkgs spec != [ ] && lib.all (p: !(linked spec p)) (mangoPkgs spec) && lib.all (linked spec) (otherPkgs spec));
+        (lib.all (s: lib.elem s sd.sessionNames) keptSessions && !(lib.elem "ryoku-umbriel" sd.sessionNames) && sd.autologinSession != "ryoku-umbriel");
+    "ryoku: the session desktops derivation links every other session package and the ryoku-umbriel one is left out (by build command, nothing built)" =
+      yes "umbriel packages ${toString (lib.length (umbrielPkgs spec))}, linked ${builtins.toJSON (map (linked spec) (umbrielPkgs spec))}, others linked ${builtins.toJSON (map (linked spec) (otherPkgs spec))}"
+        (umbrielPkgs spec != [ ] && otherPkgs spec != [ ] && lib.all (p: !(linked spec p)) (umbrielPkgs spec) && lib.all (linked spec) (otherPkgs spec));
     "ryoku: the default session is a Ryoku session" =
       yes "defaultSession ${builtins.toJSON spec.services.displayManager.defaultSession}"
         (lib.hasPrefix "ryoku-" (spec.services.displayManager.defaultSession or ""));

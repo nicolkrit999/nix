@@ -68,9 +68,9 @@ An `x86_64` gate: the assertion alone is not enough upstream (the Ryoku module t
 | sddm cursor | the spec's rendered sddm settings carry `Theme.CursorTheme` Bibata-Modern-Ice and `CursorSize` 24; `GreeterEnvironment` holds `XCURSOR_PATH=/run/current-system/sw/share/icons` once and `QT_WAYLAND_SHELL_INTEGRATION=layer-shell` only with the kwin compositor; the cursor package is in the spec's systemPackages with a name matching the theme; `/share/icons` is in `pathsToLink`; control: the base has neither our theme nor `XCURSOR_PATH` |
 | sddm weston cursor | with the weston compositor the spec `compositorCommand` is `env XCURSOR_PATH=... XCURSOR_THEME=Bibata-Modern-Ice XCURSOR_SIZE=24 <weston> --shell=kiosk -c <weston.ini>`, the same weston as the base (when the base uses weston), and the base command has no `XCURSOR_THEME`; control: the probe flags a plain or wrong-theme command |
 | fastfetch wrapper | the spec user has exactly one `ryoku-fastfetch` package in `home.packages` (base user none); its script has the absolute `-ryoku-desktop-data/bin/ryoku-fastfetch` real path, absolute chafa, jq, gnused, imagemagick and coreutils store paths, `KITTY_WINDOW_ID`/`xterm-kitty`/`xterm-ghostty`/`TERM_PROGRAM`, the TMUX test, the unchanged `exec "$real" "$@"` branch, the `--logo-type file-raw` render path with the `ryoku/fastfetch-logo-` cache and the `--logo-type none` fallback; control: the probe flags missing parts and a self-calling path |
-| sessions | Ryoku adds `ryoku-hyprland`, `ryoku-niri`, `ryoku-mango` to `sessionPackages` in the spec and in no other config (control that the mango filter is needed) |
-| session data | `sessionData.sessionNames` of the spec has `ryoku-hyprland` and `ryoku-niri`, not `ryoku-mango`, and `autologinSession` is not `ryoku-mango` |
-| session desktops | the `sessionData.desktops` derivation's build command (read, nothing built) references every other session package and not the `ryoku-mango` one |
+| sessions | Ryoku adds `ryoku-hyprland`, `ryoku-niri`, `ryoku-umbriel` to `sessionPackages` in the spec and in no other config (control that the umbriel filter is needed) |
+| session data | `sessionData.sessionNames` of the spec has `ryoku-hyprland` and `ryoku-niri`, not `ryoku-umbriel`, and `autologinSession` is not `ryoku-umbriel` |
+| session desktops | the `sessionData.desktops` derivation's build command (read, nothing built) references every other session package and not the `ryoku-umbriel` one |
 | default session | starts with `ryoku-` |
 | portal table | the spec's `xdg.portal.config` equals the base table (Ryoku's own fragments do not leak in), every route's Secret is exactly `gnome-keyring`, and hyprland, niri and mango entries exist |
 | host units | the spec's hypridle (which carries the laptop's `kbd-backlight-relight` listener via `extraListeners`) is off, `kbd-backlight-relight` and `niri-flake-polkit` units are disabled or absent, `hyprland-jetkvm-teardown` is absent from the spec's home; control: this host defines the kbd relight hypridle listener or the jetkvm teardown unit |
@@ -113,8 +113,8 @@ An `x86_64` gate: the assertion alone is not enough upstream (the Ryoku module t
 | catppuccin | false in the spec, true in the base |
 | mutant: vicinae | removing `programs.vicinae` from the list makes the force-off probe fail |
 | control | the force-off probe rejects a base that does not have an option on |
-| session data | the fixture gets fake sessions `ryoku-hyprland`, `ryoku-niri`, `ryoku-mango` (`fixture/nixos-sessions.nix`): the spec's `sessionNames` has the first two, not mango, and no mango autologin; its desktops derivation links the other packages and not the mango one (control: the mango package is received) |
-| mutant: session filter | without the `ryoku-mango` filter in the generic module the session data lists `ryoku-mango` and links its package |
+| session data | the fixture gets fake sessions `ryoku-hyprland`, `ryoku-niri`, `ryoku-umbriel` (`fixture/nixos-sessions.nix`): the spec's `sessionNames` has the first two, not umbriel, and no umbriel autologin; its desktops derivation links the other packages and not the umbriel one (control: the umbriel package is received) |
+| mutant: session filter | without the `ryoku-umbriel` filter in the generic module the session data lists `ryoku-umbriel` and links its package |
 | portal | the spec's `xdg.portal.config` equals the repo table `xdg-portal-config.nix` (list values joined with `;` like the option type does) and routes Secret to `gnome-keyring` once in hyprland, niri and mango |
 | mutant: portal | without `lib.mkForce portalConfig` the Ryoku fragments duplicate entries and the probe notices |
 | x86_64 | no failing ryoku assertion on x86_64, `programs.ryoku` on |

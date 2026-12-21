@@ -6,5 +6,5 @@ let
   '';
 in
 {
-  services.displayManager.sessionPackages = map session [ "ryoku-hyprland" "ryoku-niri" "ryoku-mango" ];
+  services.displayManager.sessionPackages = map session [ "ryoku-hyprland" "ryoku-niri" "ryoku-umbriel" ];
 }

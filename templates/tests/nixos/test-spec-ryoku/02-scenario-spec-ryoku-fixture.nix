@@ -84,11 +84,11 @@ let
     host = "host-aarch64.nix";
     generic = mutate "assertion = isX86;" "assertion = true;" genericText;
   };
-  noMangoFilter = mk {
+  noUmbrielFilter = mk {
     name = "ryoku-bob";
     user = "bob";
     host = "host-bob.nix";
-    generic = mutate "lib.filter (p: !(lib.elem \"ryoku-mango\" p.providedSessions)) dm.sessionPackages" "dm.sessionPackages" genericText;
+    generic = mutate "lib.filter (p: !(lib.any (s: lib.elem s dropped) p.providedSessions)) dm.sessionPackages" "dm.sessionPackages" genericText;
   };
   noVicinaeOff = mk {
     name = "ryoku-bob";
@@ -146,8 +146,8 @@ let
   plain = v: lib.concatStringsSep ";" (lib.toList (if v ? _type then v.content else v));
   portalTable = lib.mapAttrs (_: lib.mapAttrs (_: plain)) portalConfig;
   sessionPkgs = h: (spec h).services.displayManager.sessionPackages;
-  mangoPkgs = h: lib.filter (p: lib.elem "ryoku-mango" p.providedSessions) (sessionPkgs h);
-  otherPkgs = h: lib.filter (p: !(lib.elem "ryoku-mango" p.providedSessions)) (sessionPkgs h);
+  umbrielPkgs = h: lib.filter (p: lib.elem "ryoku-umbriel" p.providedSessions) (sessionPkgs h);
+  otherPkgs = h: lib.filter (p: !(lib.elem "ryoku-umbriel" p.providedSessions)) (sessionPkgs h);
   linked = h: p: lib.hasInfix (builtins.unsafeDiscardStringContext (toString p)) (builtins.unsafeDiscardStringContext (spec h).services.displayManager.sessionData.desktops.buildCommand);
   portalOk = h: (spec h).xdg.portal.config == portalTable;
   secretOnce = h: lib.all (d: (spec h).xdg.portal.config.${d}."org.freedesktop.impl.portal.Secret" == "gnome-keyring") [ "hyprland" "niri" "mango" ];
@@ -440,16 +440,16 @@ let
     "mutant: without the portal mkForce the Ryoku fragments duplicate entries (detected)" =
       yes "mutant still matches the table" (!(portalOk noPortalForce) || !(secretOnce noPortalForce));
 
-    "fixture: the session data offers ryoku-hyprland and ryoku-niri, not ryoku-mango, and does not autologin into it; the spec still receives the ryoku-mango package (control)" =
+    "fixture: the session data offers ryoku-hyprland and ryoku-niri, not ryoku-umbriel, and does not autologin into it; the spec still receives the ryoku-umbriel package (control)" =
       let sd = (spec bob).services.displayManager.sessionData; in
       yes "sessionNames ${builtins.toJSON sd.sessionNames}, packages ${builtins.toJSON (map (p: p.providedSessions) (sessionPkgs bob))}"
-        (lib.sort lib.lessThan (lib.unique (lib.filter (lib.hasPrefix "ryoku-") sd.sessionNames)) == [ "ryoku-hyprland" "ryoku-niri" ] && sd.autologinSession != "ryoku-mango" && mangoPkgs bob != [ ]);
-    "fixture: the session desktops derivation links the other session packages and leaves the ryoku-mango one out (by build command)" =
-      yes "linked mango ${builtins.toJSON (map (linked bob) (mangoPkgs bob))}, others ${builtins.toJSON (map (linked bob) (otherPkgs bob))}"
-        (otherPkgs bob != [ ] && mangoPkgs bob != [ ] && lib.all (p: !(linked bob p)) (mangoPkgs bob) && lib.all (linked bob) (otherPkgs bob));
-    "mutant: without the ryoku-mango session filter the session data lists ryoku-mango and links its package (detected)" =
-      yes "mutant names ${builtins.toJSON (spec noMangoFilter).services.displayManager.sessionData.sessionNames}"
-        (lib.elem "ryoku-mango" (spec noMangoFilter).services.displayManager.sessionData.sessionNames && lib.all (linked noMangoFilter) (mangoPkgs noMangoFilter) && mangoPkgs noMangoFilter != [ ]);
+        (lib.sort lib.lessThan (lib.unique (lib.filter (lib.hasPrefix "ryoku-") sd.sessionNames)) == [ "ryoku-hyprland" "ryoku-niri" ] && sd.autologinSession != "ryoku-umbriel" && umbrielPkgs bob != [ ]);
+    "fixture: the session desktops derivation links the other session packages and leaves the ryoku-umbriel one out (by build command)" =
+      yes "linked umbriel ${builtins.toJSON (map (linked bob) (umbrielPkgs bob))}, others ${builtins.toJSON (map (linked bob) (otherPkgs bob))}"
+        (otherPkgs bob != [ ] && umbrielPkgs bob != [ ] && lib.all (p: !(linked bob p)) (umbrielPkgs bob) && lib.all (linked bob) (otherPkgs bob));
+    "mutant: without the ryoku-umbriel session filter the session data lists ryoku-umbriel and links its package (detected)" =
+      yes "mutant names ${builtins.toJSON (spec noUmbrielFilter).services.displayManager.sessionData.sessionNames}"
+        (lib.elem "ryoku-umbriel" (spec noUmbrielFilter).services.displayManager.sessionData.sessionNames && lib.all (linked noUmbrielFilter) (umbrielPkgs noUmbrielFilter) && umbrielPkgs noUmbrielFilter != [ ]);
     "fixture: x86_64 with the spec on: no ryoku assertion fails and programs.ryoku is on" =
       eq "x86 failing ryoku assertions / enable" [ (failingRyoku bob) (spec bob).programs.ryoku.enable ] [ [ ] true ];
     "fixture: aarch64 with the spec on: the arch assertion fails with its message and programs.ryoku stays off" =
