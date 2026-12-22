@@ -41,15 +41,13 @@ delib.host {
     # -----------------------------------------------------------------------
     # 🍎 MAC APP STORE APPS
     # -----------------------------------------------------------------------
-    # Disabled: mas 7.0.0 breaks `brew bundle` (see memory project_masapps_mas7_disabled).
-    # Re-enable once homebrew-bundle supports mas 7.x.
-    # homebrew.masApps = {
-    #   #"HP Print" = 1474276998;
-    #   "DaVinci Resolve" = 571213070;
-    #   "Keynote" = 409183694;
-    #   "Numbers" = 409203825;
-    #   "Pages" = 409201541;
-    # };
+    homebrew.masApps = {
+      #"HP Print" = 1474276998;
+      "DaVinci Resolve" = 571213070;
+      "Keynote" = 409183694;
+      "Numbers" = 409203825;
+      "Pages" = 409201541;
+    };
 
     # -----------------------------------------------------------------------
     # ⚙️ SYSTEM DEFAULTS

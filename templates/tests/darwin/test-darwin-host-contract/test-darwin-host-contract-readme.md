@@ -65,7 +65,7 @@ Controls: real-host variants via `host.extendModules` (cask plus daemon forced o
 
 | Check | Expected |
 |-------|----------|
-| `homebrew.masApps` | `{}` (mas 7.0.0 guard) |
+| `homebrew.masApps` | exactly `DaVinci Resolve` 571213070, `Keynote` 409183694, `Numbers` 409203825, `Pages` 409201541 |
 | `homebrew.onActivation.cleanup` | not `zap` |
 | `homebrew.onActivation.upgrade` | `false` |
 

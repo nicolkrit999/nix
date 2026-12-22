@@ -66,7 +66,7 @@ run_check check-github-key-path         "github_general_ssh_key.path"
 run_check check-github-key-mode         "github_general_ssh_key.mode == 0400"
 
 echo -e "${BOLD}homebrew${NC}"
-run_check check-mas-apps-empty        "homebrew.masApps == {} (mas 7.0.0 guard)"
+run_check check-mas-apps              "homebrew.masApps == the four expected apps"
 run_check check-brew-no-zap           "onActivation.cleanup != zap"
 run_check check-brew-no-upgrade       "onActivation.upgrade == false"
 

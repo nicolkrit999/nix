@@ -509,7 +509,10 @@ delib.host {
               "^(org.gnome.Nautilus)$"
               "^(nemo)$"
             ]
-            ++ workspaceRules (silent appWorkspaces.vm) [ "^(winboat)$" ]
+            ++ workspaceRules (silent appWorkspaces.vm) [
+              "^(winboat)$"
+              "^(com\\.mojang\\.minecraft)$"
+            ]
             ++ workspaceRules (silent appWorkspaces.other) [ "(?i)^(actual)$" ]
             ++ workspaceRules (silent appWorkspaces.entertainment) [
               "^(org.jellyfin.JellyfinDesktop)$"

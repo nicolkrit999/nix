@@ -136,7 +136,12 @@ in
   check-github-key-path = checkEq "sops.secrets.github_general_ssh_key.path" config.sops.secrets.github_general_ssh_key.path "/Users/${user}/.ssh/id_github";
   check-github-key-mode = checkEq "sops.secrets.github_general_ssh_key.mode" config.sops.secrets.github_general_ssh_key.mode "0400";
 
-  check-mas-apps-empty = checkEq "homebrew.masApps (mas 7.0.0 guard)" config.homebrew.masApps { };
+  check-mas-apps = checkEq "homebrew.masApps" config.homebrew.masApps {
+    "DaVinci Resolve" = 571213070;
+    "Keynote" = 409183694;
+    "Numbers" = 409203825;
+    "Pages" = 409201541;
+  };
   check-brew-no-zap = check "homebrew.onActivation.cleanup != zap" (config.homebrew.onActivation.cleanup != "zap") "cleanup is zap";
   check-brew-no-upgrade = checkEq "homebrew.onActivation.upgrade" config.homebrew.onActivation.upgrade false;
 
