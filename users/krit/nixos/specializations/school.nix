@@ -621,9 +621,9 @@ delib.module {
               apps = lib.mkForce [
                 {
                   pname = "rusty-teams";
-                  version = "0.10.1";
-                  url = "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.AppImage";
-                  hash = "sha256-d8UYtPzQ8DdLF+47ylfKZYs4v+edQ22G3DLdksKtX0I=";
+                  version = "0.12.0";
+                  url = "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.12.0/rusty-teams-0.12.0-linux-x86_64.AppImage";
+                  hash = "sha256-nTQ4r6q/Um5phQ3rLp8tM6u8OOuQZvzuIqbb/wfESyw=";
                   # gpui only scans /usr/share/fonts, which the FHS env lacks: without a font package it panics at startup.
                   extraPkgs = [ pkgs.dejavu_fonts ];
                   execArgs = "";

@@ -4,14 +4,14 @@ let
 
   mkAgentReach = withCookies: py.toPythonApplication (py.buildPythonPackage rec {
     pname = "agent-reach";
-    version = "1.6.2";
+    version = "1.6.3";
     pyproject = true;
 
     src = pkgs.fetchFromGitHub {
       owner = "Panniantong";
       repo = "Agent-Reach";
       tag = "v${version}";
-      hash = "sha256-cFII9K3/89QCVOvZFTGQrjnDFRC7IyJeoMx/Dpl6HV0=";
+      hash = "sha256-KIoBDR3Kh+eLV19Ussm5QG+oYVw4AQ+tki7DIXdOAyU=";
     };
 
     nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -170,16 +170,16 @@ let
 
   opencli = pkgs.buildNpmPackage rec {
     pname = "opencli";
-    version = "2.1.0";
+    version = "2.2.0";
 
     src = pkgs.fetchFromGitHub {
       owner = "jackwener";
       repo = "opencli";
       tag = "v${version}";
-      hash = "sha256-kLnNviqM8ZEwUJhVWWDZi9wfd79gm8a0CG/tXjCwiuo=";
+      hash = "sha256-KB4BpSCfBBI6DwKSeQM7XpBYYEtOIhpHbe3KBbzk7Go=";
     };
 
-    npmDepsHash = "sha256-bUZiCGtNu4j3CNKsxPrlv+EeU7t6k3sZd0YOTAv5fQo=";
+    npmDepsHash = "sha256-A9mvDa4rbAtgjJWH7x/Pbl4EKTRaYDsQtdY6+xWyYOE=";
 
     # postinstall/prepare fetch adapters over the network; the build is offline.
     npmFlags = [ "--ignore-scripts" ];

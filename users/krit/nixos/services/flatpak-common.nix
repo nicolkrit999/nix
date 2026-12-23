@@ -141,8 +141,8 @@ delib.module {
           (craftBundle "cadcraft" "0.22.1" "sha256-6UffenI4F3LepqN8nZnLb8VzY36HtRZ5HFCbjF3KyXU=") # CAD / DXF drawing editor
           (craftBundle "craft-anything" "0.7.0" "sha256-hggPrZ96LdCk0NpWLTm99/M+PIRdnhROHzg963wq4p0=") # Understand how any software works, and craft your own
           (craftBundle "deckcraft" "0.20.0" "sha256-k5BrzfJCRyqHROih6I6OljpFRc97LFMqHRrNIpEugpc=") # PowerPoint-like presentations
-          (craftBundle "designcraft" "0.22.0" "sha256-qny6qVnwPWGWec7UUmbJ8WFQiPhmoDjqIX8rcOOR71g=") # InDesign-like page layout (magazines, books, print)
-          (craftBundle "effectcraft" "0.26.0" "sha256-kGSemSsGTLXAZ4VdrMsZ86PYMuOkM1v0NEHPrjDjDnA=") # After Effects-like motion graphics / VFX compositor
+          (craftBundle "designcraft" "0.23.0" "sha256-Cwcp5SaldWI0IpfTKA9RVXjg7VBySIhiULeu289cirE=") # InDesign-like page layout (magazines, books, print)
+          (craftBundle "effectcraft" "0.27.0" "sha256-C7WWPeOF8sFWnDU6i5tTYKTuk1p8nkzg50hBM4J6OS0=") # After Effects-like motion graphics / VFX compositor
           (craftBundle "figcraft" "0.21.0" "sha256-vlWDxpknSc76gq+qkGbFOuitH6RtwNu4GQe0uw+r4xQ=") # Figma-like UI design
           (craftBundle "filmcraft" "0.21.1" "sha256-MkqIxe92pYnSc984lo34+BwnRVjZP1BgQ5FAzkfBXwc=") # Premiere-like video editor
           (craftBundle "gridcraft" "0.20.0" "sha256-Yij5PYRS8tUvo0HQXIV0euFtWZfIMood0dBdvfAo/4w=") # Excel-like spreadsheet
@@ -152,14 +152,14 @@ delib.module {
           # Bundle is already tight (no network, no Flatpak talk-name, only xdg-documents = default ~/Documents/NoteCraft); the only override
           # forces X11 for the clipboard (see overrides below).
           (flatpakBundle "com.alientechsoftware.notecraft"
-            "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.flatpak"
-            "sha256-9PaR3srKU3+zeWANbOmJcKCj9YrFZjMB+4ENUghEN/w="
+            "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-x86_64.flatpak"
+            "sha256-1j1kvykHlu9pKz04pRhJRIgLOF9QKJffk/bdEEz82d8="
           ) # OneNote-like notebooks as plain local files
           (craftBundle "pdfcraft" "0.23.2" "sha256-yp3vkyew6iR2Cuwq8G2rKXsni8JFytQwJutLKkdqZHU=") # Acrobat-like PDF editor
           (craftBundle "photocraft" "0.24.6" "sha256-ZkpD/1r1rguJdk+n2U5nULEpcJAZRvvP4TFTGZj1GY0=") # Photoshop-like image editor
           (craftBundle "soundcraft" "0.21.0" "sha256-N9rPyLVJlooRP4sxDRUCI9kjNGhzZn/QnzyVOCpya1M=") # Audio editor / DAW-like
           (craftBundle "texturecraft" "0.7.4" "sha256-0CpmxuSuc9Fhl6A9YBkg0a8KCX1NX4X59dStKzj7HFg=") # 3D texture painting
-          (craftBundle "vectorcraft" "0.26.0" "sha256-boF4CtWfPLhddxzTilf4TjGjlikp7zHXjqM175qZbBU=") # Illustrator-like vector editor
+          (craftBundle "vectorcraft" "0.27.0" "sha256-zS2c3yMI+krOKrlrpepUwzmqcxouXONYPFuH7JhR+RI=") # Illustrator-like vector editor
           (craftBundle "wordcraft" "0.21.0" "sha256-MzpQx93/DY23bQwO8rkAHaH6IpbzqOHtHSfwLEDWE8A=") # Word-like word processor
         ];
         remotes = [

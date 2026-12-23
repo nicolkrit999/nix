@@ -365,7 +365,7 @@ delib.host {
             {
               name = "visual-studio-code-recent-projects";
               installName = "visual-studio-code";
-              hash = "sha256-RKMrVB1RfblJ2H03VB7XJ/DGwMcLGYPJ0rO+bd2JkFg=";
+              hash = "sha256-uE8YOAxzvU68bWAb21s7qE0PIOiryWcIz9jOzeY2Ioc=";
             }
           ];
           extraPackages = [
