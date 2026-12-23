@@ -19,7 +19,7 @@ Locked inputs at research time (2026-10-28): plasma-manager a19a2a02, nixpkgs (r
 - GDM greeter home on NixOS is `/run/gdm/home/gdm-greeter` (gdm.nix). Only pulse tmpfiles exist there; no monitors option.
 
 Why: answering "can outputs be declarative for KDE/GNOME" needs these paths and enums; re-deriving them costs a full kwin/mutter source pull.
-How to apply: when a host needs declarative monitor layout, use a seed file (KDE: writable kwinoutputconfig.json via home.activation; GNOME: environment.etc "xdg/monitors.xml" system fallback or a user copy) or a login script; re-verify against the locked versions first since KWin/Mutter formats change between majors.
+How to apply: the repo already covers declarative layouts (GNOME: environment.etc "xdg/monitors.xml"; KDE: kscreen-doctor at session start); use these schemas when changing those modules, and re-verify against the locked versions first since KWin/Mutter formats change between majors.
 
 ## Mirroring (verified 2026-11-24 against KDE/kwin and KDE/libkscreen tag v6.8.1)
 - Re-check on plasma-manager 2026-11-24: locked a19a2a02 and upstream HEAD both still have no kscreen/outputs/monitor module; open issue #172 "Monitor configuration" unanswered. Only open PR touching display is #657 (per-output virtual desktop, unrelated).

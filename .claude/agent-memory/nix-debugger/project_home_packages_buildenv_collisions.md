@@ -27,9 +27,11 @@ python env vs the school specialisation's scientific python env, then
 
 **How to apply:** These conflicts are usually invisible in the *base*
 `home-manager-path` - the second colliding package often lives in a
-specialisation, which merges into the parent's home-manager config. So after any
+specialisation, which extends the parent config (with its own user in the school and
+Ryoku specs). So after any
 `home.packages` change, build every specialisation's home path, not just the
 base one:
-`nix build .#nixosConfigurations.<host>.config.specialisation.<s>.configuration.home-manager.users.krit.home.path`
+`nix build .#nixosConfigurations.<host>.config.specialisation.<s>.configuration.home-manager.users.<user>.home.path`
+(`<user>` = the spec's `constants.user`, e.g. `krit-school` in the school spec, not `krit`)
 (enumerate `<s>` via `nix eval .#nixosConfigurations.<host>.config.specialisation --apply 'x: builtins.attrNames x'`).
 This is a build-phase failure, so see [[flake-check-misses-build-failures]].

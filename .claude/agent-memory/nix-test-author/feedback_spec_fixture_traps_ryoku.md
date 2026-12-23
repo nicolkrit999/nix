@@ -10,7 +10,7 @@ metadata:
 - `xdg.portal.config` values merge to `;`-joined strings (coercedTo list), so compare against the table after `concatStringsSep ";" (toList v)`, and the table has `mkForce` leaves to unwrap.
 - Twin control that overrides a nested path of an option an upstream spec `mkForce`d at option level does nothing: the partial def is discarded at the option level. Override the WHOLE option at `mkOverride 40` with `recursiveUpdate evaluatedValue {...}`.
 - Mutants of a module text: `builtins.replaceStrings` + `builtins.toFile`, load as `/. + unsafeDiscardStringContext path`; rewrite relative imports to absolute (string, no context); assert the anchor matches exactly once. Scratch repo copy + `FLAKE_ROOT` (36 MB) proves mutations without touching tracked files.
-- Stock `programs.hyprland` with `withUWSM = false` instantiates an UNCACHED hyprland variant; `withUWSM = true` uses the cached `pkgs.hyprland` (portal-routing fake hosts must stay cache.nixos.org-served).
+- The portal-routing fake host keeps `programs.hyprland.withUWSM` off like the ryoku spec (nixpkgs registers a `-no-uwsm` session wrapper over the cached stock Hyprland build); every uncached entry there must be a stand-in or trivial, which the test checks.
 - test-portal-routing took 871 s on 2026-11-12 after the ryoku case (test.conf timeout is now 25): flag to the orchestrator if it creeps up.
 
 **Why:** each cost an eval round while writing test-spec-ryoku (2026-11-12).

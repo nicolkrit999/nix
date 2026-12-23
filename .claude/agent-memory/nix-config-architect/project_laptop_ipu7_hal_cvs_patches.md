@@ -1,6 +1,6 @@
 ---
 name: laptop-ipu7-hal-cvs-patches
-description: nixos-laptop IPU7 camera HAL now pinned to specific upstream commits + 2 CVS-bridge patches, ported from gossamer reference config; runtime tested: link setup fixed, frames still black (open upstream issue)
+description: nixos-laptop IPU7 camera HAL now pinned to specific upstream commits + 2 CVS-bridge patches, ported from gossamer reference config; CVS patches fixed link setup; with the 2026-12-13 intel_ipu6 blacklist + intel_ipu7 force_probe trial the camera is re-enabled and delivers frames
 metadata:
   type: project
 ---
@@ -25,11 +25,14 @@ failed:-38`). Ported from a reference config for the identical laptop model
 `/home/krit/Downloads/nixos-config-master/` - treat any future re-port from
 that source as needing re-fetch, not assumed-cached).
 
-**Runtime status (checked 2026-10-17):** booted and tested. The two CVS
-patches fix the link setup (the `failed to setup Link` / `stream on failed:-38`
-errors are gone), but captured frames are still black. That remaining failure
-is an open upstream issue, not something this overlay can fix. The intel_cvs
-wake-irq kernel patch is no longer in the repo (fix is upstream in 7.4-rc1). Camera overlay pins (camera.nix) are still present. Update 2026-12-13: camera.nix now also carries an intel_ipu6 blacklist + `intel_ipu7 force_probe=1` trial (see the comment block in the file and the main project memory on the IPU7 trial); the black-frame status above predates it.
+**Runtime status:** on 2026-10-17 the two CVS patches had fixed the link setup
+(the `failed to setup Link` / `stream on failed:-38` errors were gone) but frames
+were still black. Since the 2026-12-13 trial camera.nix also blacklists
+`intel_ipu6`/`intel_ipu6_isys`, sets `intel_ipu7 force_probe=1` and rotates the
+relay output 180 degrees (verified live on real frames); the camera is enabled in
+`hosts/nixos-laptop/default.nix`. The "frames are still black" comment above the
+HAL pin in camera.nix predates the trial. The intel_cvs wake-irq kernel patch is
+no longer in the repo (fix upstream in 7.4-rc1).
 
 **How to apply:** the source-fetch hashes and patch-fetchurl hashes are
 final/confirmed (re-resolved via `nurl`/`nix flake prefetch`). A real build of

@@ -1,4 +1,4 @@
 - [Wallpaper test eval-scenario pattern](feedback_wallpaper_test_eval_scenario.md) - wallpaper test eval-scenario pattern: shared/eval-scenario.nix nixosPaths, fetchurl suffix = URL basename, skwdWall rename, aarch64/KDE guard (scenario 06), no "we" schema field
 - [Eval twins + mutation harness](feedback_eval_twins_and_mutation_harness.md) - mkOverride 10 twins; no `base` let name; leaked-WM spec twin; option sinks; MUT harness
 - [Scenario eval + locale probe traps](feedback_scenario_eval_and_locale_probe_traps.md) - host.pkgs, mkMerge wrap, tryEval limits, drv names, link-farm single eval, LOCALE_ARCHIVE probe recipe
-- [Ryoku spec fixture traps](feedback_spec_fixture_traps_ryoku.md) - homeUserFollowsConstants copy, assertion message throw, portal ';' strings, nested mkOverride, mutant recipe, uwsm cache trap
+- [Ryoku spec fixture traps](feedback_spec_fixture_traps_ryoku.md) - homeUserFollowsConstants copy, assertion message throw, portal ';' strings, nested mkOverride, mutant recipe, portal fake host cached-or-trivial rule

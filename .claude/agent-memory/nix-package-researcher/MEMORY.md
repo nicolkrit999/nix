@@ -1,8 +1,7 @@
 - [Vicinae bluetooth extension still blocked](vicinae_bluetooth_extension_blocked.md) - node-gyp sandbox issue #314 OPEN; flake still excludes extension; keep workaround
-- [Vicinae services→programs rename warning](vicinae_services_programs_rename_warning.md) - services.vicinae to programs.vicinae rename warning is an upstream self-referential mkRenamedOptionModule artifact; not fixable in repo
 - [Secret Service upstream facts](project_secret_service_upstream_facts.md) - kwallet 3 switches, Plasma pull-in, portal Secret routing, xdp 1.22 UseIn is fallback-only; the 2026-10-09 gaps are now closed in the repo
 - [noctalia v5 upstream facts](noctalia_v5_upstream_facts.md) - noctalia 5.x facts: bin, msg IPC, config.toml stack, HM built-in programs.noctalia, stylix target; repo uses nixpkgs pkgs.noctalia (x86_64 only)
-- [hyprlock lock background sources](project_hyprlock_lock_background_sources.md) - hyprlock lock backgrounds: both catppuccin branches use mkBackgrounds from constants.wallpapers; desktop sources a background-stripped catppuccin conf; hyprlock 0.9.6 per-monitor stacking semantics
+- [hyprlock lock background sources](project_hyprlock_lock_background_sources.md) - hyprlock lock backgrounds: both catppuccin branches use mkBackgrounds from constants.wallpapers; both hosts currently catppuccin=false; hyprlock 0.9.6 per-monitor stacking semantics
 - [Discord safeStorage token](reference_discord_safestorage_token.md) - official Discord keeps token via Electron safeStorage; backend switch can log out; pin with commandLineArgs
 - [COSMIC outputs.ron format](reference_cosmic_outputs_ron_format.md) - COSMIC outputs.ron format and cosmic-randr apply path; repo applies via the cosmic-monitors user service (cosmic-monitors.nix)
 - [KDE/GNOME display config persistence](reference_kde_gnome_display_config.md) - no declarative outputs option on either DE; kwinoutputconfig.json + monitors.xml schemas, kscreen-doctor syntax, Mutter 50.5 flags

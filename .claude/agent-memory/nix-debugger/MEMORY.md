@@ -13,8 +13,8 @@
 - [HM sessionVariables leak into all sessions](project_hm_sessionvars_leak_all_sessions.md) - home.sessionVariables from one WM module leak into every SDDM session; mango no longer sets desktop-identity vars there (fixed, test-theming-guards)
 - [HM hyprland uwsm PropagatesStopTo](project_hm_hyprland_uwsm_propagatesstop.md) - HM start-hook `stop hyprland-session.target` now stops graphical-session -> uwsm Hyprland exits RC 0 after 2s
 - [mango config value 255 truncation](project_mango_config_value_255_truncation.md) - mango silently cuts values >255 chars; long exec_once -> broken sh -c, never runs, mango -p passes
-- [base16 base07 not brightest](project_base16_base07_not_brightest.md) - base07 is not always the brightest base16 foreground (rose-pine-moon example); over-wallpaper text contrast depends on the wallpaper, not the scheme
-- [SDDM label contrast probe](project_sddm_label_contrast_probe.md) - pixie conf rewrite; build-time magick luma; test controls regex the built QML; awk printf `>` redirect trap; latte popups still low
+- [base16 base07 not brightest](project_base16_base07_not_brightest.md) - base07 is not always the brightest fg; text over wallpaper needs a controlled backdrop (hyprlock uses a base00 panel)
+- [SDDM label contrast probe](project_sddm_label_contrast_probe.md) - SDDM label contrast is implemented; use failing-pixel share not mean luma; test controls regex the built QML; awk printf `>` redirect trap
 - [nix-tests read-only IFD](project_nix_tests_readonly_ifd.md) - harness = `nix-instantiate --eval` (read-only): IFD fails on fresh CI store, passes locally; guard via NIX_CONFIG IFD=false
 - [CI tests narrow substituters](project_ci_tests_narrow_substituters.md) - tests-nixos.yml trusts only cache.nixos.org + catppuccin + krit-nixos + kevinpita; a test realising a flake-input package (noctalia) source-builds silently and hits the timeout
 - [niri stylix-off HM stub](project_niri_stylix_off_hm_stub.md) - niri-flake injects homeModules.stylix even with stylix off; niri.nix adds a keyed HM stylix.enable stub (guest/safe-mode declare the same one with niri off); a second declaration collides
@@ -34,5 +34,5 @@
 - [Fixture paths miss new krit layer](project_fixture_paths_miss_new_krit_layer.md) - generic->krit refactor adds a new users/krit file; hand-listed fake-host paths drop it (app-resolution neovim-mime)
 - [optionalAttrs leaf guard trap](project_optionalattrs_leaf_guard_trap.md) - `a.b.c = optionalAttrs false {..}` still defines a.b.c={} -> "option does not exist" in fixtures; guard via imports module
 - [stdenv.isLinux warning tracing](project_stdenv_deprecation_warning_sources.md) - 2026-12-11: all 6 desktop warnings cleared (uxplay fixed, concord locally patched); bisect recipe when abort-on-warn is blocked by the stylix warning
-- [distrobox Ctrl-C exit codes](project_distrobox_ctrlc_exit_codes.md) - tty distrobox enter: ^C during apt dpkg phase -> 100, pacman transaction -> 1, never 130; run_step 130/143 check misses it
+- [distrobox Ctrl-C exit codes](project_distrobox_ctrlc_exit_codes.md) - tty distrobox enter swallows Ctrl-C (apt 100 / pacman 1, not 130); school setup runs steps headless with an INT trap
 - [pipefail + grep -q SIGPIPE](project_pipefail_grep_q_sigpipe.md) - `producer | grep -q` = 141 under pipefail when lines follow the match; `!` form false-passes; use `grep -q p <(producer)`

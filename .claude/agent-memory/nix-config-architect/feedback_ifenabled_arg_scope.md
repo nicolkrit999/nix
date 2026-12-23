@@ -1,20 +1,20 @@
 ---
 name: feedback-ifenabled-arg-scope
-description: denix ifEnabled lambdas only receive cfg/myconfig as named args - pkgs/lib/config must come from the module's top-level args via closure
+description: denix ifEnabled lambdas only receive name/myconfig/cfg/parent as named args - pkgs/lib/config must come from the module's top-level args via closure
 metadata:
   type: feedback
 ---
 
 `nixos.ifEnabled = { cfg, myconfig, ... }: {...}` (and the `darwin.ifEnabled` /
-`home.ifEnabled` equivalents) only ever gets `cfg` and `myconfig` handed to it by
-denix's call site. Destructuring anything else by name there - `pkgs`, `lib`,
+`home.ifEnabled` equivalents) only ever gets `name`, `myconfig`, `cfg` and `parent`
+handed to it by denix's call site. Destructuring anything else by name there - `pkgs`, `lib`,
 `config`, `inputs` - fails at eval time with:
 
 ```
 error: function 'ifEnabled' called without required argument '<name>'
 ```
 
-**Why:** denix builds a fixed attrset (`{ cfg, myconfig }`) to call the
+**Why:** denix builds a fixed attrset (`{ name, myconfig, cfg, parent }`) to call the
 `ifEnabled` lambda with. A Nix lambda pattern `{ a, b, ... }:` requires every
 named key in the pattern to be present in the caller's attrset - `...` only
 permits extras, it doesn't make named args optional. So naming `pkgs`/`lib`/
@@ -22,7 +22,7 @@ permits extras, it doesn't make named args optional. So naming `pkgs`/`lib`/
 silent nil.
 
 **How to apply:** Any module attr needed inside `nixos.ifEnabled`/`darwin.ifEnabled`/
-`home.ifEnabled` other than `cfg`/`myconfig` must be captured via closure from
+`home.ifEnabled` other than those four must be captured via closure from
 the module's *top-level* function args instead - i.e. add it to
 `{ delib, pkgs, lib, config, ... }:` at the top of the file (before
 `delib.module { ... }`), then just reference it by name inside the ifEnabled
