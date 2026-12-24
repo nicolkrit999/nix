@@ -134,6 +134,26 @@ delib.module {
           run = "cd ~/momentary";
           desc = "Go to the momentary";
         }
+      ] ++ lib.optionals (!isDarwin) [
+        # Two "g r" chords: with only one, yazi fires it on "r".
+        {
+          on = [
+            "g"
+            "r"
+            "m"
+          ];
+          run = "cd /run/media";
+          desc = "Go to /run/media";
+        }
+        {
+          on = [
+            "g"
+            "r"
+            "k"
+          ];
+          run = "cd /run/media/${myconfig.constants.user}";
+          desc = "Go to /run/media/${myconfig.constants.user}";
+        }
       ];
       goToKeymap =
         lib.filter (chord: !(lib.elem (lib.elemAt chord.on 1) cfg.goToExclude)) goToDefaults
@@ -157,6 +177,15 @@ delib.module {
       programs.yazi.keymap = {
         # S = shift, C = control, A = alt
         mgr.prepend_keymap = [
+          {
+            on = [
+              "m"
+              "d"
+            ];
+            run = "linemode custom_metadata";
+            desc = "Linemode: default";
+          }
+
           # Plugins submenu ('u'); z/Z (fzf/zoxide) and d (smart-remove) stay
           # top-level because two-key latency isn't worth it for them.
           {

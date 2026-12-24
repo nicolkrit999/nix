@@ -25,6 +25,7 @@ delib.module {
         { title = "Downloads"; href = "file://${homeDir}/Downloads"; icon = "folder-downloads"; }
         { title = "momentary"; href = "file://${homeDir}/momentary"; icon = "folder"; }
         { title = "mnt"; href = "file:///mnt"; icon = "folder-mount"; }
+        { title = "media"; href = "file:///run/media"; icon = "drive-removable-media"; }
         { title = "Network"; href = "remote:/"; icon = "network-workgroup"; }
         { title = "Trash"; href = trashHref; icon = "user-trash"; }
       ];

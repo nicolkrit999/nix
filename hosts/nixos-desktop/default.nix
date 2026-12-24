@@ -346,6 +346,7 @@ delib.host {
         };
 
         tmux.enable = true;
+        iosDevice.enable = true;
         usbMirror.enable = true;
         uxplay = {
           enable = true;

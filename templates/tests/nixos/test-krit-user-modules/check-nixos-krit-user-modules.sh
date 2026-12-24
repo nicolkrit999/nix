@@ -81,7 +81,7 @@ else
 
   hrefs() { grep -o '<bookmark href="[^"]*"' "$1" | sed 's/<bookmark href="//; s/"$//'; }
   EXPECTED=$(printf '%s\n' "file://$PHOME" "file://$PHOME/Documents" "file://$PHOME/Pictures" "file://$PHOME/$PFLAKE" \
-    "file://$PHOME/Downloads" "file://$PHOME/momentary" "file:///mnt" "remote:/" \
+    "file://$PHOME/Downloads" "file://$PHOME/momentary" "file:///mnt" "file:///run/media" "remote:/" \
     "recentlyused:/files" "recentlyused:/locations" "file://$PHOME/Projects" "trash:/")
   mark() { # one fixture bookmark, optional KDE metadata (the second argument)
     printf ' <bookmark href="%s">\n  <title>%s</title>\n  <info>\n   <metadata owner="http://freedesktop.org">\n    <bookmark:icon name="folder"/>\n   </metadata>\n%s  </info>\n </bookmark>\n' "$1" "$2" "$3"
@@ -129,7 +129,7 @@ XML
   assert "existing file: KDE attributes of Dolphin bookmarks kept (ID 111/0)" grep -q '<ID>111/0</ID>' "$P"
   assert "existing file: user extra bookmark kept with its title" grep -q '<title>My Projects</title>' "$P"
   assert "existing file: user extra bookmark kept with its KDE attributes" grep -q '<ID>222/0</ID>' "$P"
-  assert "existing file: 10 fixture bookmarks plus Pictures and nix, none lost" count_is "$P" 12
+  assert "existing file: 10 fixture bookmarks plus Pictures, nix and media, none lost" count_is "$P" 13
   assert "existing file: no bookmark duplicated" nodup "$P"
   assert "existing file: previous file saved once as .bak" same "$P.bak" "$WORK/orig.xbel"
 
@@ -143,11 +143,11 @@ XML
   cp "$WORK/added.xbel" "$P"; run "$P"
   assert "a bookmark the user adds later is the last one before Trash" nth_from_end "$P" 2 "file://$PHOME/Music"
   assert "a bookmark the user adds later: Trash stays last" nth_from_end "$P" 1 "trash:/"
-  assert "a bookmark the user adds later: managed places stay first" nth_from_end "$P" 13 "file://$PHOME"
+  assert "a bookmark the user adds later: managed places stay first" nth_from_end "$P" 14 "file://$PHOME"
 
   N="$WORK/new/places.xbel"; run "$N"; rc=$?
   FRESH=$(printf '%s\n' "file://$PHOME" "file://$PHOME/Documents" "file://$PHOME/Pictures" "file://$PHOME/$PFLAKE" \
-    "file://$PHOME/Downloads" "file://$PHOME/momentary" "file:///mnt" "remote:/" "trash:/")
+    "file://$PHOME/Downloads" "file://$PHOME/momentary" "file:///mnt" "file:///run/media" "remote:/" "trash:/")
   assert "missing file: sync exits 0" test "$rc" = 0
   assert "missing file: created from the seed in the declared order" order_is "$N" "$FRESH"
   assert "missing file: mode 644" test "$(stat -c %a "$N")" = 644

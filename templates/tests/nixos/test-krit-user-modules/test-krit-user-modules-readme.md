@@ -74,7 +74,7 @@ Runs once (fixture host). Not part of the per-host JSON; each line prints PASS/F
 |-------|----------|
 | locate and build | the sync wrapper and the seed xbel are found in the activation text and build |
 | precondition | the old-style fixture is not already in the declared order |
-| existing file: order | Home, Documents, Pictures, nix (`~/<flakeDir>`), Downloads, momentary, mnt, Network, then the other existing places in their old order (Recent Files, Recent Locations, the user bookmark), Trash last |
+| existing file: order | Home, Documents, Pictures, nix (`~/<flakeDir>`), Downloads, momentary, mnt, media (`/run/media`), Network, then the other existing places in their old order (Recent Files, Recent Locations, the user bookmark), Trash last |
 | existing file: well-formed, header, KDE attributes, extras | result parses as xbel; Dolphin header metadata, bookmark `<ID>` attributes and the user bookmark with its title are kept |
 | existing file: nothing lost, no duplicate, .bak | 12 bookmarks (10 plus Pictures and nix), no duplicate href, the previous file saved as `.bak` |
 | second run | exit 0, byte-identical file, `.bak` still holds the original |
