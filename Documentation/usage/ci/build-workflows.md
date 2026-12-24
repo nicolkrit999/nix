@@ -1317,7 +1317,7 @@ The goal, in priority order:
 ### 12.1 Shape
 
 ```
-discover (ubuntu, 5) ──> tests (matrix: one leg per CI group, 240 / 80 on macOS) ──> notify (ubuntu, 10, if: always())
+discover (ubuntu, 5) ──> tests (matrix: one leg per CI group, 260 / 80 on macOS) ──> notify (ubuntu, 10, if: always())
                               │  setup (every step bounded) → Tests: <group> (continue-on-error, cap = group budget)
                               │  → Upload test logs (always) → Failure excerpts (always)
                               └─ → Gate (always, NOT continue-on-error) ← the only verdict
@@ -1460,7 +1460,7 @@ others, which is the one thing the suite must not do (no-early-stop check,
 **Every step is bounded, and the job cap is the sum plus slack** (the
 `test-step-budget` invariant). Every other step of a test job has an integer
 `timeout-minutes`, and the job cap is at least their sum + the **largest** group
-budget + 5: Linux 44 + 191 (`nixos-b`, 2026-10-29) + 5 = 240 → job cap 240 (no headroom left: the next new test in `nixos-b` must go to another group, and `nixos` (187) has 4 min left),
+budget + 5: Linux 58 + 191 (`nixos-b`, 2026-10-29) + 5 = 254 → job cap 260 (240 until the codeberg steps of 2026-12-24),
 macOS 22 + 53 + 5 = 80 → job cap 80 (no headroom left on macOS). The checker computes the budgets from the
 real discovery, so the PR that adds a test which no longer fits fails there:
 split the group (`group =` in a `test.conf`) or raise the job cap. The job cap
@@ -1703,6 +1703,20 @@ after a failure. The **Gate** step comes last in each leg:
 The red legs make the run red. The notify job is **not** the gate: by the
 `notify-non-fatal` rule a Discord step must be `continue-on-error`, so any
 verdict placed there can never fail the run. That is exactly how I-06 happened.
+
+**External outages do not turn a leg red** (since 2026-12-24). On 2026-12-24
+codeberg.org answered HTTP 504 to about half of all requests, and the one locked
+codeberg input (`ryoku`'s `imgborders`) failed `nixos-spec-ryoku` in runs
+51610700063, 51617172545 and 51617177806. Two layers:
+
+- `.github/scripts/prefetch-codeberg-inputs.sh` (Linux legs) fetches the locked
+  codeberg sources with retries and keeps them in the Actions cache, keyed on
+  `flake.lock`.
+- A test that still fails on a remote HTTP 5xx (`OUTAGE_RX` in
+  `testlog_common.py`) gets status `outage`: the leg stays green, and Discord
+  gets the usual report with the URL and error. 404s, DNS errors and timeouts
+  stay red. Cost: that test did **not** verify anything in that run, and a real
+  failure in the same test would be hidden with it. Local runs still fail.
 
 ### 12.5 Notify / Discord
 

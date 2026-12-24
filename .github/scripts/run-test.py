@@ -21,6 +21,10 @@ Why Python and not `bash | tee`: under GitHub's `bash -e` (no pipefail) `false |
 exits 0; macOS ships bash 3.2 and no GNU `timeout`; and only a supervising process can
 still write the footer when the test times out or the step is cancelled.
 
+Status "outage": a failed test whose log shows a remote server answering 5xx
+(testlog_common.OUTAGE_RX). In --group mode it does not fail the leg; the report
+still sends it to Discord.
+
 Status: pass | fail | timeout (exit 124, our own per-test deadline) | killed (we got
 SIGTERM/SIGINT, e.g. the step timeout or a cancel; later tests of the group are then
 not started and show up as "never ran").
@@ -312,8 +316,15 @@ def run_one(name, commands, timeout_min, log_dir: Path, ctx, echo=True, extra_me
     # Belt and braces: redact the finished log as ONE text, so a secret the
     # line-by-line pass could not see (one spanning lines) is still caught.
     tc.redact_file(log)
+    outage = tc.outage_line(log.read_text(errors="replace")) if status == "fail" and not runner_errors else ""
+    if outage:
+        status = meta["status"] = "outage"
+        meta["outage"] = outage
     meta_p.write_text(json.dumps(meta, indent=1))
-    if status != "pass":
+    if outage:
+        if tc.IN_GHA:
+            print(f"::warning title=test {name}: external outage, not counted as a failure::{outage}", flush=True)
+    elif status != "pass":
         _annotate(name, rc, status, log.read_text(errors="replace"))
     else:
         _warn_near_cap(name, meta["duration_s"], timeout_min)
@@ -381,6 +392,13 @@ def run_one_safe(name, commands, timeout_min, log_dir: Path, ctx, echo=True, ext
         return _record_runner_error(name, commands, timeout_min, log_dir, ctx, extra_meta, traceback.format_exc())
 
 
+def _status_of(log_dir: Path, name: str) -> str:
+    try:
+        return json.loads((log_dir / f"{name}.meta.json").read_text()).get("status", "")
+    except (OSError, ValueError):
+        return ""
+
+
 def commands_for(t, fast=False):
     cmds = []
     for c in t["commands"]:
@@ -435,6 +453,9 @@ def main():
             if tc.IN_GHA:
                 print("::endgroup::", flush=True)
             print(f"{'✓' if rc == 0 else '✗'} {t['name']} (exit {rc})", flush=True)
+            if rc != 0 and _status_of(log_dir, t["name"]) == "outage":
+                print(f"  {t['name']}: external outage - does not fail the leg", flush=True)
+                rc = 0
             results.append((t["name"], rc))
         bad = [n for n, rc in results if rc != 0]
         print(f"\n{len(results) - len(bad)}/{len(results)} passed in group {a.group}"

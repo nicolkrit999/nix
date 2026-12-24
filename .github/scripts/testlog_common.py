@@ -212,6 +212,19 @@ def _fit(lines, budget):
     return out
 
 
+# A remote server failing (HTTP 5xx) is not a defect of this repo. Deliberately
+# narrow: 404s, DNS errors and Nix's "warning: ...; retrying" lines do not match.
+OUTAGE_RX = re.compile(
+    r"unable to access 'https://[^']+': The requested URL returned error: 5\d\d"
+    r"|error: unable to download 'https://[^']+': HTTP error 5\d\d")
+
+
+def outage_line(text: str) -> str:
+    """The first external-outage error in a test log, or ''."""
+    m = OUTAGE_RX.search(text)
+    return m.group(0) if m else ""
+
+
 def excerpt(text: str, budget: int = 1600) -> str:
     """The part of a failing test's log a human needs first, at most `budget` chars:
     1. the script's own final `FAILURES (...)` block (every check-*.sh prints one),

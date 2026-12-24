@@ -65,7 +65,7 @@ jobs:
     name: tests (${{ matrix.group }})
     needs: discover
     runs-on: ubuntu-latest
-    # Job cap >= the other steps' timeout-minutes (44) + the LARGEST group's
+    # Job cap >= the other steps' timeout-minutes (58) + the LARGEST group's
     # test-step timeout from discovery (134 for `nixos` on 2026-10-11) + 5: the
     # job cap can never fire before a step cap does, so a slow setup can never
     # eat the time the upload and gate need (test-step-budget invariant, review
@@ -74,7 +74,7 @@ jobs:
     # this cap: then split the group (test.conf `group =`) or raise this.
     # Warm legs take ~10 min (build-workflows.md §12.2); the caps are only
     # reached when tests hang.
-    timeout-minutes: 240
+    timeout-minutes: 260
     permissions:
       contents: read
     strategy:
@@ -210,6 +210,32 @@ jobs:
           # derivation. No --check-contents: it re-hashes the whole store.
           # Best-effort: verify being unavailable must not fail the job.
           sudo -i nix-store --verify --repair || sudo /nix/var/nix/profiles/default/bin/nix-store --verify --repair || true
+
+      # codeberg.org answers 504 in bursts and Nix does not retry a git fetch.
+      # Its locked sources are fetched here with retries and kept in the Actions
+      # cache, so the tests rarely depend on codeberg. All best-effort: a test
+      # that still hits the outage is reported as "outage", not as a failure.
+      - name: Restore codeberg sources
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/codeberg-src
+          key: codeberg-src-${{ hashFiles('flake.lock') }}-${{ matrix.group }}
+          restore-keys: codeberg-src-${{ hashFiles('flake.lock') }}-
+
+      - name: Prefetch codeberg inputs
+        continue-on-error: true
+        timeout-minutes: 8
+        run: CODEBERG_CACHE="$HOME/.cache/codeberg-src" .github/scripts/prefetch-codeberg-inputs.sh
+
+      - name: Save codeberg sources
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/codeberg-src
+          key: codeberg-src-${{ hashFiles('flake.lock') }}-${{ matrix.group }}
 
       - name: "Tests: ${{ matrix.group }}"
         id: tests

@@ -172,7 +172,7 @@ delib.module {
                 };
                 "NAS Essential" = {
                   title = "NAS";
-                  url = "https://ug.link/nicolnas";
+                  url = "https://nicol-nas:9443";
                   container = 1; # General
                   workspace = space "General";
                   position = 105;
@@ -313,7 +313,7 @@ delib.module {
                   position = 101;
                 };
                 "NAS" = {
-                  url = "https://ug.link/nicolnas";
+                  url = "https://nicol-nas:9443";
                   container = 1; # General
                   workspace = space "General";
                   folderParentId = pin "Self hosting";
