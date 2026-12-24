@@ -25,7 +25,7 @@ From inside the directory:
 bash check-nixos-spec-ryoku.sh
 ```
 
-`FLAKE_ROOT=<path>` evaluates another copy of the repo (used for mutation checks). About 50 s cold (30 s warm); `test.conf`: group `heavy-a` (the `nixos` and `nixos-b` legs have no budget headroom), cap 6 minutes.
+`FLAKE_ROOT=<path>` evaluates another copy of the repo (used for mutation checks). About 50 s cold (30 s warm); `test.conf`: group `heavy-a` (the `nixos` and `nixos-b` legs have no budget headroom), cap 10 minutes.
 
 ## How it works
 
