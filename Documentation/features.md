@@ -246,6 +246,14 @@ ZapFast, a native Rust WhatsApp client, is installed through its own flake's Hom
 
 `programs.iosDevice` mounts any connected iPhone or iPad under `/run/media/<user>/<device name>/`, read-write, so Dolphin, yazi (`g r m`) and the shell see the same folders: `Media/` for photos and media, `Apps/<app>/` for the Documents of apps that support file sharing. Cable only; the device must be unlocked and trusted once.
 
+## Removable Media Automount
+
+On NixOS, every external drive (USB sticks and disks, SD cards, optical discs, several at once, encrypted volumes with a passphrase prompt) is mounted under `/run/media/<user>/` as soon as it is plugged in, with a notification, whatever file manager is used. Internal disks are not touched. iPhones and iPads are mounted there too.
+
+## Safe Eject in Yazi
+
+On Linux, `u` `u` in yazi ejects the USB or SD drive holding the hovered item: it unmounts it and powers it off, never by force. Normal folders, internal disks, NAS and cloud mounts and iPhone/iPad mounts are left alone and only get a notification.
+
 ## Network Printing
 
 `krit.services.printing` declares driverless (IPP Everywhere) CUPS queues for the printers listed per host in `printing.printers` (name, address, ppdOptions): the HP OfficeJet Pro 8120e (A4, duplex) and the EPSON SC-P600 (A4, one-sided only), both on another VLAN, so mDNS discovery and cups-browsed are deliberately off. The HP is the default. Queues are registered by a non-fatal `krit-printers` oneshot (at boot and once per NetworkManager `up` / `connectivity-change` event, ignoring connectivity NONE; no timer, no loop), not by `hardware.printers.ensurePrinters`, so an unreachable printer (away from home, printer off) never fails `cups.service` and queues appear on the next network event once the printer answers. The module stays active in the school specialisation (it is also booted at home). On the laptop's school spec (`fallbackPrinter = DTI_PRINTERS`) the default is re-picked once per such event (2 s bound, DNS included, HP fallback on any failure, `lpadmin -d` only on change): the SUPSI queue if `printers.supsi.ch` answers on port 445 within 2 s, otherwise the HP, whether or not the HP is powered on. Printers marked `scanner = true` (the HP) are also scanned: `hardware.sane` with the `sane-airscan` backend (stock `escl` disabled), a static `https://<address>:443/eSCL` device with discovery off, and `simple-scan` installed; the printer advertises up to 300 dpi for the feeder and 1200 dpi for the flatbed. The simple-scan defaults are declared (1200 dpi, JPEG quality 100, text, A4, both sides, PDF). `network-tools` has the SANE/eSCL CLIs.

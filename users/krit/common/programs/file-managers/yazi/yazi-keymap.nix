@@ -408,6 +408,16 @@ delib.module {
             run = "tab_switch 1 --relative";
             desc = "Switch to next tab (Right)";
           }
+        ]
+        ++ lib.optionals (!isDarwin) [
+          {
+            on = [
+              "u"
+              "u"
+            ];
+            run = "plugin safe-eject";
+            desc = "Eject removable drive";
+          }
         ];
 
         tasks.prepend_keymap = [

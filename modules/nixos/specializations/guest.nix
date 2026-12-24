@@ -145,7 +145,12 @@ delib.module {
 
         myconfig.home.hiddenHomes = lib.mkForce (lib.filter (n: n != "guest") outerHiddenHomes);
 
-        imports = [ moduleOff ];
+        imports = [
+          moduleOff
+          (lib.optionalAttrs (lib.hasAttrByPath [ "myconfig" "programs" "iosDevice" ] options) {
+            myconfig.programs.iosDevice.user = "guest";
+          })
+        ];
 
         services = {
           displayManager = {

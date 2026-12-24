@@ -133,6 +133,103 @@ delib.module {
           exec gtk-launch "$id" "$file"
         '';
       };
+      # Linux-only like yazi-open-with. Exit status: 0 ejected, 2 refused (nothing touched), 3 unmounted but
+      # not powered off, anything else failed. The mount is found lexically in the kernel table, so no
+      # network filesystem is ever stat'ed, let alone unmounted.
+      yaziSafeEject = pkgs.writeShellApplication {
+        name = "yazi-safe-eject";
+        runtimeInputs = with pkgs; [
+          coreutils
+          jq
+          udisks # udisksctl; udisksd itself comes from services.udisks2
+          util-linux # findmnt, lsblk
+        ];
+        text = ''
+          refuse() {
+            echo "''${1:-Not a removable drive}"
+            exit 2
+          }
+
+          if [ $# -ne 2 ] || { [ "$1" != check ] && [ "$1" != eject ]; }; then
+            echo "usage: yazi-safe-eject check|eject <path>" >&2
+            exit 64
+          fi
+          mode=$1
+          path=$2
+          [[ $path == /run/media/* ]] || refuse
+
+          mount=$(findmnt --kernel --list --json --nofsroot --output TARGET,SOURCE,FSTYPE \
+            | jq -c --arg p "$path" '
+                [ .filesystems[]
+                  | .target as $t
+                  | select($p == $t or ($p | startswith(($t | rtrimstr("/")) + "/"))) ]
+                | sort_by(.target | length)
+                | last // empty')
+          [ -n "$mount" ] || refuse
+          target=$(jq -r .target <<<"$mount")
+          source=$(jq -r .source <<<"$mount")
+          fstype=$(jq -r .fstype <<<"$mount")
+          [[ $target == /run/media/* ]] || refuse
+          [[ $source == /dev/* && -b $source ]] || refuse
+          # fuseblk (ntfs-3g) is backed by a block device; every other fuse type is not a drive
+          case $fstype in
+            fuse | fuse.*) refuse ;;
+          esac
+
+          # Physical disk(s) under the source, walking through partitions and LUKS
+          disks=$(lsblk --json --paths --inverse --output NAME,TYPE,TRAN,RM "$source" \
+            | jq -c '[ .. | objects | select(has("name") and ((.children // []) | length == 0)) ] | unique_by(.name)')
+          [ "$(jq length <<<"$disks")" = 1 ] || refuse
+          disk=$(jq -r '.[0].name' <<<"$disks")
+          type=$(jq -r '.[0].type' <<<"$disks")
+          tran=$(jq -r '.[0].tran' <<<"$disks")
+          removable=$(jq -r '.[0].rm' <<<"$disks")
+          [[ $type == disk || $type == rom ]] || refuse
+          if [ "$tran" != usb ]; then
+            # lsblk flags soldered eMMC as hotplug too, so SD cards are told apart through sysfs
+            name=''${disk##*/}
+            [[ $name == mmcblk* ]] || refuse
+            [[ $removable == true || $(cat "/sys/class/block/$name/device/type" 2>/dev/null) == SD ]] || refuse
+          fi
+
+          tree=$(lsblk --json --paths --output NAME,TYPE,MOUNTPOINTS "$disk")
+          # deepest mountpoint first, so nested mounts of the same disk come off in order
+          mounts=$(jq -c '
+            [ .. | objects | select(has("name")) | .name as $dev
+              | .mountpoints[]? | select(. != null) | { dev: $dev, mp: . } ]
+            | unique | sort_by(.mp | length) | reverse' <<<"$tree")
+          outside=$(jq -r 'map(select(.mp | startswith("/run/media/") | not)) | first | .mp // empty' <<<"$mounts")
+          [ -z "$outside" ] || refuse "Not ejected: the same disk is also mounted at $outside"
+
+          if [ "$mode" = check ]; then
+            jq -r '.[].mp' <<<"$mounts"
+            exit 0
+          fi
+
+          done_list=""
+          while IFS=$'\t' read -r -u 3 dev mp; do
+            if ! out=$(udisksctl unmount --no-user-interaction --block-device "$dev" 2>&1); then
+              echo "Could not unmount $mp, it stays mounted: $out"
+              [ -z "$done_list" ] || echo "Already unmounted: $done_list"
+              exit 1
+            fi
+            done_list+="''${done_list:+, }$mp"
+          done 3< <(jq -r '.[] | [.dev, .mp] | @tsv' <<<"$mounts")
+
+          while IFS= read -r -u 3 dev; do
+            if ! out=$(udisksctl lock --no-user-interaction --block-device "$dev" 2>&1); then
+              echo "Unmounted, but could not lock $dev: $out"
+              exit 3
+            fi
+          done 3< <(jq -r '[ .. | objects | select(any(.children[]?; .type == "crypt")) | .name ] | unique | .[]' <<<"$tree")
+
+          if ! out=$(udisksctl power-off --no-user-interaction --block-device "$disk" 2>&1); then
+            echo "Unmounted, but power-off failed: $out"
+            exit 3
+          fi
+          echo "Safe to remove $done_list"
+        '';
+      };
       # Share entries exist only where the providing module is enabled on this host.
       hasLocalsend = isLinux && lib.attrByPath [ "services" "localsend" "enable" ] false myconfig;
       hasTailscale = isLinux && lib.attrByPath [ "services" "tailscale" "enable" ] false myconfig;
@@ -305,6 +402,99 @@ delib.module {
                 ya.emit("remove", { permanently = true })
               else
                 ya.emit("remove", {})
+              end
+            end
+
+            return M
+          '';
+        }
+        // lib.optionalAttrs isLinux {
+          safe-eject = pkgs.writeTextDir "main.lua" ''
+            local M = {}
+
+            local function local_path(url)
+              if url.spec.is_regular or url.spec.is_search then
+                return tostring(url.path)
+              end
+            end
+
+            local function within(path, mounts)
+              for _, m in ipairs(mounts) do
+                if path == m or path:sub(1, #m + 1) == m .. "/" then
+                  return m
+                end
+              end
+            end
+
+            local target = ya.sync(function()
+              local hovered = cx.active.current.hovered
+              return local_path(hovered and hovered.url or cx.active.current.cwd)
+            end)
+
+            local leave = ya.sync(function(_, mounts)
+              local moved = false
+              for i = 1, #cx.tabs do
+                local tab = cx.tabs[i]
+                local path = local_path(tab.current.cwd)
+                local mount = path and within(path, mounts)
+                if mount then
+                  local dest = mount:match("^(.+)/[^/]*$")
+                  if not dest or within(dest, mounts) then
+                    dest = os.getenv("HOME")
+                  end
+                  ya.emit("cd", { Url(dest), tab = tab.id, raw = true })
+                  moved = true
+                end
+              end
+              return moved
+            end)
+
+            local function notify(level, content)
+              ya.notify { title = "Eject", content = content, level = level, timeout = 8 }
+            end
+
+            local function helper(mode, path)
+              local output, err = Command("${lib.getExe yaziSafeEject}")
+                :arg({ mode, path })
+                :cwd("/") -- the child must not keep the drive busy
+                :stdout(Command.PIPED)
+                :stderr(Command.PIPED)
+                :output()
+              if not output then
+                notify("error", "Eject helper did not run: " .. tostring(err))
+                return
+              end
+              local text = (output.stdout .. output.stderr):gsub("%s+$", "")
+              return output.status.code, text
+            end
+
+            function M:entry()
+              local path = target()
+              if not path then
+                return notify("warn", "Not a removable drive")
+              end
+
+              local code, text = helper("check", path)
+              if not code then
+                return
+              elseif code == 2 then
+                return notify("warn", text)
+              elseif code ~= 0 then
+                return notify("error", "Eject failed: " .. text)
+              end
+
+              local mounts = {}
+              for line in text:gmatch("[^\n]+") do
+                mounts[#mounts + 1] = line
+              end
+              if leave(mounts) then
+                ya.sleep(0.5) -- yazi moves its process cwd asynchronously
+              end
+
+              code, text = helper("eject", path)
+              if code then
+                local levels = { [0] = "info", [2] = "warn", [3] = "warn" }
+                notify(levels[code] or "error", text)
               end
             end
 

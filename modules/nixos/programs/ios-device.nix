@@ -5,6 +5,8 @@ delib.module {
   options = delib.moduleOptions {
     enable = delib.boolOption false;
     appDocuments = delib.boolOption true;
+    # Owner of the mounts; empty = constants.user
+    user = delib.strOption "";
   };
 
   nixos.ifEnabled = { cfg, myconfig, ... }:
@@ -50,7 +52,7 @@ delib.module {
         after = [ "usbmuxd.service" ];
         serviceConfig = {
           ExecStart = lib.escapeShellArgs (
-            [ (lib.getExe mounter) "--user" myconfig.constants.user ]
+            [ (lib.getExe mounter) "--user" (if cfg.user != "" then cfg.user else myconfig.constants.user) ]
             ++ lib.optional cfg.appDocuments "--app-documents"
           );
           Restart = "on-failure";
