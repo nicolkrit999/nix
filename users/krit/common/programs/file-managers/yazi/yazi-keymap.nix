@@ -253,7 +253,7 @@ delib.module {
             desc = "Empty Trash older than X days";
           }
 
-          # faster-piper preview scrolling (Alt-modified, no conflicts)
+          # Preview scrolling (Alt-modified, no conflicts)
           {
             on = [ "<A-Up>" ];
             run = "seek -1";

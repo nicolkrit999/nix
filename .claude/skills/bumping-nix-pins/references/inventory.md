@@ -38,7 +38,7 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 - `version` + 2 hashes (linux-x64, darwin-arm64) from `https://proton.me/download/drive/cli/<ver>/<plat>/proton-drive`. Darwin hash is prefetch-only. Newest version: `https://proton.me/download/drive/cli/version.json` (see `recipes.md`). When this was recorded the repo was on 0.4.4 and upstream stable was 0.9.0.
 
 ### I - yazi plugins (`users/krit/common/programs/file-managers/yazi/yazi.nix`)
-- faster-piper.yazi (alberti42): tag + hash (the only hand-pinned yazi plugin; not in nixpkgs/nix-yazi-plugins). ouch, recycle-bin, rich-preview, relative-motions, chmod, full-border, git come from nixpkgs `yaziPlugins` / nix-yazi-plugins (follow flake.lock): NOT pins, do not add them here.
+- faster-piper.yazi (alberti42): tag + hash (the only hand-pinned yazi plugin; not in nixpkgs/nix-yazi-plugins). ouch, piper, recycle-bin, rich-preview, relative-motions, chmod, full-border, git come from nixpkgs `yaziPlugins` / nix-yazi-plugins (follow flake.lock): NOT pins, do not add them here.
 - Update the `# nurl ... <version>` comment above it. faster-piper needs Yazi >= the assertion value in the same file: check the plugin's stated minimum and report if it rose above the packaged yazi. Previewer rules in the same file depend on the plugin CLI: report any breaking change.
 
 ### J - ranger plugins (`users/krit/common/programs/file-managers/ranger.nix`)

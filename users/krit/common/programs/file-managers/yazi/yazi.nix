@@ -23,7 +23,7 @@ delib.module {
 
       # Preview tools
       chafa
-      eza # faster-piper directory-tree previewer
+      eza # piper directory-tree previewer
       exiftool
       ffmpeg
       glow # faster-piper "*.md" previewer
@@ -371,6 +371,7 @@ delib.module {
           # nixpkgs packages (follow flake.lock, not pinned here).
           # mkDefault: yazi-plugins.nix (nix-yazi-plugins) also defines some when enabled
           ouch = lib.mkDefault pkgs.yaziPlugins.ouch;
+          piper = lib.mkDefault pkgs.yaziPlugins.piper;
           recycle-bin = lib.mkDefault pkgs.yaziPlugins.recycle-bin;
           relative-motions = lib.mkDefault pkgs.yaziPlugins.relative-motions;
           rich-preview = lib.mkDefault pkgs.yaziPlugins.rich-preview;
@@ -857,9 +858,10 @@ delib.module {
                 run = ''faster-piper -- CLICOLOR_FORCE=1 glow -w=$w -s=$t "$1"'';
               }
               {
-                # Directory tree preview
+                # Directory tree preview. Uncached piper: faster-piper keys its cache on the
+                # hovered dir's mtime, which nested adds/deletes do not change.
                 url = "*/";
-                run = ''faster-piper -- eza -TL=3 --color=always --icons=always --group-directories-first --no-quotes "$1"'';
+                run = ''piper -- eza -TL=3 --color=always --icons=always --group-directories-first --no-quotes "$1"'';
               }
               {
                 # Tarball listing
@@ -879,10 +881,6 @@ delib.module {
               {
                 url = "*.md";
                 run = ''faster-piper -- CLICOLOR_FORCE=1 glow -w=$w -s=$t "$1"'';
-              }
-              {
-                url = "*/";
-                run = ''faster-piper -- eza -TL=3 --color=always --icons=always --group-directories-first --no-quotes "$1"'';
               }
               {
                 url = "*.tar*";
