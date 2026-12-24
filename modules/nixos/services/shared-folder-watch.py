@@ -418,17 +418,20 @@ class Watcher:
 
     def _read_events(self):
         while True:
-            try:
-                buf = os.read(self.ifd, 65536)
-            except BlockingIOError:
-                return
-            pos = 0
-            while pos < len(buf):
-                wd, mask, cookie, length = EVENT_HEAD.unpack_from(buf, pos)
-                pos += EVENT_HEAD.size
-                raw = buf[pos:pos + length].split(b"\0", 1)[0]
-                pos += length
-                self.handle_event(wd, mask, cookie, os.fsdecode(raw))
+            # Read and mark under one lock: a consumed but unmarked batch would
+            # look idle to wait_idle().
+            with self.lock:
+                try:
+                    buf = os.read(self.ifd, 65536)
+                except BlockingIOError:
+                    return
+                pos = 0
+                while pos < len(buf):
+                    wd, mask, cookie, length = EVENT_HEAD.unpack_from(buf, pos)
+                    pos += EVENT_HEAD.size
+                    raw = buf[pos:pos + length].split(b"\0", 1)[0]
+                    pos += length
+                    self.handle_event(wd, mask, cookie, os.fsdecode(raw))
 
     def _expire_moves(self):
         with self.lock:
@@ -497,8 +500,8 @@ class Watcher:
     def wait_idle(self, timeout=30.0):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            readable, _, _ = select.select([self.ifd], [], [], 0)
             with self.lock:
+                readable, _, _ = select.select([self.ifd], [], [], 0)
                 busy = (readable or self.dirty or self.pending or self.inflight
                         or self.again or self.moved_from)
                 quiet = time.monotonic() - self.last_activity > 2 * self.debounce
