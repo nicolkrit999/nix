@@ -31,9 +31,7 @@ let
     let
       h = hm cfg;
       s = h.services.hypridle.settings;
-      all = s.listener;
-      ls = lib.take 3 all;
-      extras = lib.drop 3 all;
+      ls = s.listener;
       opt = cfg.myconfig.services.hypridle;
       guards = map guardOf ls;
       busyPaths = lib.unique (map (g: if g == null then "none" else builtins.head g) guards);
@@ -41,9 +39,7 @@ let
       lockPkgOk = builtins.any (p: "${p}/bin/universal-lock" == s.general.lock_cmd) h.home.packages;
       cmdAfter = i: let g = guardOf (builtins.elemAt ls i); in if g == null then "" else builtins.elemAt g 1;
     in
-    if builtins.length all != 3 + builtins.length opt.extraListeners then [ "expected 3 listeners plus ${toString (builtins.length opt.extraListeners)} extra, got ${toString (builtins.length all)}" ] else
-    (lib.optional (extras != opt.extraListeners) "listeners after the third are not exactly extraListeners")
-    ++
+    if builtins.length ls != 3 then [ "expected 3 listeners, got ${toString (builtins.length ls)}" ] else
     (lib.optional (builtins.any (g: g == null) guards) "a listener on-timeout is not '<nix-busy> && exit 0; <command>'")
     ++ (lib.optional (builtins.length busyPaths != 1) "listeners use different guards: ${builtins.toJSON busyPaths}")
     ++ (map (cmd: "on-timeout command after the guard is empty or starts with exit: ${cmd}") (builtins.filter (cmd: cmd == "" || lib.hasPrefix "exit" cmd) (map (g: if g == null then "" else builtins.elemAt g 1) guards)))
@@ -63,10 +59,8 @@ let
       units = (hm cfg).systemd.user.services // cfg.systemd.user.services;
       execs = lib.mapAttrsToList (n: u: { inherit n; exec = toString (u.Service.ExecStart or u.serviceConfig.ExecStart or ""); }) units;
       second = builtins.filter (e: lib.hasInfix "hypridle" e.exec && e.n != "hypridle") execs;
-      kbdUnit = builtins.filter (n: lib.hasInfix "kbd-backlight-relight" n) (builtins.attrNames units);
     in
-    (map (e: "a second unit runs hypridle (would own org.freedesktop.ScreenSaver and swallow inhibits): ${e.n}") second)
-    ++ (map (n: "leftover relight unit ${n}") kbdUnit);
+    map (e: "a second unit runs hypridle (would own org.freedesktop.ScreenSaver and swallow inhibits): ${e.n}") second;
 
   busyScript = cfg:
     let g = guardOf (builtins.head (hm cfg).services.hypridle.settings.listener); in
@@ -148,7 +142,7 @@ let
   }];
 
   secondHypridle = twin [{
-    systemd.user.services.kbd-extra.serviceConfig.ExecStart = "/bin/hypridle -c /x.conf";
+    systemd.user.services.extra-idle.serviceConfig.ExecStart = "/bin/hypridle -c /x.conf";
   }];
 
   checks = {

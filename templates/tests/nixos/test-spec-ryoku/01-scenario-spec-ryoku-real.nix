@@ -146,9 +146,7 @@ let
   xcursorEntry = "XCURSOR_PATH=/run/current-system/sw/share/icons";
   cursorPkg = base.myconfig.specializations.ryoku.sddmCursorPackage;
 
-  kbdInBase = hy.enable && lib.any (l: lib.hasInfix "kbd-backlight-relight" (l.on-resume or "")) hy.extraListeners;
-  jetInBase = baseHm.systemd.user.services ? hyprland-jetkvm-teardown;
-  hostUnits = kbdInBase || jetInBase;
+  hostHook = if isDesktop then baseHm.systemd.user.services ? hyprland-jetkvm-teardown else hy.enable;
 
   checks = {
     "ryoku: the specialisation exists, is tagged ryoku, programs.ryoku is on in it and off in the base" =
@@ -254,15 +252,15 @@ let
           && lib.all (k: lib.toList (spec.xdg.portal.config.${k}."org.freedesktop.impl.portal.Secret" or [ ]) == [ "gnome-keyring" ]) (lib.attrNames spec.xdg.portal.config)
           && lib.all (k: spec.xdg.portal.config ? ${k}) [ "hyprland" "niri" "mango" ]);
 
-    "ryoku: host idle/session hooks that clash with the Ryoku session are off or absent in the spec (hypridle with the kbd-backlight-relight listener, niri-flake-polkit, hyprland-jetkvm-teardown)" =
+    "ryoku: host idle/session hooks that clash with the Ryoku session are off or absent in the spec (hypridle, niri-flake-polkit, hyprland-jetkvm-teardown)" =
       let
         svc = spec.systemd.user.services;
         offOrAbsent = n: !(svc ? ${n}) || svc.${n}.enable == false;
       in
-      yes "spec hypridle ${builtins.toJSON spec.myconfig.services.hypridle.enable}, kbd unit ${builtins.toJSON (offOrAbsent "kbd-backlight-relight")}, polkit ${builtins.toJSON (offOrAbsent "niri-flake-polkit")}, jetkvm in spec home ${builtins.toJSON (hm.systemd.user.services ? hyprland-jetkvm-teardown)}"
-        (!spec.myconfig.services.hypridle.enable && offOrAbsent "kbd-backlight-relight" && offOrAbsent "niri-flake-polkit" && !(hm.systemd.user.services ? hyprland-jetkvm-teardown));
-    "control: this host defines at least one hook the spec must drop (the kbd-backlight-relight hypridle listener or hyprland-jetkvm-teardown)" =
-      yes "neither hook is defined by this host any more: drop the matching spec override" hostUnits;
+      yes "spec hypridle ${builtins.toJSON spec.myconfig.services.hypridle.enable}, polkit ${builtins.toJSON (offOrAbsent "niri-flake-polkit")}, jetkvm in spec home ${builtins.toJSON (hm.systemd.user.services ? hyprland-jetkvm-teardown)}"
+        (!spec.myconfig.services.hypridle.enable && offOrAbsent "niri-flake-polkit" && !(hm.systemd.user.services ? hyprland-jetkvm-teardown));
+    "control: the base has the hook the spec must drop (hyprland-jetkvm-teardown on the desktop, hypridle on the laptop)" =
+      yes "the base no longer defines the hook, so the absence check above is vacuous" hostHook;
     "ryoku: /var/lib/ryoku is persisted in the spec when impermanence is on, and only there" =
       yes "impermanence ${builtins.toJSON base.myconfig.services.impermanence.enable}, spec ${builtins.toJSON (lib.elem "/var/lib/ryoku" (persist spec))}, base ${builtins.toJSON (lib.elem "/var/lib/ryoku" (persist base))}"
         (if base.myconfig.services.impermanence.enable then lib.elem "/var/lib/ryoku" (persist spec) && !(lib.elem "/var/lib/ryoku" (persist base)) else true);
