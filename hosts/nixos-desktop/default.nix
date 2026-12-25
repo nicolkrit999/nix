@@ -854,6 +854,7 @@ delib.host {
         resolved.enable = true;
         swaync.enable = true;
         tailscale.enable = true;
+        tailscale.preferredExitNode = "at-vie-wg-001.mullvad.ts.net";
 
         locale = {
           enable = true;

@@ -9,6 +9,7 @@ delib.module {
   name = "services.tailscale";
   options = delib.moduleOptions {
     enable = delib.boolOption false;
+    preferredExitNode = delib.strOption "";
     darwinCaskPresent = lib.mkOption {
       type = lib.types.bool;
       readOnly = true;
@@ -24,10 +25,14 @@ delib.module {
     );
 
   home.ifEnabled =
-    { myconfig, ... }:
+    { cfg, myconfig, ... }:
     let
       currentShell = myconfig.constants.shell;
 
+      fishPreferred = "'${lib.escape [ "\\" "'" ] cfg.preferredExitNode}'";
+      preferredNodeFilter = ''.Peer[] | select((.DNSName | rtrimstr(".")) == ($n | rtrimstr(".")) and .Online and .ExitNodeOption) | .DNSName'';
+
+      # tailscalenodeset: hosts prefer Vienna because Discord was proven to work through it.
       posixHelpers = ''
         # TAILSCALE EXIT-NODE HELPERS
         # Human label for an exit node DNS name: "Germany, Frankfurt (de-fra-wg-103)".
@@ -40,7 +45,16 @@ delib.module {
         }
 
         tailscalenodeset() {
-          local node
+          local preferred node
+          preferred=${lib.escapeShellArg cfg.preferredExitNode}
+          if [ -n "$preferred" ]; then
+            node=$(tailscale status --json | ${lib.getExe pkgs.jq} -r --arg n "$preferred" '${preferredNodeFilter}' | head -n1)
+            if [ -n "$node" ] && tailscale set --exit-node="$node" --exit-node-allow-lan-access=true; then
+              echo "success, exit node connected: $(_tailscalenodelabel "$node")"
+              return 0
+            fi
+          fi
+          echo "falling back to the suggested exit node"
           node=$(tailscale exit-node suggest | grep -oE -m1 'exit-node=[^`[:space:]]+' | sed 's/^exit-node=//')
           if [ -z "$node" ]; then
             echo "failure, no exit node suggested" >&2
@@ -82,6 +96,15 @@ delib.module {
             echo $label
           '';
           tailscalenodeset = ''
+            set -l preferred ${fishPreferred}
+            if test -n "$preferred"
+              set -l found (tailscale status --json | ${lib.getExe pkgs.jq} -r --arg n $preferred '${preferredNodeFilter}' | head -n1)
+              if test -n "$found"; and tailscale set --exit-node=$found --exit-node-allow-lan-access=true
+                echo "success, exit node connected: "(_tailscalenodelabel $found)
+                return 0
+              end
+            end
+            echo "falling back to the suggested exit node"
             set -l node (tailscale exit-node suggest | string match -r -g 'exit-node=([^`\s]+)')
             if test -z "$node"
               echo "failure, no exit node suggested" >&2

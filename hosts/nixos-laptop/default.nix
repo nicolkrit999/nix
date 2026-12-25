@@ -681,6 +681,7 @@ delib.host {
         resolved.enable = true;
         swaync.enable = true;
         tailscale.enable = true;
+        tailscale.preferredExitNode = "at-vie-wg-001.mullvad.ts.net";
 
         # Power management: auto-cpufreq and tlp are mutually exclusive (asserted); thermald is independent
         auto-cpufreq.enable = true;

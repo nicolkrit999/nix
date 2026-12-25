@@ -120,7 +120,7 @@ These modules work on both NixOS and Darwin hosts.
 
 #### Services (`services.`)
 
-* **`services.tailscale`**: A zero-config mesh VPN service that builds secure networks between your devices. Adds the `tailscalenodeset` (pick the suggested exit node with LAN access) and `tailscalenoderemove` shell helpers. On NixOS it also opens the tailscaled UDP port, trusts the tailscale0 interface and sets loose reverse-path filtering (upstream `openFirewall` and `useRoutingFeatures = "client"`). On macOS it runs the nix-darwin tailscaled daemon and asserts that the `tailscale-app` Homebrew cask is not installed alongside it (the host uses the cask instead, and the darwin NAS modules assert that exactly one Tailscale provider is present via the internal read-only `myconfig.services.tailscale.darwinCaskPresent`).
+* **`services.tailscale`**: A zero-config mesh VPN service that builds secure networks between your devices. Adds the `tailscalenodeset` and `tailscalenoderemove` shell helpers. `tailscalenodeset` connects with LAN access to `preferredExitNode` when it is set and online, otherwise to the suggested exit node. On NixOS it also opens the tailscaled UDP port, trusts the tailscale0 interface and sets loose reverse-path filtering (upstream `openFirewall` and `useRoutingFeatures = "client"`). On macOS it runs the nix-darwin tailscaled daemon and asserts that the `tailscale-app` Homebrew cask is not installed alongside it (the host uses the cask instead, and the darwin NAS modules assert that exactly one Tailscale provider is present via the internal read-only `myconfig.services.tailscale.darwinCaskPresent`).
 
 ---
 
