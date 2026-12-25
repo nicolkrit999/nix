@@ -490,11 +490,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    zapfast = {
-      url = "github:crmne/zapfast";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     # qylock SDDM/Quickshell lockscreen themes; source only (our module builds the one chosen theme, see sddm-qylock.nix)
     qylock = {
       url = "github:Darkkal44/qylock";

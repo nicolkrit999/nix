@@ -1,5 +1,4 @@
 { delib
-, inputs
 , lib
 , pkgs
 , config
@@ -13,7 +12,7 @@ delib.module {
     giphyKeySecret = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = "zapfast_giphy_key";
-      description = "Name of the sops-nix secret holding the GIPHY API key for GIF search. Optional: the key is only wired (through programs.zapfast.secretFiles, so it never enters the Nix store) when a secret of this name is declared in the NixOS sops configuration; null disables it.";
+      description = "Name of the sops-nix secret holding the GIPHY API key for GIF search. Optional: the key is only wired (read at activation, so it never enters the Nix store) when a secret of this name is declared in the NixOS sops configuration; null disables it.";
     };
     settings = lib.mkOption {
       type = lib.types.attrsOf lib.types.anything;
@@ -22,7 +21,26 @@ delib.module {
     };
   };
 
-  home.always.imports = [ inputs.zapfast.homeManagerModules.default ];
+  home.always.imports = [
+    ({ config, lib, pkgs, ... }:
+      let
+        dir =
+          if pkgs.stdenv.hostPlatform.isDarwin
+          then "${config.home.homeDirectory}/Library/Application Support/me.paolino.zapfast"
+          else "${config.xdg.configHome}/zapfast";
+        file = lib.escapeShellArg "${dir}/settings.json";
+      in
+      {
+        # A file without a version is migrated as one from older releases, which would replace the declared wallpaper.
+        home.activation.zapfastSettingsSeed = lib.mkIf config.programs.zapfast.enable (
+          lib.hm.dag.entryBetween [ "zapfastMutableSettings" ] [ "writeBoundary" ] ''
+            if [[ ! -v DRY_RUN && ! -e ${file} ]]; then
+              (umask 077; mkdir -p ${lib.escapeShellArg dir}; printf '%s\n' '{"version":1}' > ${file})
+            fi
+          ''
+        );
+      })
+  ];
 
   nixos.ifEnabled = { cfg, myconfig, ... }:
     let
@@ -30,7 +48,32 @@ delib.module {
       declared = lib.attrByPath [ "sops" "secrets" ] { } config;
     in
     lib.mkIf (name != null && declared ? ${name}) {
-      home-manager.users.${myconfig.constants.user}.programs.zapfast.secretFiles.giphy_key = declared.${name}.path;
+      assertions = [{
+        assertion = !(cfg.settings ? giphy_key);
+        message = "programs.zapfast: giphy_key cannot be in both settings and giphyKeySecret.";
+      }];
+
+      home-manager.users.${myconfig.constants.user} = { config, lib, ... }:
+        let
+          file = lib.escapeShellArg "${config.xdg.configHome}/zapfast/settings.json";
+          secret = lib.escapeShellArg declared.${name}.path;
+        in
+        {
+          home.activation.zapfastGiphyKey = lib.hm.dag.entryAfter [ "zapfastMutableSettings" ] ''
+            if [[ -v DRY_RUN ]]; then
+              echo "Would set giphy_key in "${file}
+            elif [[ -r ${secret} ]]; then
+              (
+                tmp=$(mktemp ${file}.XXXXXX)
+                trap 'rm -f -- "$tmp"' EXIT
+                ${lib.getExe pkgs.jq} --rawfile key ${secret} '.giphy_key = ($key | rtrimstr("\n"))' ${file} > "$tmp"
+                mv -- "$tmp" ${file}
+              )
+            else
+              warnEcho "ZapFast: cannot read "${secret}", keeping the current giphy_key"
+            fi
+          '';
+        };
     };
 
   home.ifEnabled = { cfg, myconfig, ... }:
@@ -38,11 +81,9 @@ delib.module {
       inherit (myconfig.constants) theme;
       isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
 
-      zapfastBuilt = inputs.zapfast.packages.${pkgs.stdenv.hostPlatform.system}.default;
-
       # rfd dlopens libdbus-1.so for the xdg-portal file picker; upstream's wrapper omits it (picker silently fails).
       zapfastPackage =
-        let upstream = zapfastBuilt;
+        let upstream = pkgs.zapfast;
         in pkgs.symlinkJoin {
           inherit (upstream) name pname version meta;
           paths = [ upstream ];
@@ -135,7 +176,8 @@ delib.module {
     {
       programs.zapfast = {
         enable = true;
-        package = if isDarwin then zapfastBuilt else zapfastPackage;
+        package = if isDarwin then pkgs.zapfast else zapfastPackage;
+        mutableSettings = true;
         settings = lib.mkMerge [
           (lib.mapAttrs (_: lib.mkDefault) generated)
           cfg.settings
