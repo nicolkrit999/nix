@@ -16,9 +16,9 @@ delib.module {
       }
       {
         pname = "flectar-mail";
-        version = "0.1.0-beta.1";
-        url = "https://github.com/flectar/mail/releases/download/v0.1.0-beta.1/flectar-mail-0.1.0-beta.1-linux-x64.AppImage";
-        hash = "sha256-SCx+sa8u2YYX3Nbhkm/qkdrypp/6XhaeZLCkWQegH48=";
+        version = "0.1.0-beta.2";
+        url = "https://github.com/flectar/mail/releases/download/v0.1.0-beta.2/flectar-mail-0.1.0-beta.2-linux-x64.AppImage";
+        hash = "sha256-4auDJSqvx+Nfb+Hs/GEeK4Jd2VoEDdYwtMMKlO2qHWM=";
         extraPkgs = [ ];
       }
       {
