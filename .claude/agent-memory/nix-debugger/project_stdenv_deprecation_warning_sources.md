@@ -13,5 +13,5 @@ On 2026-12-11 the nixos-desktop toplevel eval had 6 `stdenv.isLinux is deprecate
 **Why:** the orchestrator memory of 2026-11-02 blamed only inputs; the repo-local source was new.
 
 **How to apply:** a new `stdenv.is*` warning is first suspected in repo code (`grep -rn 'stdenv\.is' --include=*.nix`). `--option abort-on-warn true`
-stops at the stylix release-mismatch warning once the first stdenv one is gone ([[stylix-hm-release-mismatch-warning]]), so bisect by copying
+stops at any other earlier warning once the first stdenv one is gone, so bisect by copying
 tracked files to scratchpad, evaluating `path:<copy>` with `--override-input <name> path:<sed-patched copy>`, and counting `grep -c 'stdenv\.is'`.

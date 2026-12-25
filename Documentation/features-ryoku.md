@@ -31,7 +31,7 @@ Ryoku is x86_64-linux only (an assertion fails elsewhere). Its module is importe
 
 **What is forced off so Ryoku owns the session.** hyprland, niri, mango, kde, gnome, cosmic, bluetooth, qt, caelestia, noctalia, walker, vicinae, skwd-wall, fastfetch, starship, swayosd, the waybar variants, auto-cpufreq, tlp, coffee, hypridle, swaync and both SDDM themes. Options a host does not declare are skipped. Mango is not offered at all: the Ryoku NixOS port supports only Hyprland and niri, and the extra session upstream adds (`ryoku-mango`, `ryoku-umbriel` since Ryoku 1.10) is filtered out of the display manager. The stock Hyprland, Hyprland (uwsm) and niri sessions stay available as a rescue.
 
-**Theming.** Stylix runs in a reduced form (`autoEnable = false`): bat, blender, cava, fzf, gdu, gedit, lazygit, tmux, zathura and zen-browser are themed; gtk, hyprland, kde, kitty, starship, swaync and yazi are not (Ryoku styles those itself), and Discord (nixcord) is not themed on any host. The catppuccin constant is forced off.
+**Theming.** Stylix runs in a reduced form (`autoEnable = false`): bat, blender, cava, fzf, gdu, gedit, lazygit, nixcord, tmux, zathura and zen-browser are themed; gtk, hyprland, kde, kitty, starship, swaync and yazi are not (Ryoku styles those itself). The catppuccin constant is forced off.
 
 **Options.**
 
