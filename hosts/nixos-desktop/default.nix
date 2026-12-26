@@ -847,6 +847,10 @@ delib.host {
           consoleMode = "keep";
         };
         localsend.enable = true;
+        openrgb = {
+          enable = true;
+          startupProfile = "default"; # created and saved in the OpenRGB GUI
+        };
         shared-folder = {
           enable = true;
           users = [ myconfig.constants.user ];

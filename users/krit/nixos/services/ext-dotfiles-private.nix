@@ -120,6 +120,21 @@ delib.module {
 
   options = delib.singleEnableOption false;
 
+  # OpenRGB runs as root, so its files are linked at system level, not by home-manager.
+  # "?" keeps the live file when the repo copy is missing.
+  nixos.ifEnabled = { myconfig, ... }:
+    let
+      repo = "/home/${myconfig.constants.user}/dotfiles-private/openrgb/${myconfig.constants.hostname}";
+    in
+    {
+      systemd.tmpfiles.rules = lib.optionals
+        (myconfig.constants.hostname == "nixos-desktop" && (myconfig.services.openrgb.enable or false))
+        [
+          "L+? /var/lib/OpenRGB/profiles/default.json - - - - ${repo}/default.json"
+          "L+? /var/lib/OpenRGB/Configuration.json - - - - ${repo}/Configuration.json"
+        ];
+    };
+
   home.ifEnabled = { myconfig, ... }:
     let
       homeDir = "/home/${myconfig.constants.user}";
