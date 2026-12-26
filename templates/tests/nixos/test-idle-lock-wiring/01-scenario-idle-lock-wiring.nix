@@ -36,7 +36,7 @@ let
       guards = map guardOf ls;
       busyPaths = lib.unique (map (g: if g == null then "none" else builtins.head g) guards);
       conf = h.xdg.configFile."hypr/hypridle.conf".text;
-      lockPkgOk = builtins.any (p: "${p}/bin/universal-lock" == s.general.lock_cmd) h.home.packages;
+      lockPkgOk = builtins.any (p: "${p}/bin/universal-lock hyprlock" == s.general.lock_cmd) h.home.packages;
       cmdAfter = i: let g = guardOf (builtins.elemAt ls i); in if g == null then "" else builtins.elemAt g 1;
     in
     if builtins.length ls != 3 then [ "expected 3 listeners, got ${toString (builtins.length ls)}" ] else
@@ -51,7 +51,7 @@ let
     ++ (lib.optional (!((builtins.elemAt ls 0).timeout < (builtins.elemAt ls 1).timeout)) "dim timeout is not before lock timeout")
     ++ (lib.optional (!((builtins.elemAt ls 1).timeout < (builtins.elemAt ls 2).timeout)) "lock timeout is not before screen-off timeout")
     ++ (lib.optional (s.general.before_sleep_cmd != "loginctl lock-session") "before_sleep_cmd is ${s.general.before_sleep_cmd}")
-    ++ (lib.optional (!lockPkgOk) "lock_cmd ${s.general.lock_cmd} is not a universal-lock package in home.packages")
+    ++ (lib.optional (!lockPkgOk) "lock_cmd ${s.general.lock_cmd} is not `<universal-lock package in home.packages>/bin/universal-lock hyprlock`")
     ++ (map (l: "on-timeout missing from generated hypridle.conf: ${l.on-timeout}") (builtins.filter (l: !(lib.hasInfix (builtins.unsafeDiscardStringContext l.on-timeout) (builtins.unsafeDiscardStringContext conf))) ls));
 
   singleHypridleProblems = cfg:

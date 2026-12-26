@@ -103,7 +103,10 @@ delib.module {
 
         settings = {
           general = {
-            lock_cmd = "${universalLock}/bin/universal-lock";
+            # The unused "hyprlock" argument is needed: hypridle's inhibit_sleep "auto" only delays suspend
+            # until the session is locked if lock_cmd contains that literal (0.1.8, src/core/Hypridle.cpp).
+            # Without it the PC suspends before the lock is up and Hyprland shows its lockdead screen on wake.
+            lock_cmd = "${universalLock}/bin/universal-lock hyprlock";
             before_sleep_cmd = "loginctl lock-session";
             after_sleep_cmd = dpmsOn;
           };

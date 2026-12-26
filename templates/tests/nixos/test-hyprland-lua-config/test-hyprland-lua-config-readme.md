@@ -37,7 +37,7 @@ The legacy-dispatch scan covers the rendered lua, `hypridle.conf`, the waybar co
 | `hypridle-three-listeners`, `hypridle-timeouts-increase` | 3 listeners, strictly increasing timeouts |
 | `hypridle-dpms-lua` | off/on use `hl.dsp.dpms({ action = ... })` incl. `after_sleep_cmd` |
 | `universal-lock-present` | `universal-lock` is in `home.packages` and its derivation carries a non-empty script `text` |
-| `hypridle-lock-cmd` | `lock_cmd` equals the `universal-lock` package binary |
+| `hypridle-lock-cmd` | `lock_cmd` equals the `universal-lock` package binary followed by the `hyprlock` argument |
 | `systemd-no-stop-command` | `systemd.extraCommands` is only the start command |
 | `waybar-service-present`, `waybar-lua-dispatch-upstream` | service exists and its waybar derivation is version 0.16.0 or newer (first release with the Lua IPC workspace dispatch) |
 | `waybar-version-parser-control` | the drv-path version parser reads `0.15.0` and the comparison rejects it |

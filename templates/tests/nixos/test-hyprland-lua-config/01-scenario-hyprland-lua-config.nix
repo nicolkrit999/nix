@@ -122,7 +122,7 @@ let
       "hypridle-three-listeners" = chk (builtins.length listeners == 3) "expected 3 listeners, got ${toString (builtins.length listeners)}";
       "hypridle-timeouts-increase" = chk (increasing timeouts) "timeouts not strictly increasing: ${toString timeouts}";
       "hypridle-dpms-lua" = chk (offListener != null && has ''hl.dsp.dpms({ action = "off" })'' offListener.on-timeout && has ''hl.dsp.dpms({ action = "on" })'' (offListener.on-resume or "") && has ''hl.dsp.dpms({ action = "on" })'' idle.general.after_sleep_cmd) "hypridle dpms off/on lua dispatch missing";
-      "hypridle-lock-cmd" = chk (lockPkg != null && idle.general.lock_cmd == "${lockPkg}/bin/universal-lock") "lock_cmd is ${idle.general.lock_cmd}";
+      "hypridle-lock-cmd" = chk (lockPkg != null && idle.general.lock_cmd == "${lockPkg}/bin/universal-lock hyprlock") "lock_cmd is ${idle.general.lock_cmd}";
       "systemd-no-stop-command" = chk (hm.wayland.windowManager.hyprland.systemd.extraCommands == [ "systemctl --user start hyprland-session.target" ]) "extraCommands: ${builtins.toJSON hm.wayland.windowManager.hyprland.systemd.extraCommands}";
       "waybar-service-present" = chk (waybarSvc != null) "systemd.user.services.waybar-hyprland missing";
       "waybar-lua-dispatch-upstream" = chk (waybarDrvPath != "" && lib.versionAtLeast (drvVersion waybarDrvPath) "0.16.0") "waybar in waybar-hyprland ExecStart is ${drvVersion waybarDrvPath}, older than 0.16.0 (first release with Lua IPC dispatch)";
