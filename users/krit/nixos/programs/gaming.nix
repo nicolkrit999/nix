@@ -149,7 +149,16 @@ delib.module {
           };
           extest.enable = true;
           extraCompatPackages = [ pkgs.proton-ge-bin ];
-          protontricks.enable = true;
+          protontricks = {
+            enable = true;
+            # Upstream has no icon and asks for "wine", which nothing here provides.
+            package = pkgs.protontricks.overrideAttrs (old: {
+              postFixup = (old.postFixup or "") + ''
+                substituteInPlace $out/share/applications/protontricks*.desktop \
+                  --replace-fail Icon=wine Icon=${pkgs.winetricks}/share/icons/hicolor/scalable/apps/winetricks.svg
+              '';
+            });
+          };
         };
         gamemode = {
           enable = true;
