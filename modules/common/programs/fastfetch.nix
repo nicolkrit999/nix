@@ -8,10 +8,13 @@
 let
   isDarwin = moduleSystem == "darwin";
   splash = pkgs.writeShellScript "fastfetch-splash" ''
-    for _ in $(${lib.getExe' pkgs.coreutils "seq"} 30); do
-      ${lib.getExe' pkgs.coreutils "timeout"} 0.5 ${lib.getExe' pkgs.wireplumber "wpctl"} inspect @DEFAULT_AUDIO_SINK@ > /dev/null 2>&1 && break
-      ${lib.getExe' pkgs.coreutils "sleep"} 0.1
-    done
+    # no PipeWire socket means no sink will show up: do not wait for one
+    if [ -S "''${XDG_RUNTIME_DIR:-}/pipewire-0" ]; then
+      for _ in {1..30}; do
+        ${lib.getExe' pkgs.coreutils "timeout"} 0.5 ${lib.getExe' pkgs.wireplumber "wpctl"} inspect @DEFAULT_AUDIO_SINK@ > /dev/null 2>&1 && break
+        ${lib.getExe' pkgs.coreutils "sleep"} 0.1
+      done
+    fi
     exec fastfetch "$@"
   '';
 in
