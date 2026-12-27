@@ -53,6 +53,11 @@
                 __de_total=$((__de_total + 1))
                 for cmd in "$@"; do
                   command -v "''${cmd%% *}" >/dev/null 2>&1 || continue
+                  if [ -n "''${DIRENV_IN_ENVRC:-}" ]; then # running every tool delays each direnv load
+                    __de_ok=$((__de_ok + 1))
+                    printf "  %b✅ %-20s%b %s\n" "$__de_g" "$label" "$__de_n" "installed"
+                    return 0
+                  fi
                   out=$(eval "$cmd" 2>/dev/null </dev/null); rc=$?
                   ver=$(printf '%s\n' "$out" | head -n 3 | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1)
                   if [ -z "$out" ]; then # stdout empty: the version may be on stderr (java -version)
