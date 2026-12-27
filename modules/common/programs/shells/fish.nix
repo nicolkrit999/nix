@@ -57,13 +57,18 @@ delib.module {
           ''
           + lib.optionalString isNixOS ''
             # FIX HYPRLAND SOCKET
-            set -l hypr_dir "/run/user/"(id -u)"/hypr"
-            if test -d "$hypr_dir"
-              set -l socket_path (find "$hypr_dir" -name ".socket.sock" -print -quit)
-              if test -n "$socket_path"
-                set -l real_sig (basename (dirname "$socket_path"))
-                set -gx HYPRLAND_INSTANCE_SIGNATURE "$real_sig"
+            # newest instance wins; builtins only, this runs in every shell
+            set -l newest 0
+            set -l socket_path
+            for s in /run/user/$EUID/hypr/*/.socket.sock
+              set -l mtime (path mtime -- $s)
+              if test $mtime -ge $newest
+                set newest $mtime
+                set socket_path $s
               end
+            end
+            if test -n "$socket_path"
+              set -gx HYPRLAND_INSTANCE_SIGNATURE (path basename (path dirname $socket_path))
             end
 
             # UWSM STARTUP
