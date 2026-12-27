@@ -190,7 +190,7 @@ let
       "${wm}: control-center signal equals the airplane script's RTMIN signal and is unique" = chk (center.signal or null == scriptSignal airplaneSrc && scriptSignal airplaneSrc != null && !(lib.elem center.signal otherSignals)) "signal ${toString (center.signal or "none")}, script ${toString (scriptSignal airplaneSrc)}, others ${toString otherSignals}";
       "${wm}: control-center is a polled json module" = chk (center.return-type or "" == "json" && (center.interval or 0) > 0 && center.format or "" == "{icon}") "return-type ${center.return-type or "none"}, interval ${toString (center.interval or "none")}";
       "${wm}: control-center format-icons cover exactly the states bar_state returns" = chk (icons == sorted (barStates ccSrc) && icons != [ ]) "icons ${toString icons}, states ${toString (barStates ccSrc)}";
-      "${wm}: control-center exec and on-click differ only by action, using this bar's json and css" = chk (ccBin != null && center.on-click or "" == "${ccBin} toggle ${ccArgs wm} --style \"$HOME/.config/waybar-${wm}/control-center.css\"" && center.exec == "${ccBin} status ${ccArgs wm}") "exec ${center.exec or "none"}, on-click ${center.on-click or "none"}";
+      "${wm}: control-center on-click activates the running panel, else starts it with this bar's json and css" = chk (ccBin != null && has "busctl --user call dev.krit.WaybarControlCenter " (center.on-click or "") && lib.hasSuffix "|| ${ccBin} toggle ${ccArgs wm} --style \"$HOME/.config/waybar-${wm}/control-center.css\"" (center.on-click or "") && center.exec == "${ccBin} status ${ccArgs wm}") "exec ${center.exec or "none"}, on-click ${center.on-click or "none"}";
       "${wm}: control-center.json and control-center.css are generated" = chk (cc != { } && ccCss != null && has ".panel" ccCss) "missing panel json/css";
       "${wm}: control-center.css references only defined colors" = chk (ccCss != null && undefinedRefs == [ ] && cssRefs ccCss != [ ]) "undefined: ${toString undefinedRefs}";
       "${wm}: control-center.json has every color the panel asks for" = chk (lib.subtractLists (builtins.attrNames (cc.colors or { })) (panelColors ccSrc) == [ ] && panelColors ccSrc != [ ]) "missing: ${toString (lib.subtractLists (builtins.attrNames (cc.colors or { })) (panelColors ccSrc))}";
@@ -332,7 +332,7 @@ let
       lib.foldl' (a: wm: let b = barsOf c wm; in if b == null then a else a // snippetsOf "${name}/${wm}" b) { } wms)
     variants);
 
-  panelKeys = [ "keyboardState" "keyboardNext" "weather" "weatherOpen" "micState" "micToggle" "bluetoothOpen" "bluetoothToggle" "closeNotifications" "suspend" "reboot" "poweroff" ];
+  panelKeys = [ "keyboardState" "keyboardNext" "weather" "weatherOpen" "micToggle" "bluetoothOpen" "bluetoothToggle" "closeNotifications" "suspend" "reboot" "poweroff" ];
   panelSnippets = lib.foldl' (acc: v: acc // v) { } (lib.mapAttrsToList
     (name: c: lib.listToAttrs (lib.concatMap
       (wm: lib.concatMap (k: let v = (ccOf c wm).${k} or null; in lib.optional (builtins.isString v) { name = "${name}/${wm}/panel.${k}"; value = v; }) panelKeys)

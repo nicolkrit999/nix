@@ -376,6 +376,9 @@ let
       };
       controlCenterArgs = name: "--config \"$HOME/.config/waybar-${name}/control-center.json\"";
 
+      # The panel process stays running: drop it when anything it was started from changes.
+      controlCenterStop = "${pkgs.procps}/bin/pkill -u \"$USER\" -f 'waybar-control-center(-wrapped)? toggle' || true";
+
       # The bar icon and its panel. keyboard = { state; next; layouts; } is the only per-compositor part.
       controlCenterModule = name: {
         format = "{icon}";
@@ -387,7 +390,8 @@ let
           critical = "<span color='${t.fg.crit}'>󱕂</span>";
         };
         exec = "${lib.getExe controlCenter} status ${controlCenterArgs name}";
-        on-click = "${lib.getExe controlCenter} toggle ${controlCenterArgs name} --style \"$HOME/.config/waybar-${name}/control-center.css\"";
+        # Activate the running panel, or start it: a fresh python client alone takes longer than the panel.
+        on-click = "${pkgs.systemd}/bin/busctl --user call dev.krit.WaybarControlCenter /dev/krit/WaybarControlCenter org.freedesktop.Application Activate 'a{sv}' 0 2>/dev/null || ${lib.getExe controlCenter} toggle ${controlCenterArgs name} --style \"$HOME/.config/waybar-${name}/control-center.css\"";
         signal = 9;
         interval = 5;
       };
@@ -422,7 +426,6 @@ let
         layouts = lib.filterAttrs (n: _: lib.hasPrefix "format-" n) keyboard.layouts;
         weather = "${lib.getExe pkgs.curl} -sf --max-time 10 'wttr.in/${weather}?format=%c%t' | sed 's/ //'";
         weatherOpen = "${pkgs.xdg-utils}/bin/xdg-open 'https://wttr.in/${weather}'";
-        micState = ''if wpctl inspect @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1 && ! wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED; then echo live; else echo muted; fi'';
         micToggle = "wpctl inspect @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1 && wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
         airplane = if myconfig.services.airplane.enable then "${myconfig.services.airplane.package}/bin/airplane" else null;
         bluetoothOpen = if myconfig.bluetooth.enable then "blueman-manager" else null;
@@ -590,6 +593,7 @@ let
 
           xdg.configFile."${dir}/config" = lib.mkIf enable {
             text = builtins.toJSON config;
+            onChange = controlCenterStop;
           };
           xdg.configFile."${dir}/style.css" = lib.mkIf enable {
             text = "${t.cssVariables}\n${builtins.readFile ./common-head.css}${css}${builtins.readFile ./common-tail.css}\n";
@@ -597,9 +601,11 @@ let
 
           xdg.configFile."${dir}/control-center.json" = lib.mkIf enable {
             text = builtins.toJSON (controlCenterConfig (if builtins.isList config then builtins.head config else config) keyboard);
+            onChange = controlCenterStop;
           };
           xdg.configFile."${dir}/control-center.css" = lib.mkIf enable {
             text = "${t.cssVariables}\n${builtins.readFile ./control-center.css}";
+            onChange = controlCenterStop;
           };
 
           systemd.user.services.${dir} = lib.mkIf enable {

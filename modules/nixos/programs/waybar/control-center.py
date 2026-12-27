@@ -1,5 +1,7 @@
 """Waybar control center: `status` feeds the bar icon, `toggle` opens or closes the panel.
 
+The first `toggle` stays resident; the bar then only activates it over D-Bus (same effect, no startup cost).
+
 See Documentation/features.md. Test hooks: CC_POWER_SUPPLY_DIR (fake sysfs),
 CC_GEOMETRY_DUMP (write the laid-out widget rectangles as JSON), CC_RENDER (with it, also save
 the panel alone as a PNG, so checking the design never captures the screen).
@@ -336,18 +338,25 @@ def panel(cfg, css_path):
             self.had_focus = False
             self.armed = None
             self.tiles = {}
+            self.timer = self.pending = 0
 
-        def do_activate(self):
-            # A second `toggle` activates the running instance: close it.
-            if self.windows:
-                self.quit()
-                return
-            display = Gdk.Display.get_default()
+        def do_startup(self):
+            Gtk.Application.do_startup(self)
+            # Stay running with no window, so the next click opens at once.
+            self.hold()
             provider = Gtk.CssProvider()
             provider.load_from_path(css_path)
             # Above the user's gtk.css, so the desktop theme cannot resize the tiles.
-            Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 100)
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
+                                                      Gtk.STYLE_PROVIDER_PRIORITY_USER + 100)
 
+        def do_activate(self):
+            # A second activation closes the panel.
+            if self.windows:
+                self.dismiss()
+                return
+            self.host, self.had_focus, self.tiles = None, False, {}
+            display = Gdk.Display.get_default()
             # Only one of the two panels at a time.
             if cfg.get("closeNotifications"):
                 spawn(cfg["closeNotifications"])
@@ -358,7 +367,21 @@ def panel(cfg, css_path):
                 self.windows.append(self.catcher(monitors.get_item(i)))
             for window in self.windows:
                 window.present()
-            GLib.timeout_add(150, self.place, None)
+            if monitors.get_n_items() == 1:
+                self.place(self.windows[0])
+            else:
+                # Wait for the pointer to say which monitor it is on.
+                self.pending = GLib.timeout_add(150, self.place, None)
+
+        def dismiss(self):
+            self.disarm()
+            for source in (self.timer, self.pending):
+                if source:
+                    GLib.source_remove(source)
+            self.timer = self.pending = 0
+            windows, self.windows = self.windows, []
+            for window in windows:
+                window.destroy()
 
         def catcher(self, monitor):
             window = Gtk.ApplicationWindow(application=self)
@@ -389,6 +412,8 @@ def panel(cfg, css_path):
             return window
 
         def place(self, window):
+            if window is None:
+                self.pending = 0
             if self.host is None and self.windows:
                 self.host = window or self.windows[0]
                 self.box.set_halign(Gtk.Align.END)
@@ -398,7 +423,7 @@ def panel(cfg, css_path):
                 self.host.get_child().add_overlay(self.box)
                 Shell.set_keyboard_mode(self.host, Shell.KeyboardMode.EXCLUSIVE)
                 self.refresh()
-                GLib.timeout_add_seconds(1, self.refresh)
+                self.timer = GLib.timeout_add_seconds(1, self.refresh)
                 if os.environ.get("CC_GEOMETRY_DUMP"):
                     GLib.timeout_add(1500, self.dump, os.environ["CC_GEOMETRY_DUMP"])
             return GLib.SOURCE_REMOVE
@@ -406,11 +431,11 @@ def panel(cfg, css_path):
         def outside(self, gesture, _n, x, y, window):
             target = window.pick(x, y, Gtk.PickFlags.DEFAULT)
             if target is None or not (target is self.box or target.is_ancestor(self.box)):
-                self.quit()
+                self.dismiss()
 
         def key(self, _controller, keyval, _code, _state):
             if keyval == Gdk.KEY_Escape:
-                self.quit()
+                self.dismiss()
                 return True
             return False
 
@@ -423,7 +448,7 @@ def panel(cfg, css_path):
             if active:
                 self.had_focus = True
             elif self.had_focus:
-                self.quit()
+                self.dismiss()
             return GLib.SOURCE_REMOVE
 
         def build(self):
@@ -591,7 +616,7 @@ def panel(cfg, css_path):
 
         def leave(self, cmd):
             spawn(cmd)
-            self.quit()
+            self.dismiss()
 
         def next_layout(self):
             spawn(cfg["keyboardNext"])
@@ -615,7 +640,7 @@ def panel(cfg, css_path):
             if self.tiles["weather"][1].get_label() in ("…", "Unavailable"):
                 self.later(lambda: output(cfg["weather"], timeout=12),
                            self.show_weather)
-            self.later(lambda: (output(cfg["micState"]), self.read_mic()), self.show_mic)
+            self.later(self.read_mic, self.show_mic)
             self.later(self.read_bluetooth, self.show_bluetooth)
             if "airplane" in self.tiles:
                 self.later(lambda: airplane_status(cfg), self.show_airplane)
@@ -624,8 +649,9 @@ def panel(cfg, css_path):
             return GLib.SOURCE_CONTINUE
 
         def read_mic(self):
-            return mic_tip(output("wpctl inspect @DEFAULT_AUDIO_SOURCE@"),
-                           output("wpctl get-volume @DEFAULT_AUDIO_SOURCE@"))
+            volume = output("wpctl get-volume @DEFAULT_AUDIO_SOURCE@")
+            live = bool(volume) and "MUTED" not in volume
+            return live, mic_tip(output("wpctl inspect @DEFAULT_AUDIO_SOURCE@"), volume)
 
         def read_bluetooth(self):
             show = output("bluetoothctl show")
@@ -648,9 +674,9 @@ def panel(cfg, css_path):
             self.find("weather").set_tooltip_text("\n".join(filter(None, [text, "Click to open wttr.in in the browser"])))
 
         def show_mic(self, result):
-            state, tip = result
+            live, tip = result
             self.find("mic").set_tooltip_text(tip)
-            if state == "live":
+            if live:
                 self.show_tile("mic", "\U000f036c", "base0B", "Live")
             else:
                 self.show_tile("mic", "\U000f036d", "base08", "Muted")

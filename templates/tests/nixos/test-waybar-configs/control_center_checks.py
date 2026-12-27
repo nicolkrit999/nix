@@ -366,7 +366,7 @@ def open_panel(**cfg):
     with patch.dict(sys.modules, {"gi": fake_gi, "gi.repository": repo}), patch("ctypes.CDLL"):
         cc.panel({"colors": {}, "top": 1, "right": 2, **cfg}, "unused.css")
     app = App.instances[-1]
-    app.build, app.quit = MagicMock(), MagicMock()
+    app.build, app.dismiss = MagicMock(), MagicMock()
     repo.Gdk.Display.get_default.return_value.get_monitors.return_value.get_n_items.return_value = 0
     with patch("subprocess.Popen") as popen:
         app.do_activate()
@@ -375,12 +375,22 @@ def open_panel(**cfg):
 
 
 check("opening closes the notification panel", open_panel(closeNotifications="close-cmd")[1], ["close-cmd"])
+def read_mic(volume):
+    app, _ = open_panel()
+    with patch.object(cc, "output", lambda cmd: volume if "get-volume" in cmd else ""):
+        return app.read_mic()[0]
+
+
+for label, volume, live in (("unmuted source is live", "Volume: 0.45", True),
+                            ("muted source is not", "Volume: 0.45 [MUTED]", False),
+                            ("no source is not", "", False)):
+    check(f"read_mic: {label}", read_mic(volume), live)
 check("closeNotifications null spawns nothing on open", open_panel(closeNotifications=None)[1], [])
 app, _ = open_panel(closeNotifications="close-cmd")
 app.windows = [MagicMock()]
 with patch("subprocess.Popen") as popen:
     app.do_activate()
-check("a second toggle quits without spawning", (app.quit.call_count, popen.call_count), (1, 0))
+check("a second toggle closes without spawning", (app.dismiss.call_count, popen.call_count), (1, 0))
 
 
 def built(**cfg):
@@ -398,7 +408,7 @@ def built(**cfg):
         app.tiles[name] = (MagicMock(), MagicMock())
 
     app.control_tile, app.power_button = control, power
-    app.info_tile, app.battery_tile, app.find, app.quit = MagicMock(), MagicMock(), MagicMock(), MagicMock()
+    app.info_tile, app.battery_tile, app.find, app.dismiss = MagicMock(), MagicMock(), MagicMock(), MagicMock()
     with patch.dict(os.environ, {"CC_POWER_SUPPLY_DIR": str(supply())}):
         app.build()
     return app, buttons, actions
@@ -418,16 +428,16 @@ if added:
     check("the gesture is on the secondary button", gesture.kw, {"button": repo.Gdk.BUTTON_SECONDARY})
     handler = gesture.connect.call_args.args[1]
     check("right click runs bluetoothToggle", spawned(lambda: handler(gesture, 1, 0, 0)), ["toggle-cmd"])
-    check("right click keeps the panel open", app.quit.call_count, 0)
-check("left click opens the manager", (spawned(actions["bluetooth"]), app.quit.call_count), (["open-cmd"], 1))
+    check("right click keeps the panel open", app.dismiss.call_count, 0)
+check("left click opens the manager", (spawned(actions["bluetooth"]), app.dismiss.call_count), (["open-cmd"], 1))
 _, buttons, _ = built(bluetoothToggle=None, bluetoothOpen=None)
 check("bluetoothToggle null adds no gesture", buttons["bluetooth"].add_controller.call_count, 0)
 
 POWER = {"suspend": "suspend-cmd", "reboot": "reboot-cmd", "poweroff": "poweroff-cmd"}
 for name, cmd in POWER.items():
     app, _, actions = built(**POWER)
-    check(f"{name}: first click only arms", (spawned(actions[name]), app.quit.call_count), ([], 0))
-    check(f"{name}: second click runs it and closes", (spawned(actions[name]), app.quit.call_count), ([cmd], 1))
+    check(f"{name}: first click only arms", (spawned(actions[name]), app.dismiss.call_count), ([], 0))
+    check(f"{name}: second click runs it and closes", (spawned(actions[name]), app.dismiss.call_count), ([cmd], 1))
 app, _, actions = built(**POWER)
 spawned(actions["suspend"])
 check("arming another power button does not run suspend", spawned(actions["reboot"]), [])

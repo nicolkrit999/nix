@@ -165,11 +165,7 @@ STUB
   expect "niri keyboardState reads the current layout" "German" "$(run_panel fixture-full/niri/panel.keyboardState)"
   expect "mango keyboardState reads the current layout" "French" "$(run_panel fixture-full/mango/panel.keyboardState)"
   for wm in hyprland mango niri; do
-    k="fixture-full/$wm/panel.micState"
-    expect "[$wm] micState: unmuted source is live" live "$(run_panel "$k")"
-    expect "[$wm] micState: muted source is muted" muted "$(run_panel "$k" 0 ' [MUTED]')"
-    expect "[$wm] micState: no source is muted" muted "$(run_panel "$k" 1)"
-    : >"$WORK/wpctl.calls"
+        : >"$WORK/wpctl.calls"
     run_panel "fixture-full/$wm/panel.micToggle" >/dev/null
     expect "[$wm] micToggle toggles the default source" "set-mute @DEFAULT_AUDIO_SOURCE@ toggle" "$(cat "$WORK/wpctl.calls")"
   done
