@@ -85,7 +85,7 @@ delib.module {
         '';
       };
 
-      dpms = state: "if pgrep -x Hyprland > /dev/null; then hyprctl dispatch 'hl.dsp.dpms({ action = \"${state}\" })'; elif pgrep -x niri > /dev/null; then niri msg action power-${state}-monitors; elif pgrep -x mango > /dev/null; then ${lib.getExe mangoDpms} ${state}; fi";
+      dpms = state: "if pgrep -x '[.]?Hyprland(-wrapp)?' > /dev/null; then hyprctl dispatch 'hl.dsp.dpms({ action = \"${state}\" })'; elif pgrep -x niri > /dev/null; then niri msg action power-${state}-monitors; elif pgrep -x mango > /dev/null; then ${lib.getExe mangoDpms} ${state}; fi";
       dpmsOff = dpms "off";
       dpmsOn = dpms "on";
     in
