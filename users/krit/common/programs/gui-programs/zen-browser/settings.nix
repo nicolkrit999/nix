@@ -54,7 +54,6 @@ delib.module {
               "back-button"
               "forward-button"
               "stop-reload-button"
-              "customizableui-special-spring1"
               "vertical-spacer"
               "urlbar-container"
               "customizableui-special-spring2"
@@ -64,9 +63,17 @@ delib.module {
               "unified-extensions-button"
               "78272b6fa58f4a1abaac99321d503a20_proton_me-browser-action"
               "addon_simplelogin-browser-action"
+              "reset-pbm-toolbar-button"
+              "_d7742d87-e61d-4b78-b8a1-b469842139fa_-browser-action"
             ];
             toolbar-menubar = [ "menubar-items" ];
-            TabsToolbar = [ "tabbrowser-tabs" ];
+            TabsToolbar = [
+              "tabbrowser-tabs"
+              "customizableui-special-spring1"
+              "zen-media-controls-toolbar"
+              "ai-window-toggle"
+              "smartwindow-group-tabs-button"
+            ];
             vertical-tabs = [ ];
             PersonalToolbar = [ "import-button" "personal-bookmarks" ];
             zen-sidebar-top-buttons = [ "zen-toggle-compact-mode" ];
@@ -76,7 +83,7 @@ delib.module {
               "zen-create-new-button"
             ];
           };
-          currentVersion = 23;
+          currentVersion = 28;
         };
       };
     };
