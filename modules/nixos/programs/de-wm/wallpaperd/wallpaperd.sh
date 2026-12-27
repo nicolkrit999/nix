@@ -107,7 +107,7 @@ start_output() {
   local o=$1 kind=$2 path=$3
   case $kind in
     video)
-      mpvpaper -o "loop mute=yes panscan=1.0${WALLPAPERD_MPV_EXTRA:+ $WALLPAPERD_MPV_EXTRA}" "$o" "$path" 9>&- &
+      mpvpaper -o "loop mute=yes panscan=1.0 autoload-files=no${WALLPAPERD_MPV_EXTRA:+ $WALLPAPERD_MPV_EXTRA}" "$o" "$path" 9>&- &
       mpv_pid[$o]=$!
       ;;
     image)

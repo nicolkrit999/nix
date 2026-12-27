@@ -37,10 +37,11 @@ export WALLPAPERD_MPV_EXTRA=
 STUBS="$WORK/bin"
 mkdir -p "$STUBS"
 
+export MPV_BASE="loop mute=yes panscan=1.0 autoload-files=no"
 cat >"$STUBS/mpvpaper" <<'STUB'
 #!/usr/bin/env bash
 badargs() { echo "bad-args mpvpaper $*" >>"$WPD_S/log"; exit 1; }
-[[ $# -eq 4 && $1 == -o && $2 == "${WPD_EXPECT_OPTS-loop mute=yes panscan=1.0}" ]] || badargs "$@"
+[[ $# -eq 4 && $1 == -o && $2 == "${WPD_EXPECT_OPTS-$MPV_BASE}" ]] || badargs "$@"
 out=$3
 echo "mpv-opts $out $2" >>"$WPD_S/log"
 if [[ -e /proc/$$/fd/9 ]]; then echo "fd9-leak mpvpaper $out" >>"$WPD_S/log"; fi
@@ -386,9 +387,9 @@ mpv_extra_case() {
 
 echo ""
 echo -e "${BOLD}--- WALLPAPERD_MPV_EXTRA ---${NC}"
-mpv_extra_case unset "loop mute=yes panscan=1.0 msg-level=all=warn hwdec=vaapi" -u WALLPAPERD_MPV_EXTRA
-mpv_extra_case custom "loop mute=yes panscan=1.0 hwdec=no" WALLPAPERD_MPV_EXTRA=hwdec=no
-mpv_extra_case empty "loop mute=yes panscan=1.0" WALLPAPERD_MPV_EXTRA=
+mpv_extra_case unset "$MPV_BASE msg-level=all=warn hwdec=vaapi" -u WALLPAPERD_MPV_EXTRA
+mpv_extra_case custom "$MPV_BASE hwdec=no" WALLPAPERD_MPV_EXTRA=hwdec=no
+mpv_extra_case empty "$MPV_BASE" WALLPAPERD_MPV_EXTRA=
 
 # mango reads each config value with sscanf("%255[^\n]") (src/config/load.c) and
 # silently drops the rest, so an exec_once longer than 255 chars is spawned cut.
