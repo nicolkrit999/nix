@@ -18,6 +18,7 @@ delib.module {
     {
       programs.zsh.enable = currentShell == "zsh";
       programs.fish.enable = currentShell == "fish";
+      programs.fish.useBabelfish = true;
 
       environment.systemPackages = [ shellPkg ];
 
