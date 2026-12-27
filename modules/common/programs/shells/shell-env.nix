@@ -22,7 +22,7 @@ delib.module {
       programs.zsh.initContent = lib.mkIf (currentShell == "zsh") posixJavaHome;
       programs.fish.interactiveShellInit = lib.mkIf (currentShell == "fish") ''
         if command -v java >/dev/null 2>&1
-          set -gx JAVA_HOME (dirname (dirname (readlink -f (command -v java))))
+          set -gx JAVA_HOME (path dirname (path dirname (path resolve (command -v java))))
         end
       '';
     };
