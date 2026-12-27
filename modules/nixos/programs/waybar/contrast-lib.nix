@@ -533,7 +533,8 @@ let
           return-type = "json";
           exec = ''
             # first connected device of a type; docker's "connected (externally)" links do not count
-            device() { nmcli -t -f DEVICE,TYPE,STATE dev 2>/dev/null | sed -n "s/^\([^:]*\):$1:connected$/\1/p" | head -n1; }
+            devices=$(nmcli -t -f DEVICE,TYPE,STATE dev 2>/dev/null)
+            device() { printf '%s\n' "$devices" | sed -n "s/^\([^:]*\):$1:connected$/\1/p" | head -n1; }
             details() {
               nmcli -t -f GENERAL.CONNECTION,CAPABILITIES.SPEED,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS dev show "$1" 2>/dev/null \
                 | ${jq} -Rrn --arg dev "$1" --arg link "$2" '
@@ -548,15 +549,19 @@ let
                         row("DNS"; get("IP4.DNS")),
                         "Click to edit connections" ] | join("\n")'
             }
-            wifi_info=$(nmcli -t -f active,ssid dev wifi list --rescan no 2>/dev/null \
-              | sed -n 's/^yes://p')
-            if [ -n "$wifi_info" ]; then
+            # signal:freq:ssid of the active network; the ssid is last because it may contain colons
+            active=$(nmcli -t -f active,signal,freq,ssid dev wifi list --rescan no 2>/dev/null \
+              | sed -n 's/^yes://p' | head -n1)
+            signal=''${active%%:*}
+            rest=''${active#*:}
+            freq=''${rest%%:*}
+            ssid=''${rest#*:}
+            if [ -n "$ssid" ]; then
               text="<span color='${t.accent c.base0C}'>󰤨</span>"
-              radio=$(nmcli -t -f active,signal,freq dev wifi list --rescan no 2>/dev/null \
-                | sed -n 's/^yes:\([0-9]*\):\(.*\)$/signal \1% · \2/p' | head -n1)
+              radio="signal $signal% · $freq"
               tip=$(details "$(device wifi)" "$radio")
               # a renamed connection would otherwise hide the network name
-              ssid=$(printf '%s\n' "$wifi_info" | head -n1 | sed 's/\\\(.\)/\1/g')
+              ssid=$(printf '%s\n' "$ssid" | sed 's/\\\(.\)/\1/g')
               [ "$(printf '%s\n' "$tip" | head -n1)" = "$ssid" ] || tip=$(printf 'Network %s\n%s' "$ssid" "$tip")
             elif [ -n "$(device ethernet)" ]; then
               text="<span color='${t.accent c.base0C}'>󰈀</span>"

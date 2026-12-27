@@ -34,8 +34,7 @@ def stub(name, body):
 
 stub("nmcli", r'''case "$*" in
 "-t -f DEVICE,TYPE,STATE dev") cat "$NM/devices" ;;
-"-t -f active,ssid dev wifi list --rescan no") cat "$NM/ssid" ;;
-"-t -f active,signal,freq dev wifi list --rescan no") cat "$NM/radio" ;;
+"-t -f active,signal,freq,ssid dev wifi list --rescan no") cat "$NM/list" ;;
 "-t -f GENERAL.CONNECTION,CAPABILITIES.SPEED,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS dev show "*) cat "$NM/show-${!#}" ;;
 *) echo "unexpected nmcli $*" >&2; exit 64 ;;
 esac''')
@@ -132,11 +131,10 @@ check("wifi exec corpus is one script shared by at least 3 bars", (count >= 3, l
 WIFI, WIRED, OFF = "\U000f0928", "\U000f0200", "\U000f092d"
 
 
-def wifi(devices="", ssid="", radio="", **show):
+def wifi(devices="", networks="", **show):
     root = Path(tempfile.mkdtemp(dir=work))
     (root / "devices").write_text(devices)
-    (root / "ssid").write_text(ssid)
-    (root / "radio").write_text(radio)
+    (root / "list").write_text(networks)
     for dev, body in show.items():
         (root / f"show-{dev}").write_text(body)
     out = run(execs[0], NM=str(root))
@@ -156,13 +154,13 @@ BARE = "GENERAL.CONNECTION:Wired 1\nCAPABILITIES.SPEED:unknown\nIP4.GATEWAY:\nIP
 # nmcli -t escapes ':' and '\' in lists (the ssid) but not in `dev show` (the connection name)
 WLAN = "IP4.ADDRESS[1]:192.0.2.9/24\nIP4.GATEWAY:192.0.2.1\nIP4.DNS[1]:192.0.2.53\n"
 WLAN_TIP = f"wlan9 · signal 70% · 5180 MHz\nIP 192.0.2.9/24\nGateway 192.0.2.1\nDNS 192.0.2.53\n{HINT}"
-SSID, RADIO = "no:Other\nyes:A&B\\:5\\\\G\n", "no:12:2412 MHz\nyes:70:5180 MHz\n"
+NETWORKS = "no:12:2412 MHz:Other\nyes:70:5180 MHz:A&B\\:5\\\\G\n"
 if execs:
     icon, label, tip = wifi(f"{DOCKER}wlan9:wifi:connected\neth9:ethernet:connected\n",
-                            SSID, RADIO, wlan9="GENERAL.CONNECTION:A&B:5\\G\n" + WLAN, eth9=ETH)
+                            NETWORKS, wlan9="GENERAL.CONNECTION:A&B:5\\G\n" + WLAN, eth9=ETH)
     check("wifi wins over ethernet, bar text is the icon alone", (icon, label), (WIFI, ""))
     check("wifi tooltip: connection, device, signal and frequency, addresses", tip, f"A&amp;B:5\\G\n{WLAN_TIP}")
-    _, _, tip = wifi("wlan9:wifi:connected\n", SSID, RADIO, wlan9="GENERAL.CONNECTION:Home\n" + WLAN)
+    _, _, tip = wifi("wlan9:wifi:connected\n", NETWORKS, wlan9="GENERAL.CONNECTION:Home\n" + WLAN)
     check("wifi tooltip names the network when the connection was renamed", tip,
           f"Network A&amp;B:5\\G\nHome\n{WLAN_TIP}")
     icon, label, tip = wifi(f"{DOCKER}eth9:ethernet:connected\n", eth9=ETH)
@@ -171,7 +169,7 @@ if execs:
           f"Wired 1\neth9 · 1000 Mb/s\nIP 192.0.2.2/24\nGateway 192.0.2.1\nDNS 192.0.2.53, 192.0.2.54\n{HINT}")
     icon, label, tip = wifi("eth9:ethernet:connected\n", eth9=BARE)
     check("ethernet tooltip drops unknown speed and empty rows", tip, f"Wired 1\neth9\n{HINT}")
-    icon, label, tip = wifi(f"{DOCKER}eth9:ethernet:unavailable\n", "no:Other\n")
+    icon, label, tip = wifi(f"{DOCKER}eth9:ethernet:unavailable\n", "no:12:2412 MHz:Other\n")
     check("only an externally connected link is offline, icon alone", (icon, label, tip),
           (OFF, "", f"Not connected. {HINT}"))
 
