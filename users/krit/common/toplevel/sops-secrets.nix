@@ -159,7 +159,7 @@ delib.module {
         {
           programs.fish.interactiveShellInit = lib.mkBefore ''
             if test -r ${config.sops.secrets.hevy_api_key.path}
-              set -gx HEVY_API_KEY (cat ${config.sops.secrets.hevy_api_key.path})
+              read -gx HEVY_API_KEY < ${config.sops.secrets.hevy_api_key.path}
             end
           '';
         })
