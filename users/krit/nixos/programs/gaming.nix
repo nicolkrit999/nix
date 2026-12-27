@@ -33,17 +33,29 @@ delib.module {
       user = myconfig.constants.user;
       userCfg = config.users.users.${user};
       script = pkgs.writeShellScript "steam-games-subvolume" ''
-        export PATH=${lib.makeBinPath [ pkgs.btrfs-progs pkgs.coreutils pkgs.procps pkgs.util-linux ]}
+        export PATH=${lib.makeBinPath [ pkgs.btrfs-progs pkgs.coreutils pkgs.findutils pkgs.procps ]}
         home=${lib.escapeShellArg userCfg.home}
         user=${lib.escapeShellArg user}
-        group=${lib.escapeShellArg userCfg.group}
         steam="$home/.local/share/Steam"
         target="$steam/steamapps/common"
         old="$target.migrating-old"
+        new="$target.migrating-new"
 
         log() { echo "steam-games-subvolume: $*"; }
 
         is_subvol() { [ "$(stat -f -c %T "$1")" = btrfs ] && [ "$(stat -c %i "$1")" = 256 ]; }
+
+        steam_running() { pgrep -x steam >/dev/null || pgrep -x steamwebhelper >/dev/null; }
+
+        # rm works on a subvolume without user_subvol_rm_allowed; "btrfs subvolume delete" does not.
+        remove() { chmod -R u+rwX "$1" 2>/dev/null; rm -rf "$1"; }
+
+        for p in "$home" "$home/.local" "$home/.local/share" "$steam" "$steam/steamapps" "$target" "$old" "$new"; do
+          if [ -L "$p" ]; then
+            log "$p is a symlink, refusing to touch anything"
+            exit 0
+          fi
+        done
 
         if [ ! -d "$home" ]; then
           log "home $home missing, skipping"
@@ -54,8 +66,8 @@ delib.module {
           exit 0
         fi
 
-        if pgrep -x steam >/dev/null || pgrep -x steamwebhelper >/dev/null; then
-          if [ -e "$old" ] || { [ -d "$target" ] && ! is_subvol "$target"; }; then
+        if steam_running; then
+          if [ -e "$old" ] || [ -e "$new" ] || { [ -d "$target" ] && ! is_subvol "$target"; }; then
             log "Steam is running, cannot migrate $target now; will retry on next run"
             exit 0
           fi
@@ -64,14 +76,20 @@ delib.module {
         if [ -d "$old" ]; then
           if [ ! -e "$target" ]; then
             log "restoring $old from an interrupted migration"
-            mv "$old" "$target"
+            mv -T "$old" "$target" || { log "cannot restore $old"; exit 0; }
           elif is_subvol "$target"; then
+            # target only becomes a subvolume once it holds a complete copy
             log "removing leftover $old (migration already done)"
-            rm -rf "$old"
+            remove "$old" || log "cannot fully remove $old, remove it manually"
           else
             log "both $target (plain dir) and $old exist, refusing to touch anything"
             exit 0
           fi
+        fi
+
+        if [ -e "$new" ]; then
+          log "removing incomplete copy $new"
+          remove "$new" || { log "cannot remove $new, remove it manually"; exit 0; }
         fi
 
         if [ -d "$target" ] && is_subvol "$target"; then
@@ -79,33 +97,44 @@ delib.module {
         fi
 
         if [ -d "$target" ]; then
+          if ! foreign=$(find "$target" ! -user "$user" -print -quit) || [ -n "$foreign" ]; then
+            log "$target holds files not owned by $user or unreadable ($foreign), not migrating"
+            exit 0
+          fi
           log "migrating existing $target into a subvolume"
-          mv "$target" "$old"
-          if ! btrfs subvolume create "$target"; then
-            log "subvolume creation failed, restoring"
-            mv "$old" "$target"
+          if ! btrfs subvolume create "$new"; then
+            log "subvolume creation failed, $target left as it was"
             exit 0
           fi
-          if ! cp -a --reflink=always "$old"/. "$target"/; then
-            log "reflink copy failed, restoring original data"
-            btrfs subvolume delete "$target"
-            mv "$old" "$target"
+          if ! cp -a --reflink=always "$target"/. "$new"/; then
+            log "reflink copy failed, $target left as it was"
+            remove "$new"
             exit 0
           fi
-          chown "$user:$group" "$target"
-          rm -rf "$old"
+          if steam_running; then
+            log "Steam started during the copy, will retry on next run"
+            remove "$new"
+            exit 0
+          fi
+          if ! mv -T "$target" "$old"; then
+            log "cannot move $target aside, left as it was"
+            remove "$new"
+            exit 0
+          fi
+          if ! mv -T "$new" "$target"; then
+            log "cannot move the new subvolume into place, restoring"
+            mv -T "$old" "$target"
+            exit 0
+          fi
+          remove "$old" || log "cannot fully remove $old, remove it manually"
           log "migration done"
           exit 0
         fi
 
-        for d in "$home/.local" "$home/.local/share" "$steam" "$steam/steamapps"; do
-          if [ ! -d "$d" ]; then
-            mkdir "$d"
-            chown "$user:$group" "$d"
-          fi
-        done
-        btrfs subvolume create "$target"
-        chown "$user:$group" "$target"
+        if ! mkdir -p "$steam/steamapps" || ! btrfs subvolume create "$target"; then
+          log "cannot create $target"
+          exit 0
+        fi
         log "created $target"
       '';
     in
@@ -118,6 +147,9 @@ delib.module {
           Type = "oneshot";
           RemainAfterExit = false;
           ExecStart = script;
+          User = user;
+          Group = userCfg.group;
+          NoNewPrivileges = true;
         };
       };
 
