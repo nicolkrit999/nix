@@ -19,6 +19,7 @@ delib.module {
       windowRules = listOfOption attrs [ ];
       extraBinds = listOfOption attrs [ ];
       noHardwareCursors = boolOption false;
+      touchpadClickfingerBehavior = boolOption false; # two-finger click = right click
       terminalOpacity = floatOption 1.0; # Terminal window opacity (1.0 = no rule)
     };
 
@@ -316,6 +317,7 @@ delib.module {
               kb_variant = myconfig.constants.keyboardVariant;
               kb_options = myconfig.constants.keyboardOptions;
               touchpad.natural_scroll = false;
+              touchpad.clickfinger_behavior = lib.mkDefault cfg.touchpadClickfingerBehavior;
             };
 
             cursor.no_hardware_cursors = cfg.noHardwareCursors;

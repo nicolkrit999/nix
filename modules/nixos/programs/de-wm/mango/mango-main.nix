@@ -15,6 +15,7 @@ delib.module {
       # window_rule_once re-arms on every config reload (option_defs.c:1312-1317)
       windowRulesOnce = listOfOption str [ ];
       defaultLayout = strOption "scroller";
+      touchpadClickfingerBehavior = lib.mkOption { type = lib.types.nullOr lib.types.bool; default = null; description = "Touchpad clicks by finger count (two = right); false = button areas; null = mango's default (button areas)."; };
       monitorLayouts = attrsOption { };
     };
 
@@ -243,6 +244,9 @@ delib.module {
             ++ wallpaperExecs
             ++ cfg.execOnce
           );
+        } // lib.optionalAttrs (cfg.touchpadClickfingerBehavior != null) {
+          # libinput click method: 1 = button areas, 2 = clickfinger
+          trackpad_click_method = if cfg.touchpadClickfingerBehavior then 2 else 1;
         };
 
         autostart_sh = ''

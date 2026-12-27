@@ -85,6 +85,7 @@ delib.module {
     with delib;
     moduleOptions {
       pinnedApps = listOfOption str [ ];
+      touchpadClickfingerBehavior = lib.mkOption { type = lib.types.nullOr lib.types.bool; default = null; description = "Touchpad clicks by finger count (two = right); false = button areas; null = GNOME's default (finger count)."; };
       extraBinds = listOfOption attrs [ ];
       monitors = listOfOption
         (submodule {
@@ -239,6 +240,10 @@ delib.module {
 
         "org/gnome/desktop/wm/preferences" = {
           button-layout = "appmenu:minimize,maximize,close";
+        };
+
+        "org/gnome/desktop/peripherals/touchpad" = lib.mkIf (cfg.touchpadClickfingerBehavior != null) {
+          click-method = if cfg.touchpadClickfingerBehavior then "fingers" else "areas";
         };
 
         "org/gnome/shell" = lib.mkIf (cfg.pinnedApps != [ ]) { favorite-apps = cfg.pinnedApps; };

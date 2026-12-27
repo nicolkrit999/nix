@@ -15,6 +15,7 @@ delib.module {
         description = "Native Niri outputs configuration. If empty, Niri auto-configures connected monitors.";
       };
       execOnce = listOfOption str [ ];
+      touchpadClickfingerBehavior = lib.mkOption { type = lib.types.nullOr lib.types.bool; default = null; description = "Touchpad clicks by finger count (two = right); false = button areas; null = libinput's device default."; };
       extraBinds = lib.mkOption {
         type = lib.types.attrsOf lib.types.attrs;
         default = { };
@@ -99,6 +100,10 @@ delib.module {
             touchpad = {
               tap = true;
               natural-scroll = false;
+              click-method =
+                if cfg.touchpadClickfingerBehavior == null then null
+                else if cfg.touchpadClickfingerBehavior then "clickfinger"
+                else "button-areas";
             };
             mouse.accel-profile = "flat";
           };

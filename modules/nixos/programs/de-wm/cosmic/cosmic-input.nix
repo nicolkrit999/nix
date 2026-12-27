@@ -21,14 +21,14 @@ delib.module {
       };
       orNull = f: v: if v == null then null else f v;
 
-      inputStruct = { tap ? null, natural, dwt ? null, profile, speed }: {
+      inputStruct = { tap ? null, natural, dwt ? null, click ? null, profile, speed }: {
         state = enum "Enabled";
         acceleration = optional {
           profile = optional (orNull enum profile);
           speed = if speed == null then 0.0 else speed * 1.0;
         };
         calibration = optional null;
-        click_method = optional null;
+        click_method = optional (orNull enum click);
         disable_while_typing = optional dwt;
         left_handed = optional null;
         map_to_output = optional null;
@@ -54,6 +54,7 @@ delib.module {
         cfg.touchpadDisableWhileTyping
         cfg.touchpadAccelProfile
         cfg.touchpadSpeed
+        cfg.touchpadClickfingerBehavior
       ];
       mouseSet = lib.any (v: v != null) [
         cfg.mouseNaturalScroll
@@ -82,6 +83,10 @@ delib.module {
             dwt = cfg.touchpadDisableWhileTyping;
             profile = cfg.touchpadAccelProfile;
             speed = cfg.touchpadSpeed;
+            click =
+              if cfg.touchpadClickfingerBehavior == null then null
+              else if cfg.touchpadClickfingerBehavior then "Clickfinger"
+              else "ButtonAreas";
           };
         })
         (lib.mkIf mouseSet {

@@ -405,6 +405,7 @@ delib.host {
         # ---------------------------------------------------------------
         hyprland = {
           enable = true;
+          touchpadClickfingerBehavior = true;
           monitors = [
             {
               output = "eDP-1";
@@ -510,6 +511,7 @@ delib.host {
         };
 
         mango = {
+          touchpadClickfingerBehavior = true;
           enable = false;
           monitors = [
             "name:^eDP-1$,width:3200,height:2000,refresh:120,x:0,y:0,scale:1.6"
@@ -529,6 +531,7 @@ delib.host {
         monitor-picker.enable = true;
 
         niri = {
+          touchpadClickfingerBehavior = true;
           enable = false;
           outputs = {
             "eDP-1" = {
@@ -588,6 +591,7 @@ delib.host {
         # 🖥️ DESKTOP ENVIRONMENTS
         # ---------------------------------------------------------------
         cosmic = {
+          touchpadClickfingerBehavior = true;
           enable = false;
           inherit pinnedApps;
           monitors = [
@@ -610,6 +614,7 @@ delib.host {
 
         gnome = {
           enable = false;
+          touchpadClickfingerBehavior = true; # applies when the secure-travel specialisation enables GNOME
           inherit pinnedApps;
           wmKeybindings = {
             switch-to-workspace-left = [
@@ -639,6 +644,14 @@ delib.host {
 
         kde = {
           enable = true;
+          touchpads = [
+            {
+              name = "VEN_06CB:00 06CB:D01A Touchpad";
+              vendorId = "06cb";
+              productId = "d01a";
+              rightClickMethod = "twoFingers";
+            }
+          ];
           inherit pinnedApps;
           profilePicture = "/home/${myconfig.constants.user}/.face"; # same picture as hyprlock
           monitors = [

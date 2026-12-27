@@ -37,6 +37,7 @@ delib.module {
       touchpadDisableWhileTyping = lib.mkOption { type = lib.types.nullOr lib.types.bool; default = null; description = "Disable the touchpad while typing."; };
       touchpadAccelProfile = lib.mkOption { type = lib.types.nullOr (lib.types.enum [ "Adaptive" "Flat" ]); default = null; description = "Touchpad pointer acceleration profile."; };
       touchpadSpeed = lib.mkOption { type = lib.types.nullOr (lib.types.numbers.between (-1.0) 1.0); default = null; description = "Touchpad pointer speed, -1.0 to 1.0."; };
+      touchpadClickfingerBehavior = lib.mkOption { type = lib.types.nullOr lib.types.bool; default = null; description = "Touchpad clicks by finger count (two = right); false = button areas."; };
       mouseNaturalScroll = lib.mkOption { type = lib.types.nullOr lib.types.bool; default = null; description = "Natural scrolling on mice."; };
       mouseAccelProfile = lib.mkOption { type = lib.types.nullOr (lib.types.enum [ "Adaptive" "Flat" ]); default = null; description = "Mouse pointer acceleration profile."; };
       mouseSpeed = lib.mkOption { type = lib.types.nullOr (lib.types.numbers.between (-1.0) 1.0); default = null; description = "Mouse pointer speed, -1.0 to 1.0."; };
