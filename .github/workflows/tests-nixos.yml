@@ -135,7 +135,9 @@ jobs:
           # and started from an empty store. Same cause and value as build.yml
           # (build-workflows.md §11.4b).
           root-safe-haven: 12288
-          witness-carnage: true
+          # false (the default) purges in the background: /nix is mounted at
+          # once and grows while the later steps already run.
+          witness-carnage: false
           nix-permission-edict: false
 
       - name: Install Nix

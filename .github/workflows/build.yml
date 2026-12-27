@@ -62,16 +62,22 @@ jobs:
       - name: Add Swap
         continue-on-error: true
         run: |
-          # GitHub-hosted runners ship with an active swap file, so fallocate
-          # on /swapfile fails with "Text file busy" (ETXTBSY). Disable and
-          # remove any existing swap first, then build a fresh swap file with
-          # dd (the kernel-recommended method that avoids holes/ETXTBSY).
+          # GitHub-hosted runners ship with an active swap file: writing over
+          # it fails with "Text file busy" (ETXTBSY), so disable and remove it
+          # first. / is ext4, which accepts an fallocate'd swap file and takes
+          # no time to create it. If swapon ever rejects it ("swapfile has
+          # holes"), write it out with dd instead.
           sudo swapoff -a || true
           sudo rm -f /swapfile
-          sudo dd if=/dev/zero of=/swapfile bs=1M count=8192 status=progress
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          if ! { sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile \
+                 && sudo mkswap /swapfile && sudo swapon /swapfile; }; then
+            echo "::warning::fallocate swap failed - falling back to dd"
+            sudo rm -f /swapfile
+            sudo dd if=/dev/zero of=/swapfile bs=1M count=8192 status=progress
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+          fi
           free -h
 
       # Attic (self-hosted, on the NAS): join the tailnet BEFORE Nix is
@@ -811,7 +817,10 @@ jobs:
     needs: prewarm-cache
     # The pre-warm matrix is a pure speedup, never a correctness requirement
     # - a failed/skipped/timed-out leg there must never block the real build.
-    if: always()
+    # !cancelled() rather than always(): always() also survives the run being
+    # superseded by a newer push, so the old builds ran on and the new run
+    # waited for them.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     # ONE HOST PER RUNNER, not both in a single job.
     #
@@ -899,16 +908,22 @@ jobs:
       - name: Add Swap
         continue-on-error: true
         run: |
-          # GitHub-hosted runners ship with an active swap file, so fallocate
-          # on /swapfile fails with "Text file busy" (ETXTBSY). Disable and
-          # remove any existing swap first, then build a fresh swap file with
-          # dd (the kernel-recommended method that avoids holes/ETXTBSY).
+          # GitHub-hosted runners ship with an active swap file: writing over
+          # it fails with "Text file busy" (ETXTBSY), so disable and remove it
+          # first. / is ext4, which accepts an fallocate'd swap file and takes
+          # no time to create it. If swapon ever rejects it ("swapfile has
+          # holes"), write it out with dd instead.
           sudo swapoff -a || true
           sudo rm -f /swapfile
-          sudo dd if=/dev/zero of=/swapfile bs=1M count=8192 status=progress
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          if ! { sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile \
+                 && sudo mkswap /swapfile && sudo swapon /swapfile; }; then
+            echo "::warning::fallocate swap failed - falling back to dd"
+            sudo rm -f /swapfile
+            sudo dd if=/dev/zero of=/swapfile bs=1M count=8192 status=progress
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+          fi
           free -h
 
       # root-safe-haven is the reason the store cache works at all. It defaults
@@ -935,7 +950,9 @@ jobs:
         with:
           hatchet-protocol: "cleave"
           root-safe-haven: 12288
-          witness-carnage: true
+          # false (the default) purges in the background: /nix is mounted at
+          # once and grows while the later steps already run.
+          witness-carnage: false
           nix-permission-edict: false
 
       # Attic (self-hosted, on the NAS): join the tailnet BEFORE Nix is
@@ -1131,14 +1148,6 @@ jobs:
       # signal that continuous push is broken - and that is precisely the case
       # that is invisible without this check, because the end-of-job backstop
       # push then quietly covers for it.
-      - name: Probe Attic pull (diagnostic)
-        if: always() && steps.attic_up.outputs.status == 'ok'
-        continue-on-error: true
-        uses: ./.github/actions/attic-pull-probe
-        with:
-          attic-url: ${{ steps.attic_up.outputs.url }}
-          attic-token: ${{ secrets.ATTIC_CI_TOKEN }}
-
       - name: Report Continuous Push (watch-exec)
         id: watch_report
         if: always()
@@ -1314,9 +1323,15 @@ jobs:
       # the build step never ran also stops early-failure runs from saving
       # a near-empty store that would shadow the good caches on restore
       # (restore picks the newest prefix match).
+      # Also skipped when this run restored a cache (the restore prefix holds
+      # the same flake.lock and host) AND the build succeeded: saving costs
+      # minutes and adds little to the one already there. restored-key, not
+      # hit-first-match: the latter is true even if the download then failed.
       - name: Save Nix Store Cache
         id: cache_save
-        if: (success() || failure()) && steps.build.outcome != 'skipped'
+        if: >-
+          (success() || failure()) && steps.build.outcome != 'skipped' &&
+          !(steps.build.outcome == 'success' && steps.cache_restore.outputs.restored-key != '')
         continue-on-error: true
         uses: nix-community/cache-nix-action/save@v7
         with:

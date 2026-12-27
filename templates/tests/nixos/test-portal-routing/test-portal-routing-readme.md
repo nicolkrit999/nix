@@ -20,7 +20,7 @@ bash check-nixos-portal-routing.sh
 ```
 
 Needs network access to cache.nixos.org. No profile is built, no VM, no session switch. About 3 min
-local warm (`NIX_CONFIG='max-jobs = 0'`, 2026-10-18); 871 s on 2026-11-12 with the ryoku case added (the cache.nixos.org scan alone took ~5.5 min; the ryoku spec adds 88 of ~770 scanned store paths and one fake case, so the rest is network and host growth, not measured separately); `test.conf`: group `heavy-a`, timeout 25 (the 871 s run left too little margin under the former 15). On an
+local warm (`NIX_CONFIG='max-jobs = 0'`, 2026-10-18); 871 s on 2026-11-12 with the ryoku case added (the cache.nixos.org scan alone took ~5.5 min; the ryoku spec adds 88 of ~770 scanned store paths and one fake case, so the rest is network and host growth, not measured separately); `test.conf`: group `heavy-c`, timeout 25 (the 871 s run left too little margin under the former 15). On an
 empty store the test fetches ~450 MiB from cache.nixos.org (xdp, dbus and the closures of the trivial
 builds) and builds 13 trivial derivations (stand-ins, manifests, NixOS helper scripts).
 

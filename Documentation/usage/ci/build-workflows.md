@@ -73,13 +73,15 @@ filters (§8).
 ```
 flake-check ─┐
              │   (independent, runs in parallel)
-prewarm-cache ──needs──> build-x86_64 (matrix: nixos-desktop, nixos-laptop)
+prewarm-cache ──needs──> build-x86_64 (matrix: nixos-desktop, nixos-laptop; if: !cancelled())
              │                    │
              └────────────────────┴──needs──> report   (if: always())
 ```
 
-- `build-x86_64` has `if: always()` on its `needs`, so a failed or skipped
-  pre-warm leg never blocks the real build. Pre-warming is a pure speedup.
+- `build-x86_64` has `if: ${{ !cancelled() }}` on its `needs`, so a failed or
+  skipped pre-warm leg never blocks the real build. Pre-warming is a pure speedup.
+  It was `if: always()` until 2026-12-28, which also kept superseded builds
+  running (§9).
 - `prewarm-cache` is **job-level `continue-on-error: true`**. Its own red status
   is therefore invisible in the workflow result - which is exactly how a broken
   push hid there for months (see §7, run 1111). It has its own per-leg notifier
@@ -354,6 +356,32 @@ flag (only `nix profile install nixpkgs#cachix` does), so an input flake's own
   references paths the tar never captured. This is the one deliberate difference
   from the Cachix push, which *is* `always()`: Cachix uploads whole valid paths
   one at a time, so a truncated push means fewer paths, never a corrupt cache.
+- The save step is **also skipped when a cache was restored and the build
+  succeeded** (since 2026-12-28; `steps.cache_restore.outputs.restored-key != ''`
+  with a `success` build outcome). The restore prefix holds the lock hash and the
+  host, so a restored cache is a same-lock one. **Why:** the save took ~135 s
+  (GC plus upload) per host, while the restored cache supplied only ~350 of
+  5400-5800 paths. A failed or timed-out build still saves, and so does a
+  successful one after a miss (new lock, evicted cache, failed download).
+  `restored-key`, not `hit-first-match`: the latter is `true` as soon as a key is
+  found, even if the download then fails. **Accepted cost:** the cache goes
+  stale until `flake.lock` changes, including a partial one saved by a failed
+  run that later successful runs restore.
+
+### Disk and swap preparation
+
+- `Maximize Nix Space` runs with `witness-carnage: false` (the action's default,
+  since 2026-12-28; also in `tests-nixos.yml`). `true` blocked the step until the
+  whole purge was done (~75 s). Now `/nix` is mounted at once (~70 GiB) and grows
+  while the later steps run. The purge removes apt packages, Docker and
+  `/opt/hostedtoolcache` in the background, so **do not add a later step that
+  needs apt, Docker or a preinstalled toolchain** (QEMU setup and the CA
+  certificate install run before it). `root-safe-haven: 12288` still applies to
+  every disk the purge adds (§11.4b).
+- `Add Swap` creates the 8 GiB file with `fallocate` (since 2026-12-28), which
+  `swapon` accepts on the runner's ext4 root; `dd` remains as a fallback with a
+  `::warning::`. `swapoff` + `rm` of the image's own swap file still come first
+  (writing over an active one is ETXTBSY).
 
 ---
 
@@ -401,6 +429,19 @@ silently builds and caches the wrong thing:
 `pkgs` attribute to name. It *is* reachable through the config tree without
 touching `flake.nix`. See §10.
 
+### Concord's git dependency needs an `outputHashes` entry
+
+Concord's `Cargo.lock` has one git dependency, `goyox86/thorvg-rs` (submodules
+picolibc ~394 MiB, thorvg ~170 MiB). Without a hash, crane fetches it with
+`builtins.fetchGit` **during evaluation**: ~45-50 s on every host evaluation, and
+25 min once in run 51782504332 (not substitutable). Since 2026-12-28
+`modules/nixos/programs/concord.nix` passes `outputHashes`, so it is a
+fixed-output `fetchgit` at build time that Attic and Cachix can serve.
+⚠️ The key is the exact `source` line of `Cargo.lock`: after upstream moves that
+dependency, the evaluation log says `No output hash provided for git+...` and the
+clone is back until key and hash are updated (`nix-prefetch-git
+--fetch-submodules --fetch-lfs`, the flags crane uses).
+
 ---
 
 ## 6. Failure semantics - the four hard-won rules
@@ -445,6 +486,11 @@ So a cancellation may or may not give you a window. Design for the worst case:
 `watch-exec` is what actually protects a cancelled run, and **avoiding
 unnecessary cancellation matters** - every push to a branch with a run in flight
 discards that run's remaining work.
+
+Since 2026-12-28 this case is the normal one for a superseded host build too
+(job `if: ${{ !cancelled() }}`, §9): only `watch-exec` and whatever `always()`
+steps fit in the grace window reach the caches, and the Attic push runs **before**
+the Cachix backstop, so it can use that window up.
 
 **Discord stays silent on cancellation.** Every Discord notifier in `build.yml`,
 `build-darwin.yml` and `check-workflows.yml` (including the job-level backstop) uses
@@ -718,15 +764,18 @@ whole file as a single argument and break every push.
   like a delivered notification. Use `--fail`. (`webhook-curl-fail`.)
 - **`grep -c` exits 1 on zero matches** under `-e`; the `|| true` on the
   `pushed=` lines is load-bearing.
-- **A newer run does NOT displace a running one.** `cancel-in-progress: true`
-  cancels *pending* runs in the group; a run already `in_progress` keeps going
-  and the newcomer queues behind it. Observed repeatedly (1111 vs 1112-1114,
-  1130 vs 1131/1132). So a stuck job blocks every later run on the same ref.
-- **`if: always()` at JOB level survives run cancellation.** When run 1130 was
-  superseded, its `flake-check` and all 8 pre-warm legs were cancelled - and its
-  two `build-x86_64` legs were created **7 seconds later** and ran to completion
-  anyway, because that job carries `if: always()`. Useful, but it means a
-  cancelled run can still hold the concurrency slot for hours.
+- **`if: always()` at JOB level survives run cancellation.** `cancel-in-progress:
+  true` does cancel running jobs, but a job whose `if:` still evaluates to true
+  carries on. When run 1130 was superseded, its `flake-check` and all 8 pre-warm
+  legs were cancelled - and its two `build-x86_64` legs were created **7 seconds
+  later** and ran to completion; the newer run waited for them (also run
+  51780798552; 9 of 50 runs sampled on 2026-12-27 started 6-15 min late). This
+  was long recorded here as "a newer run does not displace a running one".
+  `build-x86_64` therefore uses `if: ${{ !cancelled() }}` since 2026-12-28
+  (owner's call): superseded builds stop, and lose what `watch-exec` or the
+  cancellation grace window did not push (§6.3). `report` keeps `always()`; its
+  notifier step is `!cancelled()`, so it stays silent. Not yet observed on a real
+  superseded run.
 - **A hung step is not a failed step.** `continue-on-error` and `|| true` cover a
   command *failing*; neither covers it *hanging*. Run 1130's `Install CA
   Certificates` stalled on an unreachable apt mirror for 27+ minutes, and
@@ -1251,7 +1300,10 @@ and blocked the group until its 180-minute cap. Then the 19:08:39 push cancelled
 the **Darwin** run within ~40s but left `build.yml` run 1136's two Linux legs
 running; run 1137 sat `pending` with **0 jobs** for 20+ minutes.
 
-There is no in-workflow fix - `timeout-minutes` is the only real backstop, which
+(2026-12-28: the surviving Linux legs match the job-level `always()` behaviour of
+§9, since removed from `build-x86_64`. That does not explain a hung step.)
+
+There is no in-workflow fix for a hung step - `timeout-minutes` is the only real backstop, which
 is one more reason the caps matter. A session cannot force-cancel either
 (§10: `actions: write` → 403).
 
@@ -1261,12 +1313,10 @@ is one more reason the caps matter. A session cannot force-cancel either
   Run 1115 points at evaluation and IFD rather than disk (§7). Worth an actual
   measurement - `nix build --print-build-logs` timing of the evaluation phase per
   host - before anyone theorises again.
-- 🟠 **`cancel-in-progress: true` may be wrong for these workflows.** Run 1115
-  shows a cancellation can discard a long build *and* skip the salvage push. For
-  a workflow whose primary goal is "cache as much as possible", that is a real
-  cost. The alternative (let runs finish) costs runner minutes and queue depth.
-  Not yet decided - but note §6.3's 2026-08-19 data point, where the salvage push
-  *did* run.
+- ⚪ **Decided 2026-12-28: superseded builds are cancelled.** `cancel-in-progress:
+  true` stays and `build-x86_64` no longer ignores it (`!cancelled()`, §9). The
+  cost stands: a cancellation can discard a long build and the salvage push (run
+  1115), traded for the newer run not waiting behind the old one.
 - 🟠 **Whether `tgt` / `doom` are worth pre-warming is unmeasured.** Both would
   need work to be addressable (§5): `doom` is reachable through the existing
   config tree without touching `flake.nix`, `tgt` would need a single-system
@@ -1402,19 +1452,23 @@ discover (ubuntu, 5) ──> tests (matrix: one leg per CI group, 260 / 80 on ma
 Warm runtimes are the local measurements from 2026-10-10 (`22-round2-results.json`;
 unmeasured tests counted as 30 s). The estimates use CI ≈ 1.5 × local + ~3 min of
 setup (nothing-but-nix alone takes ~2 min). The cold estimate is a guess at 3 ×:
-there is no cold-cache data point yet.
+there is no cold-cache data point yet. (Written
+while nothing-but-nix still blocked; since 2026-12-28 it purges in the background,
+§4.) The `heavy-a` and `heavy-c` CI estimates are from per-test medians of 2026-12
+runs plus ~150 s of setup, taken before the split was run.
 
 | leg | tests | local warm | CI warm (est.) | CI cold (est.) | why |
 |---|---|---|---|---|---|
-| `heavy-a` | `nixos-arch-compat` (QEMU, cap 30), `common-dev-env-templates` (cap 15), `nixos-portal-routing` (cap 25), `nixos-cosmic-wallpaper` (cap 4, eval only), `nixos-kde-panels` (cap 5, eval only, ~9 s local warm), `nixos-kde-monitors` (cap 4, eval only, ~25 s local warm), `nixos-gnome-monitors` (cap 6, eval only, under 3 minutes local warm), `nixos-lanzaboote` (cap 5, fixture host evals plus one tiny remarshal build, ~30 s local warm eval), `nixos-recover-script` (cap 3, pure bash on fixture trees, ~5 s local warm, no eval or build), `nixos-reboot-to-windows` (cap 4, one fixture host eval plus one tiny script build, ~8 s local warm), `nixos-clone-installer` (cap 3, eval of the two clone pairs plus mutant twins and disk logic on sparse images with sgdisk and sfdisk, ~16 s local warm, no build of the ISO), `nixos-spec-ryoku` (two real hosts plus fixture hosts built from scratch with mutants, then the real settings seed script on temp dirs, ~50 s local cold), `nixos-power-key-lock` (cap 4, eval only, ~50 s local warm: one fixture host with six session twins, option on and off), `nixos-gaming-assertions` (cap 3, eval only, ~10 s local warm: assertions of the gaming module on fixture hosts), `nixos-flatpak-appimages-contributors` (cap 3, eval only, ~25 s local warm: contributor wiring of `programs.flatpak` / `programs.appimages` on fixture hosts) | 182 s (+ ~188 s `nixos-portal-routing`, 2026-10-18, 871 s locally on 2026-11-12 after the ryoku case was added: the cap was raised from 15 to 25 minutes on 2026-11-12 because of it, not re-measured as a leg) | ~8 min | ~12 min | longest test; dev-env templates fetch their *own* nixpkgs pins, which are not in the store cache; `nixos-portal-routing` needs cache.nixos.org (NAR listings) and builds only trivial derivations; `nixos-cosmic-wallpaper`, `nixos-kde-panels`, `nixos-kde-monitors`, `nixos-gnome-monitors`, `nixos-lanzaboote`, `nixos-recover-script`, `nixos-reboot-to-windows`, `nixos-clone-installer`, `nixos-spec-ryoku`, `nixos-power-key-lock`, `nixos-gaming-assertions` and `nixos-flatpak-appimages-contributors` sit here because the nixos and nixos-b legs have no budget headroom |
+| `heavy-a` | `nixos-arch-compat` (QEMU, cap 30), `common-dev-env-templates` (cap 15), `nixos-cosmic-wallpaper` (cap 4, eval only), `nixos-kde-panels` (cap 5, eval only, ~9 s local warm), `nixos-kde-monitors` (cap 4, eval only, ~25 s local warm), `nixos-gnome-monitors` (cap 6, eval only, under 3 minutes local warm), `nixos-lanzaboote` (cap 5, fixture host evals plus one tiny remarshal build, ~30 s local warm eval), `nixos-recover-script` (cap 3, pure bash on fixture trees, ~5 s local warm, no eval or build), `nixos-reboot-to-windows` (cap 4, one fixture host eval plus one tiny script build, ~8 s local warm), `nixos-clone-installer` (cap 3, eval of the two clone pairs plus mutant twins and disk logic on sparse images with sgdisk and sfdisk, ~16 s local warm, no build of the ISO), `nixos-power-key-lock` (cap 4, eval only, ~50 s local warm: one fixture host with six session twins, option on and off), `nixos-gaming-assertions` (cap 3, eval only, ~10 s local warm: assertions of the gaming module on fixture hosts), `nixos-flatpak-appimages-contributors` (cap 3, eval only, ~25 s local warm: contributor wiring of `programs.flatpak` / `programs.appimages` on fixture hosts) | 182 s | ~10 min (est.) | not measured | longest test; dev-env templates fetch their *own* nixpkgs pins, which are not in the store cache; `nixos-cosmic-wallpaper`, `nixos-kde-panels`, `nixos-kde-monitors`, `nixos-gnome-monitors`, `nixos-lanzaboote`, `nixos-recover-script`, `nixos-reboot-to-windows`, `nixos-clone-installer`, `nixos-power-key-lock`, `nixos-gaming-assertions` and `nixos-flatpak-appimages-contributors` sit here because the nixos and nixos-b legs have no budget headroom |
 | `heavy-b` | `nixos-wallpaperd-runtime`, `nixos-mango-desktop-host`, `nixos-librewolf-runtime`, `nixos-app-resolution` (cap 20 each), `nixos-sddm-pixie-readability`, `nixos-sddm-qylock`, `nixos-clock-format` (cap 12), `nixos-locale` | 193 s (+ ~13 s `nixos-librewolf-runtime`, warm, 2026-10-15, not re-measured as a leg; `nixos-app-resolution` ~149 s local warm was moved here on 2026-10-18 to keep the `nixos` leg inside the job cap budget, also not re-measured as a leg; ~70 s `nixos-sddm-pixie-readability`, warm, 2026-10-22, not re-measured as a leg; ~1.5 min `nixos-sddm-qylock` local warm, 2026-11-17; `nixos-clock-format` and `nixos-locale` added 2026-10-29, not yet measured: about 1 min of evaluation plus small builds, and three small `glibcLocales` builds) | ~8 min | ~13 min (+ the LibreWolf closure download on an empty store, not measured) | real builds |
+| `heavy-c` | `nixos-portal-routing` (cap 25), `nixos-spec-ryoku` (two real hosts plus fixture hosts built from scratch with mutants, then the real settings seed script on temp dirs) | ~188 s `nixos-portal-routing` (2026-10-18; 871 s locally on 2026-11-12 after the ryoku case was added) + ~50 s `nixos-spec-ryoku` | ~10 min (est.) | not measured | split from `heavy-a` on 2026-12-28: those two made it ~5 min longer than every other leg, and the run waits for the slowest leg. `nixos-portal-routing` needs cache.nixos.org (NAR listings) and builds only trivial derivations |
 | `harness` | every folder with `*_test.nix` (conflicting-modules, custom-shells, wallpapers, mango-option-names) | 82 s (+ ~1 min wallpapers asserts) | ~6 min | ~8 min | builds the nix-tests harness once per runner |
 | `nixos` | default for `nixos/` (18 tests) | 259 s (+26 s `nixos-coffee`, 2026-10-14; `nixos-env-shell-wiring` fell from 82 s to ~30 s locally and from 281-420 s to 54 s in CI on 2026-10-25, run 40212860316) | ~10 min | ~16 min | real-host evals; the new `nixos-de-capability-wrappers`, `nixos-env-shell-wiring` and `nixos-idle-lock-wiring` measured 72 s / 82 s / 38 s local warm and carry caps 5 / 7 / 5 in their `test.conf`. `nixos-env-shell-wiring` took 281-420 s in CI (see "Caps must be calibrated on CI durations" below); since 2026-10-25 its host-independent twins run on the laptop only, which brought it to 54 s in CI (measured as a leg, run 40212860316). `nixos-app-resolution` hit its 20 min cap in run 38788879011 (the other 14 tests took 469 s together): its single `nix eval` held all ~62 twins at once, 22 GB RSS against the runner's 16 GB. Since 2026-10-15 it runs one eval per check group (peak ~5 GB, 149 s local warm) |
 | `nixos-b` | secret-service, nas-mounts, hyprland-lua-config, keybind-conflicts, waybar-configs, waybar-contrast, ssh-trust-pins, borg-backup-config, wm-session-services, krit-user-modules, librewolf-profiles, yazi-open-with, mime-resolution (cap 15), ibus-autostart-hidden (cap 5), flatpak-craft-arch (cap 5), gnome-binds-terminal-wrap (cap 5), kde-keyboard-consistency (cap 5), mango-screenshot-fields (cap 5), plasma-shortcut-groups (cap 5), cosmic-binds (cap 4, ~25 s local warm, binds, monitors, input, idle, theme and panels scenarios) (20 tests; the first 8 measured, the other twelve not measured) | 538 s inside a full parallel run (2026-10-11) (+ ~12 s `nixos-librewolf-profiles`, warm, 2026-10-15, not re-measured as a leg) | 615 s for the 7 tests that finished in run 38136950163 (hyprland-lua-config timed out there, since fixed) | not measured | split from `nixos` by `test.conf` |
 | `common` | default for `common/` (15 tests) | 270 s (2026-10-10, before `common-ai-tool-modules`, `common-npu-npm-parsing` and the home-standalone program checks: ~+70 s local, not re-measured) | ~12 min | ~19 min | scenario evals; the new `common-constants-terminal-mapping` (~2 s local warm) and `common-television-vikunja-wiring` (~8 s) have cap 5 each; `common-shared-folder-watch` (~15 s, pure python on scratch dirs) cap 5 |
 | `darwin` (macOS) | darwin-minimal-defaults, darwin-host-contract, darwin-home-paths, darwin-headroom-launchd (cap 5, ~14 s local), darwin-module-defaults (cap 5, ~26 s), darwin-nas-borg (cap 5, ~27 s) | 115 s | ~4-5 min | ~7 min | separate workflow |
 
-**`heavy-c` is gone (2026-10-18).** It held only `nixos-portal-routing`, which built every real
+**The old `heavy-c` was dissolved on 2026-10-18** (the name is in use again since 2026-12-28, see the table). It held only `nixos-portal-routing`, which built every real
 host's `system.path`/`home.path`: against cache.nixos.org alone ~1600 derivations per profile, held up
 only by the evicting krit-nixos cachix. Each eviction meant a source build and a timeout: noctalia
 (~18 min, runs 38099944203/38136950163), openlogi (~25 min Rust, 38275067935/38275067783), a nixpkgs
@@ -1448,7 +1502,7 @@ test step uses `timeout-minutes: ${{ fromJSON(needs.discover.outputs.step_timeou
 The budget (`step_budget`) is the sum of the group's per-test caps + 1 minute per
 test (kill grace, evidence merge, the final redaction pass) + 2 per leg. On
 2026-10-11: `nixos` 134 (145 since 2026-10-13: 13 tests, caps 130; 166 with `nixos-app-resolution`: 14 tests, caps 150, its `test.conf` cap is 20; 177 since 2026-10-14 with `nixos-coffee`: 15 tests, caps 160; 188 since 2026-10-18 with `nixos-airplane`: 16 tests, caps 170; `nixos-librewolf-profiles` and `nixos-krit-user-modules` (2026-10-15) went to `nixos-b` instead, because 199 would have broken the job-cap invariant), `common` 112 (134 since 2026-10-12: 12 tests, caps 120), `nixos-b` 90 (8 tests, caps 80; 101 since 2026-10-13 with `nixos-wm-session-services`: 9 tests, caps 90; 123 since 2026-10-15 with the two eval-only tests above: 11 tests, caps 110; 134 with `nixos-yazi-open-with`: 12 tests, caps 120; 150 since 2026-10-15 with `nixos-mime-resolution`: 13 tests, caps 135, its `test.conf` cap is 15; 156 with `nixos-ibus-autostart-hidden`: 14 tests, caps 140, its `test.conf` cap is 5; 192 since 2026-10-28 with `nixos-cosmic-binds`: 20 tests, caps 170, its `test.conf` cap is 4 because a 5 would have broken the job-cap invariant),
-`heavy-a` 49 (65 since 2026-10-18 with `nixos-portal-routing`: 3 tests, caps 60; 70 since 2026-10-28 with `nixos-cosmic-wallpaper`: 4 tests, caps 64; 76 since 2026-10-29 with `nixos-kde-panels`: 5 tests, caps 69, which went here because in `nixos-b` it made 197 and broke the job-cap invariant even with a 1-minute cap; 82 since 2026-11-06 with `nixos-lanzaboote` (the module rename kept the cap): 6 tests, caps 74, placed here because `nixos-b` has no room; 86 since 2026-11-06 with `nixos-recover-script`: 7 tests, caps 77, cap 3 so the leg stays far below the `nixos-b` budget that sets the job cap; 91 since 2026-11-07 with `nixos-reboot-to-windows`: 8 tests, caps 81, cap 4; 95 since 2026-11-07 with `nixos-clone-installer`: 9 tests, caps 84, cap 3; 100 since 2026-11-12 with `nixos-spec-ryoku`: 10 tests, caps 88, cap 4, placed here because `nixos` and `nixos-b` have no room; 110 since 2026-11-12 with the `nixos-portal-routing` cap raised from 15 to 25: 10 tests, caps 98, far below the 191 of `nixos-b` that sets the job cap; 112 since 2026-11-12 with the `nixos-spec-ryoku` cap raised from 4 to 6 for the seed-script runtime checks: 10 tests, caps 100; 117 since 2026-11-20 with `nixos-power-key-lock`: 11 tests, caps 104, cap 4, placed here because `nixos` and `nixos-b` have no room; 121 since 2026-11-24 with `nixos-kde-monitors`: 12 tests, caps 108, cap 4; 124 since 2026-12-05 with `nixos-gaming-assertions`: 13 tests, caps 111, cap 3, placed here because `nixos` and `nixos-b` have no room; 128 since 2026-12-17 with `nixos-flatpak-appimages-contributors`: 14 tests, caps 114, cap 3, same reason; 141 since 2026-12-24 with the `nixos-spec-ryoku` cap raised from 6 to 10: 15 tests, caps 120), `harness` 46, `heavy-b` 44 (65 since 2026-10-15 with `nixos-librewolf-runtime`: 3 tests, caps 60; 86 since 2026-10-18 with `nixos-app-resolution`: 4 tests, caps 80; 97 since 2026-10-22 with `nixos-sddm-pixie-readability`: 5 tests, caps 90, the new test keeps the default 10-minute cap; 121 since 2026-10-29 with `nixos-clock-format` (cap 12) and `nixos-locale` (cap 10): 7 tests, caps 112; 131 since 2026-11-17 with `nixos-sddm-qylock`: 8 tests, caps 122, the new test keeps the default 10-minute cap), `heavy-c` 33 (48 on 2026-10-18: 1 test, cap 45; the group was dissolved the same day), `darwin` 35 (53 since 2026-10-18 with three more tests, cap 5 each: 6 tests, caps 45). On 2026-10-18 the `nixos` budget was 187 (18 tests, caps 167) after 13 new tests, `common` 146 (14 tests, caps 130) and `nixos-b` 186 (19 tests, caps 165); without caps on the new tests (default 10) `nixos` was 221 and `darwin` 68, which broke the budget invariant. **Why:** the step cap
+`heavy-a` 49 (65 since 2026-10-18 with `nixos-portal-routing`: 3 tests, caps 60; 70 since 2026-10-28 with `nixos-cosmic-wallpaper`: 4 tests, caps 64; 76 since 2026-10-29 with `nixos-kde-panels`: 5 tests, caps 69, which went here because in `nixos-b` it made 197 and broke the job-cap invariant even with a 1-minute cap; 82 since 2026-11-06 with `nixos-lanzaboote` (the module rename kept the cap): 6 tests, caps 74, placed here because `nixos-b` has no room; 86 since 2026-11-06 with `nixos-recover-script`: 7 tests, caps 77, cap 3 so the leg stays far below the `nixos-b` budget that sets the job cap; 91 since 2026-11-07 with `nixos-reboot-to-windows`: 8 tests, caps 81, cap 4; 95 since 2026-11-07 with `nixos-clone-installer`: 9 tests, caps 84, cap 3; 100 since 2026-11-12 with `nixos-spec-ryoku`: 10 tests, caps 88, cap 4, placed here because `nixos` and `nixos-b` have no room; 110 since 2026-11-12 with the `nixos-portal-routing` cap raised from 15 to 25: 10 tests, caps 98, far below the 191 of `nixos-b` that sets the job cap; 112 since 2026-11-12 with the `nixos-spec-ryoku` cap raised from 4 to 6 for the seed-script runtime checks: 10 tests, caps 100; 117 since 2026-11-20 with `nixos-power-key-lock`: 11 tests, caps 104, cap 4, placed here because `nixos` and `nixos-b` have no room; 121 since 2026-11-24 with `nixos-kde-monitors`: 12 tests, caps 108, cap 4; 124 since 2026-12-05 with `nixos-gaming-assertions`: 13 tests, caps 111, cap 3, placed here because `nixos` and `nixos-b` have no room; 128 since 2026-12-17 with `nixos-flatpak-appimages-contributors`: 14 tests, caps 114, cap 3, same reason; 141 since 2026-12-24 with the `nixos-spec-ryoku` cap raised from 6 to 10: 15 tests, caps 120; 104 since 2026-12-28: `nixos-portal-routing` and `nixos-spec-ryoku` moved to `heavy-c`: 13 tests, caps 89), `harness` 46, `heavy-b` 44 (65 since 2026-10-15 with `nixos-librewolf-runtime`: 3 tests, caps 60; 86 since 2026-10-18 with `nixos-app-resolution`: 4 tests, caps 80; 97 since 2026-10-22 with `nixos-sddm-pixie-readability`: 5 tests, caps 90, the new test keeps the default 10-minute cap; 121 since 2026-10-29 with `nixos-clock-format` (cap 12) and `nixos-locale` (cap 10): 7 tests, caps 112; 131 since 2026-11-17 with `nixos-sddm-qylock`: 8 tests, caps 122, the new test keeps the default 10-minute cap), `heavy-c` 33 (48 on 2026-10-18: 1 test, cap 45; the group was dissolved the same day; 39 since 2026-12-28, re-created: 2 tests, caps 35), `darwin` 35 (53 since 2026-10-18 with three more tests, cap 5 each: 6 tests, caps 45). On 2026-10-18 the `nixos` budget was 187 (18 tests, caps 167) after 13 new tests, `common` 146 (14 tests, caps 130) and `nixos-b` 186 (19 tests, caps 165); without caps on the new tests (default 10) `nixos` was 221 and `darwin` 68, which broke the budget invariant. **Why:** the step cap
 used to be a fixed 50 minutes while the `nixos` group's caps summed to 120. Each
 test is stopped by its own cap and the next one starts, but a few slow tests in
 a row would have let the *step* cap fire first. That SIGTERMs run-test.py, and
@@ -1486,7 +1540,8 @@ Raising a step cap means raising the job cap with it, or the checker fails.
   ```
 
 - The fixed setup cost is ~3 min per leg, so prefer a few fat legs over many thin
-  ones.
+  ones. An extra leg is still worth it when one leg alone sets the wall clock
+  (the 2026-12-28 `heavy-c` split: ~3 runner minutes for ~4 min of wall clock).
 
 **Cache.** Every leg uses the unchanged restore-only
 `cache-nix-action/restore` (§4). All legs read the same same-lock key, and none
@@ -2032,6 +2087,10 @@ order they hid each other:
    the exact mechanism was inferred, not isolated).
 3. **Retry noise:** see the notifier note above.
 
-`.github/actions/attic-pull-probe` stays as a diagnostic: it only has output
-when the job still pulled paths from Cachix.
+**The pull probe is no longer run (2026-12-28).** Both build workflows called
+`.github/actions/attic-pull-probe` after the build, before the pushes. Since
+`priority=50` pulling from Cachix is normal, so it fired on every run; it
+downloaded a closure into an empty probe store up to three times (median 38 s, up
+to ~15 min) and nothing read its output. The action file is kept, unused: add the
+step back to diagnose "Attic served 0 paths".
 
