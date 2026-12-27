@@ -35,7 +35,7 @@ delib.module {
           };
           Install.WantedBy = [ "default.target" ];
           Service = {
-            Type = "notify";
+            Type = "simple";
             ExecStartPre = "${seedConfig} ${stateConfig m} ${m.configFile}";
             ExecStart = "${lib.getExe pkgs.rclone} mount --config ${stateConfig m} ${m.remote} ${m.mountPoint} --vfs-cache-mode ${m.vfsCacheMode} --vfs-cache-max-size 10G --dir-cache-time 48h";
             ExecStop = "/run/wrappers/bin/fusermount -u ${m.mountPoint}";
