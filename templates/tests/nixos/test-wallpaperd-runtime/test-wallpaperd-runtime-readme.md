@@ -36,7 +36,7 @@ The check prepends `set -euo pipefail` to a copy of `wallpaperd.sh` (what `write
 - `WALLPAPERD_MPV_EXTRA`: the daemon-wide check exports it empty so the `mpvpaper` stub can require exactly `-o "<base options>"`. A separate mango run with a video spec covers three modes: unset (the script default `msg-level=all=warn hwdec=vaapi` is appended), a custom value (that value is used instead) and empty (nothing appended). The stub logs `mpv-opts` and rejects any other `-o` value.
 - Lock check: after SIGTERM a second instance must not print `already running`. The second instance must also have listed outputs. The FIFO stays open, so a stream process (or the subshell around it) still holding the lock would be caught.
 
-`<base options>` is `MPV_BASE` in the script: `loop mute=yes panscan=1.0 autoload-files=no aid=no ytdl=no load-auto-profiles=no load-console=no load-select=no load-stats-overlay=no load-context-menu=no load-positioning=no load-commands=no`.
+`<base options>` is `MPV_BASE` in the script: `loop mute=yes panscan=1.0 autoload-files=no aid=no ytdl=no load-auto-profiles=no load-console=no load-select=no load-stats-overlay=no load-context-menu=no load-positioning=no load-commands=no fbo-format=rgb10_a2`.
 
 ## Checks
 
