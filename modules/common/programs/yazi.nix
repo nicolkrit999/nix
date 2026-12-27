@@ -1,4 +1,4 @@
-{ delib, lib, moduleSystem, ... }:
+{ delib, lib, moduleSystem, pkgs, ... }:
 delib.module {
   name = "programs.yazi";
 
@@ -27,7 +27,8 @@ delib.module {
       name = "Yazi";
       genericName = "File Manager";
       exec = "yazi";
-      icon = "system-file-manager";
+      # The official duck, shipped by the package; an absolute path skips the icon theme lookup.
+      icon = "${pkgs.yazi}/share/pixmaps/yazi.png";
       terminal = true;
       categories = [ "System" "FileTools" "FileManager" ];
       mimeType = [ "inode/directory" ];

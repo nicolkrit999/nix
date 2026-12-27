@@ -135,6 +135,7 @@ delib.module {
         desktop.input = {
           middleEmulation = true;
           workspaceSwipe = true;
+          swipeInvert = false; # swipe right = next workspace
         };
         wm.hyprland.dwindle.preserveSplit = true;
       };

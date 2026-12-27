@@ -176,12 +176,12 @@ in
     "SUPER,DOWN,viewtoright_have_client"
   ];
   gesturebind = [
-    "none,left,3,viewtoright_have_client"
-    "none,right,3,viewtoleft_have_client"
+    "none,left,3,viewtoleft_have_client"
+    "none,right,3,viewtoright_have_client"
     "none,up,3,togglefullscreen"
     "none,down,3,killclient"
-    "none,left,4,viewtoright_have_client"
-    "none,right,4,viewtoleft_have_client"
+    "none,left,4,viewtoleft_have_client"
+    "none,right,4,viewtoright_have_client"
     "none,down,4,toggle_special_tag"
   ]
   ++ optLine "launcher" (v: "none,up,4,${spawnLine v}");

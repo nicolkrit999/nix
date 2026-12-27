@@ -911,7 +911,8 @@ delib.module {
         exec = "${
           pkgs.${myconfig.constants.terminal.name}
         }/bin/${myconfig.constants.terminal.name} --class yazi -e yazi";
-        icon = "system-file-manager";
+        # The official duck, shipped by the package; an absolute path skips the icon theme lookup.
+        icon = "${pkgs.yazi}/share/pixmaps/yazi.png";
         terminal = false;
         startupNotify = false;
 

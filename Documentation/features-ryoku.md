@@ -81,7 +81,7 @@ The idle timeouts differ per host because they follow each host's own hypridle o
 
 | Store | Declared keys |
 |---|---|
-| `desktop` | Gaps in 6, gaps out 12, rounding 4; middle-button emulation and workspace swipe on; Hyprland dwindle `preserveSplit`; default apps and keyboard derived from constants. |
+| `desktop` | Gaps in 6, gaps out 12, rounding 4; middle-button emulation and workspace swipe on (swipe right = next workspace); Hyprland dwindle `preserveSplit`; default apps and keyboard derived from constants. |
 | `shell` | Font (JetBrainsMono Nerd Font Mono), `deckFrost` 0.5, bar style `orpheus`, weekly clipboard prune, metric temperature, static theme Dracula with matugen (contrast 0, mode from polarity, preference Darkness, scheme Expressive). Orpheus bar, identical on every host: scale 1.1, lanes (left logo/workspaces/window, centre voice/actions, right controls/battery/notifications), actions launcher/clipboard, numbered workspaces hidden when empty. |
 | `launcher` | Background blur 8, hero strength, no greeting, hero image from the Ryoku user's `Pictures/Wallpapers`. |
 | `matugen`, `ryogami` | Polarity from the constants, expressive scheme, fixed Dracula theme policy, wallpaper mute, shader transitions (900 ms, random), overview backdrop blur, `slices` wallpaper selector. |

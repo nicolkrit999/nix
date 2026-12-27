@@ -324,6 +324,8 @@ delib.module {
 
             dwindle.preserve_split = true;
 
+            gestures.workspace_swipe_invert = false; # swipe right = next workspace
+
             master = {
               new_status = "slave";
               new_on_top = true;
