@@ -37,7 +37,7 @@ export WALLPAPERD_MPV_EXTRA=
 STUBS="$WORK/bin"
 mkdir -p "$STUBS"
 
-export MPV_BASE="loop mute=yes panscan=1.0 autoload-files=no"
+export MPV_BASE="loop mute=yes panscan=1.0 autoload-files=no aid=no ytdl=no load-auto-profiles=no load-console=no load-select=no load-stats-overlay=no load-context-menu=no load-positioning=no load-commands=no"
 cat >"$STUBS/mpvpaper" <<'STUB'
 #!/usr/bin/env bash
 badargs() { echo "bad-args mpvpaper $*" >>"$WPD_S/log"; exit 1; }
