@@ -120,6 +120,7 @@ let
         "nofail"
         "noauto"
         "x-systemd.automount"
+        "x-systemd.mount-timeout=15s"
       ];
     };
   };
