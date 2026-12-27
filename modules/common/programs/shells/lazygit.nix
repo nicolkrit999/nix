@@ -23,6 +23,7 @@ delib.module {
             quitOnTopLevelReturn = false;
           };
           confirmOnQuit = false;
+          update.method = "never"; # Nix owns updates
           git.overrideGpg = true;
         };
       };

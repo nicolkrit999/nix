@@ -24,6 +24,9 @@ delib.module {
       '';
       home.packages = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.github-desktop;
 
+      # Let repo discovery walk up across mount points (subvolumes, bind mounts)
+      home.sessionVariables.GIT_DISCOVERY_ACROSS_FILESYSTEM = "1";
+
       programs.git = {
         enable = true;
         lfs.enable = true;
