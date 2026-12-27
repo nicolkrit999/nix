@@ -1,0 +1,83 @@
+/* Waybar control center panel. The panel and tile surfaces (fill, hairline, corners, shadow) are painted
+   by control-center.py, which can smooth the corners. Every colour comes from the stylix palette. */
+
+/* Not fully transparent: GTK commits no buffer for an empty window, and an unmapped
+   surface catches neither the pointer nor clicks. */
+window.catcher {
+  background: alpha(@base00, 0.01);
+}
+
+* {
+  font-family: "JetBrainsMono Nerd Font Propo";
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 0;
+  min-height: 0;
+  color: @fg_pill;
+}
+
+.panel {
+  padding: 12px;
+}
+
+.heading {
+  color: @fg_heading;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 0 12px;
+}
+
+.tile {
+  margin: 0;
+  padding: 0 14px;
+  background: none;
+  border: none;
+  outline: none;
+  text-shadow: none;
+  box-shadow: none;
+}
+
+/* Keeps the battery row's ends clear of the rounded corners. */
+#battery {
+  padding: 0 20px;
+}
+
+/* Centred tiles have no room to spare for side padding. */
+#keyboard,
+#weather,
+#airplane,
+#bluetooth,
+#mic,
+#suspend,
+#reboot,
+#poweroff {
+  /* 2px on the left: glyph and text ink sit 1px left of their line box. */
+  padding: 0 0 0 2px;
+}
+
+.icon {
+  font-size: 18px;
+}
+
+.icon.big {
+  font-size: 28px;
+}
+
+.title {
+  font-weight: 700;
+}
+
+/* Armed: the next click runs the action. */
+button.tile.confirm label {
+  color: @fg_crit;
+}
+
+tooltip {
+  background: @base00;
+  border: 1px solid @base02;
+  border-radius: 8px;
+}
+
+tooltip label {
+  color: @fg_tooltip;
+}

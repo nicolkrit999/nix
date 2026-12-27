@@ -4,17 +4,12 @@
 /* ----------------------------------------------------------------------- */
 
 #clock,
-#battery,
 #pulseaudio,
-#custom-mic,
-#language,
-#custom-language,
 #custom-layout,
-#custom-weather,
 #custom-wifi,
-#custom-bluetooth,
-#custom-airplane,
+#custom-control-center,
 #custom-coffee,
+#custom-performance,
 #custom-notification,
 #custom-tags,
 #custom-window,
@@ -36,17 +31,12 @@ window#waybar #window {
 /* Clickable pills: brighten only the hairline on hover. Background and text stay put, so
    every accent icon keeps the contrast it was computed against. */
 #clock:hover,
-#battery:hover,
 #pulseaudio:hover,
-#custom-mic:hover,
-#language:hover,
-#custom-language:hover,
 #custom-layout:hover,
-#custom-weather:hover,
 #custom-wifi:hover,
-#custom-bluetooth:hover,
-#custom-airplane:hover,
+#custom-control-center:hover,
 #custom-coffee:hover,
+#custom-performance:hover,
 #custom-notification:hover {
   box-shadow: inset 0 0 0 1px alpha(@base05, 0.5), 0 1px 3px rgba(0, 0, 0, 0.35);
 }
@@ -58,16 +48,14 @@ window#waybar #window {
   color: @fg_pill;
 }
 
-/* Battery warning/critical states. The ring uses the base09 hue tinted until it reaches
-   3:1 on the pill, so it stays visible on every scheme. */
-#battery.warning {
+/* Control center: warns about what it hides. Low battery gets a ring (tinted until it
+   reaches 3:1 on the pill), critical battery the alarm fill. */
+#custom-control-center.low {
   box-shadow: inset 0 0 0 3px @ring_warn, 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
-/* Charging keeps the normal pill so the green charging icon stays readable */
-#battery.critical:not(.charging) {
+#custom-control-center.critical {
   background-color: @base08;
-  color: @fg_crit;
 }
 
 /* Tooltips - explicit colors so they never fall back to the GTK theme's

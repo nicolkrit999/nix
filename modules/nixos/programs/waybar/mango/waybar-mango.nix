@@ -12,6 +12,8 @@ delib.module {
     moduleOptions {
       enable = boolOption true;
       waybarLayout = attrsOption { };
+      # CPU °C at which the performance icon turns red (orange 10 below)
+      cpuHotTemp = intOption 90;
     };
 
   home.ifEnabled =
@@ -107,42 +109,12 @@ delib.module {
         };
       };
 
-      knownLayouts = [
-        { code = "en"; glob = "English*|US*|us*|en*"; }
-        { code = "it"; glob = "Italian*|it*|ita*"; }
-        { code = "de"; glob = "German*|de*|deu*"; }
-        { code = "fr"; glob = "French*|fr*|fra*"; }
-      ];
-      extraLayouts = map (code: { inherit code; glob = "${code}*"; })
-        (lib.subtractLists ((map (l: l.code) knownLayouts) ++ [ "alt" "icons" ])
-          (map (lib.removePrefix "format-") (lib.filter (lib.hasPrefix "format-") (lib.attrNames cfg.waybarLayout))));
-      caseArm = pattern: cmd:
-        let p = "${pattern})";
-        in "${p}${lib.concatStrings (lib.replicate (lib.max 1 (22 - lib.stringLength p)) " ")}${cmd} ;;";
-      languageArms = lib.concatStringsSep "\n        " (
-        map (l: caseArm l.glob ''echo "${cfg.waybarLayout."format-${l.code}" or (lib.toUpper l.code)}"'') (knownLayouts ++ extraLayouts)
-        ++ [ (caseArm "*" ''echo "$layout"'') ]
-      );
-
       waybarConfig = w.bar // w.modules // {
         modules-left = [ "custom/tags" "custom/layout" ];
         modules-center = [ "clock" "custom/window" ];
-        modules-right = w.modulesRight "custom/language";
-
-        "custom/language" = {
-          format = "{}";
-          exec = ''
-            mmsg watch keyboardlayout 2>/dev/null \
-              | ${jq} --unbuffered -r '.layout // ""' \
-              | while IFS= read -r layout; do
-                  case "$layout" in
-                    ${languageArms}
-                  esac
-                done
-          '';
-          restart-interval = 5;
-          tooltip = false;
-        };
+        modules-right = w.modulesRight;
+        "custom/performance" = w.performanceModule cfg.cpuHotTemp;
+        "custom/control-center" = w.controlCenterModule "mango";
       };
 
       mkBar = mon: waybarConfig // (mkPerMonitorModules { args = "--arg mon \"${mon}\" "; prelude = ""; }) // { output = mon; };
@@ -159,6 +131,11 @@ delib.module {
         enable = isMangoEnabled;
         target = "mango-session.target";
         config = bars;
+        keyboard = {
+          state = "mmsg get keyboardlayout | ${jq} -r '.layout // empty'";
+          next = "mmsg dispatch switch_keyboard_layout";
+          layouts = cfg.waybarLayout;
+        };
         css = builtins.readFile ./style.css;
       } // {
       assertions = [

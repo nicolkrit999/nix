@@ -663,6 +663,7 @@ delib.host {
         waybar-hyprland = {
           enable = true;
           waybarLayout = langLayout;
+          cpuHotTemp = 88; # Ryzen 9 7950X3D throttles at 89 °C
           keyboardName = "mode-designs-m256w-h";
           waybarWorkspaceIcons = {
             "1" = "";
@@ -682,11 +683,13 @@ delib.host {
         waybar-mango = {
           enable = false;
           waybarLayout = langLayout;
+          cpuHotTemp = 88; # Ryzen 9 7950X3D throttles at 89 °C
         };
 
         waybar-niri = {
           enable = false;
           waybarLayout = langLayout;
+          cpuHotTemp = 88; # Ryzen 9 7950X3D throttles at 89 °C
         };
 
         # ---------------------------------------------------------------

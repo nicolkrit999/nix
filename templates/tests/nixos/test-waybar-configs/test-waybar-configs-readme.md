@@ -1,6 +1,6 @@
 # test-waybar-configs
 
-Verifies the generated waybar configs of `waybar-hyprland`, `waybar-mango` and `waybar-niri`: JSON validity, module wiring, shell syntax of every `exec` / `on-click`, per-monitor bar split on Mango and systemd unit binding.
+Verifies the generated waybar configs of `waybar-hyprland`, `waybar-mango` and `waybar-niri`: JSON validity, module wiring, shell syntax of every `exec` / `on-click`, per-monitor bar split on Mango and systemd unit binding. Also covers the control center: the `custom/control-center` module, the generated panel config of each compositor, the logic of `control-center.py` behind the bar icon, and the `custom/performance` module with `performance.py`.
 
 ## Run
 
@@ -8,21 +8,31 @@ Via the suite runner (from the repo root): `bash templates/tests/run-tests.sh --
 
 ```bash
 bash templates/tests/nixos/test-waybar-configs/check-nixos-waybar-configs.sh
+bash templates/tests/nixos/test-waybar-configs/check-nixos-waybar-control-center.sh
+bash templates/tests/nixos/test-waybar-configs/check-nixos-waybar-performance.sh
 ```
 
 Or from inside the directory:
 
 ```bash
 bash check-nixos-waybar-configs.sh
+bash check-nixos-waybar-control-center.sh
+bash check-nixos-waybar-performance.sh
 ```
 
-Runs in the `nixos-b` CI group (`test.conf`); 63 s inside the full parallel suite run of 2026-10-11. Needs `jq` and `bash`, supplied through `nix shell` by the script itself.
+Runs in the `nixos-b` CI group (`test.conf`). Local warm runs of 2026-12-27: about 60 s for the configs script, about 2 s for the control center one; the performance script takes a few seconds (not timed separately). Needs `jq`, `bash` and `python3`, supplied through `nix shell` by the scripts themselves. Nothing opens a window, and no power command is ever run.
 
 ## How it works
 
-`01-scenario-waybar-configs.nix` evaluates four from-scratch fixture hosts (`template-host-minimal` plus modules; independent of what the real hosts enable): `fixture-full` (hyprland, niri and mango on with two mango monitors, swaync, coffee, airplane), `fixture-bare` (same without those three widget services), `fixture-no-mango` (mango off) and `fixture-mango-no-monitors` (`mango.monitors = []`). For each variant it reads the generated `xdg.configFile."waybar-<wm>/config"` / `style.css` from home-manager, parses the config with `builtins.fromJSON`, and exposes per-check results as strings (`"ok"` / `"FAIL: ..."`). Expected values come from independent sources (host options such as `keyboardName`, `waybarLayout`, `mango.monitors`, the home-manager stylix palette), not from the module code.
+`01-scenario-waybar-configs.nix` evaluates four from-scratch fixture hosts (`template-host-minimal` plus modules; independent of what the real hosts enable): `fixture-full` (hyprland, niri and mango on with two mango monitors, swaync, coffee, airplane, bluetooth, a hyprland `keyboardName`), `fixture-bare` (swaync, coffee, airplane and bluetooth forced off, empty `keyboardName`, another hostname), `fixture-no-mango` (mango off) and `fixture-mango-no-monitors` (`mango.monitors = []`, bluetooth off with swaync on, so the two gates are told apart). For each variant it reads the generated `xdg.configFile."waybar-<wm>/{config,style.css,control-center.json,control-center.css}"` from home-manager and exposes per-check results as strings (`"ok"` / `"FAIL: ..."`). Expected values come from independent sources (host options, the home-manager stylix palette, `airplane.sh`, the state names and color slots parsed out of `control-center.py`), not from the Nix module code.
 
-`check-nixos-waybar-configs.sh` runs `nix eval --json --impure` for the results, the scenario controls, the raw config texts and the extracted shell snippets. It then parses each config with `jq` and runs `bash -n` on every `exec` / `on-click*` string, printing a per-check PASS/FAIL list and exiting non-zero on any failure. The mango-less fixture asserts that no Mango waybar config is generated.
+`check-nixos-waybar-configs.sh` runs `nix eval --json --impure` for the results, the scenario controls, the raw config texts and the extracted shell snippets. It then parses each JSON file with `jq`, runs `bash -n` on every bar `exec` / `on-click*` and panel command, and runs the panel's keyboard and mic commands against stubbed `hyprctl` / `niri` / `mmsg` / `wpctl`. The package checks (`packages` attribute) evaluate twelve more hosts. The mango-less fixture asserts that no Mango waybar config is generated.
+
+`bar_exec_checks.py` runs the generated `custom/notification` and `custom/wifi` `exec` scripts and the panel's `bluetoothToggle` with `nmcli`, `swaync-client`, `bluetoothctl`, `rfkill` and `sleep` stubbed on `PATH`; a command that still names another store path is not run. No real network, notification daemon or adapter is touched.
+
+`check-nixos-waybar-control-center.sh` runs `control_center_checks.py` on `modules/nixos/programs/waybar/control-center.py` (`CC_SRC` overrides the path). `status` runs as a subprocess with `gi` blocked (so it needs no GTK and no display), a fake sysfs in `CC_POWER_SUPPLY_DIR` and a fake airplane binary; `health`, `battery`, `time_left`, `time_to_full`, `battery_tip`, `airplane_status`, `mic_tip`, `bluetooth_tip`, `bar_state`, `layout_label`, `smooth_outline` and `parallel_outline` are called directly. For the `CC_GEOMETRY_DUMP` / `CC_RENDER` hooks and the panel's behaviour, `panel()` runs on a stubbed `gi` (a `MagicMock`, GTK is never imported) and its `place` / `dump` / `do_activate` / `build` / `show_bluetooth` methods are called by hand with `subprocess.Popen` patched: no window exists, no command is started and `toggle` is never run.
+
+`check-nixos-waybar-performance.sh` runs `performance_checks.py` on `modules/nixos/programs/waybar/performance.py` (`PERF_SRC` overrides the path). Each case builds a fake `/proc` and `/sys` (`PERF_ROOT`; `cardN/device` is a symlink, as in sysfs) and runs the script with a `PATH` that holds nothing or only a fake `nvidia-smi`, so the machine's hardware is never read. A small harness replaces `time.sleep` / `time.monotonic` (the sample is instant, and the fake counters change "during" it), answers `os.statvfs` for `PERF_DISK` only and logs which files are read. Two last cases run the script unpatched.
 
 ## Checks
 
@@ -32,27 +42,54 @@ Runs in the `nixos-b` CI group (`test.conf`); 63 s inside the full parallel suit
 | config is non-empty JSON | at least one bar with `layer` and `modules-right` |
 | every listed module is defined | each name in `modules-left/center/right` is a key of the bar |
 | custom/notification iff swaync enabled | presence matches `myconfig.services.swaync.enable` |
-| custom/coffee iff coffee enabled, right after custom/mic | presence matches `myconfig.services.coffee.enable`; the module directly follows `custom/mic` in `modules-right` |
+| modules-right is pulseaudio, wifi, coffee?, performance, control-center, notification? | every bar lists exactly `pulseaudio`, `custom/wifi`, `custom/coffee` (iff coffee), `custom/performance`, `custom/control-center`, `custom/notification` (iff swaync), in that order |
+| pulseaudio tooltip and click | `tooltip-format` has `{desc}` and `{volume}%` and ends with the `Click to open the volume mixer`, `Right click to mute or unmute` and `Scroll to change the volume by 5%` lines; `on-click` runs `pavucontrol` |
+| pulseaudio right click and scroll | `on-click-right` is the store-path `wireplumber` `wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle` (compared as text, never run); `scroll-step` is 5 |
+| custom/performance is a polled json module | `return-type` `json`, `format` `{icon}`, `0 < interval <= 10` |
+| custom/performance format-icons cover exactly the levels performance.py returns | keys == the levels parsed from `level()` |
+| custom/performance icons differ per level | three distinct strings |
+| custom/performance runs the packaged performance.py with this waybar's cpuHotTemp | store-path `python3` on the store copy of `performance.py`, then `--cpu-hot <programs.waybar-<wm>.cpuHotTemp>` |
+| custom/performance click opens btop in the configured terminal | `<constants.terminal.name> -e <store>/bin/btop` |
+| custom/coffee defined iff coffee enabled | presence matches `myconfig.services.coffee.enable` |
 | custom/coffee refreshes on signal 8 | `signal == 8` (the scripts send `RTMIN+8`), `return-type == "json"`, exec tests `coffee.service` |
 | custom/coffee left-click runs the installed coffee-toggle by store path, no right-click | `on-click` == `${myconfig.services.coffee.togglePackage}/bin/coffee-toggle` (works without the coffee bins on waybar's `PATH`), that package is in HM `home.packages`, no `on-click-right` / `on-click-middle` |
 | custom/coffee is always shown and re-polls every <= 10 s | every `exec` line printing `"class":"off"` prints `"text":"%s"` with a `<span color='#rrggbb'>glyph</span>` argument (never the old empty, hidden pill); `0 < interval <= 10` |
-| custom/airplane iff airplane enabled, right after battery | presence matches `myconfig.services.airplane.enable`; the module directly follows `battery` in `modules-right` |
-| custom/airplane signal equals the script's RTMIN signal and is unique on the bar | `signal` == the `AIRPLANE_SIGNAL=` value parsed from `airplane.sh`, differs from every other module's `signal`, `return-type == "json"`, `interval > 0` |
-| custom/airplane exec/left/right click run the installed airplane by store path (status/toggle/pick) | `exec` / `on-click` / `on-click-right` == `${myconfig.services.airplane.package}/bin/airplane status` / `toggle` / `pick`; that package is in HM `home.packages` |
-| custom/airplane format-icons cover exactly the alt values the script prints | `format-icons` keys == the `echo online`, `echo wifi-off`, `echo airplane` mode names in `airplane.sh` |
-| style.css pill list styles #custom-airplane | the generated `style.css` contains `#custom-airplane` |
+| control-center signal equals the airplane script's RTMIN signal and is unique | `signal` == the `AIRPLANE_SIGNAL=` value parsed from `airplane.sh`, differs from every other module's `signal` |
+| control-center is a polled json module | `return-type == "json"`, `interval > 0`, `format == "{icon}"` |
+| control-center format-icons cover exactly the states bar_state returns | keys == the states returned by `bar_state` in `control-center.py` |
+| control-center exec and on-click differ only by action, using this bar's json and css | same store-path `waybar-control-center`; `status --config` / `toggle --config ... --style` on `waybar-<wm>/control-center.{json,css}` |
+| control-center.json and control-center.css are generated | both files exist, the css styles `.panel` |
+| control-center.css references only defined colors | every `@name` has a `@define-color` |
+| control-center.json has every color the panel asks for | each `base0X` named in `control-center.py` is a key of `colors` |
+| panel opens below the bar, inside its right margin | `top` > bar `margin-top` + `height`, `right` >= bar `margin-right` |
+| power commands are systemctl suspend, reboot, poweroff | each of `suspend` / `reboot` / `poweroff` is a store-path `systemctl <verb>` with no other argument |
+| no other panel command touches power | no other string in the json mentions `systemctl`, `loginctl`, `shutdown`, `poweroff` or `reboot` |
+| panel airplane bin is the installed airplane, null when disabled | `airplane` == `${myconfig.services.airplane.package}/bin/airplane` and installed, else `null` |
+| panel bluetoothOpen is blueman-manager iff bluetooth enabled | else `null` |
+| panel bluetoothToggle is a command iff bluetooth enabled | else `null` |
+| panel closeNotifications closes the swaync panel iff swaync enabled | `swaync-client -cp -sw`, else `null` |
+| panel weather and weatherOpen query the configured location | both use `wttr.in/<constants.weather>` |
+| panel layouts are the format-* entries of waybarLayout | this compositor's `waybarLayout` without non-`format-` keys, not empty |
+| style.css styles #custom-control-center and its low / critical classes | the three selectors are present |
 | style.css has 16 palette defines | 16 `@define-color base0X #rrggbb;` lines equal to the home-manager stylix palette |
 | style.css has rules beyond the defines | file is not just the defines |
 | ExecStart points at the generated config and css | `-c %h/.config/waybar-<wm>/config -s .../style.css` |
+
+### Packages of each waybar enabled alone
+For each of hyprland, niri and mango: only that compositor is on, once with bluetooth and once with swaync. Each host has a twin with that `waybar-<wm>.enable = false`; a package counts only if `home.packages` holds it more often than in the twin.
+
+| Check | Expected |
+|-------|----------|
+| fixture runs only this waybar, the off twin none | only that compositor and bar config; the twin generates none |
+| the waybar installs everything it runs in home.packages | `btop`, `networkmanager`, `networkmanagerapplet`, `pavucontrol`, `wireplumber`, `xdg-utils`; `blueman` and `bluez` with bluetooth; `swaynotificationcenter` with swaync |
+| the waybar installs nothing for a disabled feature | no `blueman` / `bluez` without bluetooth, no `swaynotificationcenter` without swaync |
 
 ### Hyprland
 | Check | Expected |
 |-------|----------|
 | single bar | exactly one bar |
-| language on-click uses hyprctl switchxkblayout | present |
-| switchxkblayout targets the configured keyboard | `keyboardName` if set, else `all` |
-| no legacy hyprctl dispatch in config | absent |
-| waybarLayout override wins | every `waybarLayout` key lands in `hyprland/language` |
+| keyboardNext switches the configured keyboard, else all | `hyprctl switchxkblayout <keyboardName> next`, or `all` when empty |
+| no legacy hyprctl dispatch in bar or panel config | absent |
 | waybarWorkspaceIcons reach format-icons | all icons present plus `default` |
 | unit bound to hyprland-session.target | `WantedBy` and `PartOf` |
 
@@ -64,6 +101,7 @@ Runs in the `nixos-b` CI group (`test.conf`); 63 s inside the full parallel suit
 | bar outputs equal monitor names, in order | `output` list equals names parsed independently |
 | bar outputs are distinct | no duplicates |
 | no monitors gives one bar without output | fallback bar has no `output` |
+| keyboardNext dispatches switch_keyboard_layout | `mmsg dispatch switch_keyboard_layout` |
 | per-monitor modules use their own monitor name | tags/layout/window `exec` carry `--arg mon "<output>"` |
 | fallback bar resolves the focused monitor at runtime | focused-monitor jq lookup in `custom/tags` |
 | custom/layout case covers every layout symbol | S T M G K CT VT VS VG VK RT DW F VF |
@@ -73,15 +111,50 @@ Runs in the `nixos-b` CI group (`test.conf`); 63 s inside the full parallel suit
 | Check | Expected |
 |-------|----------|
 | single bar | exactly one bar |
-| language on-click switches layout via niri msg | `niri msg action switch-layout-next` |
+| keyboardNext switches layout via niri msg | `niri msg action switch-layout-next` |
 | workspaces on-click is activate | `activate` |
-| waybarLayout override wins | every key lands in `niri/language` |
 | unit bound to niri.service | `WantedBy`, `PartOf`, `After` |
 
 ### Cross-WM drift (variants with mango on)
 | Check | Expected |
 |-------|----------|
-| weather, wifi, bluetooth, mic, coffee, airplane, notification, pulseaudio, battery, clock identical | niri and mango copies equal the hyprland copy |
+| wifi, performance, coffee, notification, pulseaudio, clock identical | niri and mango copies equal the hyprland copy |
+| custom/control-center differs only by the config path | equal once `waybar-<wm>/` is normalised |
+| control-center.json differs only in the keyboard keys | equal without `keyboardState`, `keyboardNext`, `layouts` |
+| control-center.css identical | same text on all three |
+
+### Panel keyboard and mic commands (stubbed)
+| Check | Expected |
+|-------|----------|
+| hyprland keyboardState reads the named keyboard | the `keyboardName` device's layout |
+| hyprland keyboardState without keyboardName reads the main keyboard | the `main` device's layout |
+| niri / mango keyboardState reads the current layout | `names[current_idx]` / `.layout` |
+| micState (per WM) | unmuted source `live`; muted or missing source `muted` |
+| micToggle toggles the default source (per WM) | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
+
+### Clock, notification, wifi and bluetooth toggle (`bar_exec_checks.py`, stubbed)
+| Check | Expected |
+|-------|----------|
+| control: a command with another store tool | not run |
+| clock corpus covers every bar | at least 10 bars |
+| clock default / alternative, rendered for a fixed time | `12 Dec \| 05:36 PM` / `05:36 PM` |
+| wifi and notification modules | `return-type` `json`, tooltip left on |
+| notification left / right click | `swaync-client -t -sw` / `swaync-client -d -sw` |
+| no bar or panel command closes all notifications | no `swaync-client -C` / `--close-all` |
+| notification / wifi exec corpus | one script shared by at least 3 bars |
+| notification emits one json object per swaync event | 6 events give 6 objects |
+| notification icon and count (none, notification, inhibited, dnd with and without count) | idle, unread or do-not-disturb glyph, count only when above 0 |
+| notification tooltip (same 6 events) | count summary, `Do not disturb: on/off`, `Right click to turn it off/on` |
+| wifi wins over ethernet | wifi glyph alone, no SSID in the bar text |
+| wifi tooltip | connection name (HTML-escaped once), device, signal and frequency, IP, gateway, DNS, click hint; no `Network` line when the connection name equals the SSID, including `:` and `\` |
+| wifi tooltip, renamed connection | starts with `Network <ssid>`, then the connection name and the same rows |
+| ethernet | wired glyph alone; a docker `connected (externally)` link is skipped |
+| ethernet tooltip | speed, IP, gateway, comma-joined DNS; unknown speed and empty / `--` rows dropped |
+| only an externally connected link | offline glyph alone, `Not connected.` tooltip |
+| bluetoothToggle is one command on all bars | one distinct string |
+| bluetoothToggle while powered | `show`, `power off` |
+| bluetoothToggle while off | `show`, `rfkill unblock bluetooth`, `sleep 1`, `power on`, in order |
+| bar behaviour checks ran to the end | at least 30 results, empty stderr |
 
 ### custom/coffee exec output
 Every generated `custom/coffee.exec` is run with its `systemctl` store path swapped for a stub (`is-active` exits 0, then 3).
@@ -96,6 +169,74 @@ Every generated `custom/coffee.exec` is run with its `systemctl` store path swap
 ### Syntax and controls
 | Check | Expected |
 |-------|----------|
-| jq parses each generated config | valid object or array; the corpus has at least 5 config files |
-| all snippets pass bash -n | every `exec` / `on-click*` string of every bar (at least 50 collected) |
-| controls | monitor-name parser, `afterBattery` / `after` helpers, airplane signal and mode parsers, some variant renders the airplane pill (so the airplane checks are not vacuous), undefined-module detector, snippet collector, no-monitors variant effective, `waybarLayout` non-empty on the fixture, jq rejects truncated JSON, bash -n rejects an unterminated `if`, the always-shown detector rejects an empty off text and accepts an off line with a glyph span |
+| jq parses each generated config | bar configs and `control-center.json` are objects or arrays; at least 10 files |
+| all snippets pass bash -n | every `exec` / `on-click*` string of every bar and every panel command (at least 50 collected) |
+| controls | monitor-name parser; pulseaudio tooltip matcher rejects a missing, stale or reordered hint and a missing click command; the control matcher rejects a bare `wpctl`, the source instead of the sink, a non-toggle and another or missing scroll step; fixtures cover widgets on and off and both hyprland keyboard branches; power-verb matcher and stray-verb detector; `bar_state` / color parsers; undefined css color detector; airplane signal and mode parsers; the panel handles every mode `airplane.sh` prints; undefined-module detector; snippet collector; no-monitors variant effective; `waybarLayout` non-empty; `cpuHotTemp` defaults to 90 and reaches every exec; a fifth host with a different `cpuHotTemp` per waybar shows each passes its own; `custom/performance` equal under two hostnames; `performance.py` and its module definition name no host or machine type (with a detector control); the performance exec / click matchers reject other commands; jq rejects truncated JSON; bash -n rejects an unterminated `if`; the always-shown detector rejects an empty off text and accepts an off line with a glyph span |
+
+### control center logic (`check-nixos-waybar-control-center.sh`)
+| Check | Expected |
+|-------|----------|
+| control: the gi blocker makes an import fail | non-zero exit |
+| 80% and 21% discharging; 20% and 6%; 5% and 0% | `normal`; `low`; `critical` |
+| text, alt and class; tooltip | same state; names the battery level |
+| 3% charging or full | `normal` |
+| scope=Device battery | ignored, alone or ahead of the system battery |
+| mains and unreadable capacity; no supply | skipped; `normal` |
+| fake airplane `airplane` / `wifi-off` / `online` | `airplane` / `airplane` / `normal` with matching tooltip, bin only asked for `status` |
+| broken airplane output; priorities | `normal`; low battery wins over airplane, airplane shows on a healthy battery |
+| `bar_state` | table of battery, charging and airplane combinations |
+| `layout_label` | compositor names map to the `format-*` label, unknown names pass through |
+| `time_left` | energy and charge readings; empty for zero rate, no readings, charging |
+| `health` | `energy_full/energy_full_design`, else `charge_*`; rounded, capped at 100; `None` for no, partial, mixed, zero-design or unreadable readings |
+| `battery()` health; `status` with health files | reports capacity and health (`None` without readings); tooltip unchanged |
+| `time_to_full` | energy and charge readings while `Charging`; `0h 00m` when full; empty for now > full, zero rate, no full reading, any other status |
+| `battery()` status and `to_full` | charging reports `to_full` and no `time`; discharging the reverse |
+| `battery_tip` | `... until empty`, `... until full`, else the status |
+| `airplane_status` / `airplane_mode` | (mode, tooltip); missing tooltip empty; both empty for broken output, no `alt`, no command; `airplane_mode` is the mode |
+| `mic_tip` | `No microphone` without a volume reading; device name, `Live` / `Muted`, volume % (also above 100); state alone without a name; no % when unparsable |
+| `bluetooth_tip` | `Bluetooth is off` (no device asked); on with `Nothing connected`; connected devices in order, battery % when reported; each asked by address |
+| `smooth_outline` | radius clamped to half the small side / 1.528665; one move, four (line + three cubics); closed; inside and touching all four edges (plus a bounds-test control) |
+| `parallel_outline` (inset 0 and 0.5) | 25 points per cubic; every point `pad - inset` from the tile outline; inside the rectangle shrunk by `inset` and touching it on all sides |
+| hooks unset, empty, or `CC_RENDER` alone | no dump scheduled, nothing rendered, no file |
+| `CC_GEOMETRY_DUMP` alone; with `CC_RENDER` | dump file with the panel rectangle, no render; dump and render to the given path |
+| `status` with both hook variables set | writes neither file |
+| control: the panel was built on the stub | one stub application |
+| opening the panel | runs `closeNotifications` once; nothing when `null` |
+| second toggle | quits without starting anything |
+| bluetooth tile gesture | one, on the secondary button; runs `bluetoothToggle` and keeps the panel open |
+| bluetooth tile left click | runs `bluetoothOpen` and closes |
+| `bluetoothToggle` null | no gesture |
+| suspend, reboot, poweroff | first click starts nothing, second runs the command and closes |
+| arming another power button; expired confirmation | suspend does not run |
+| keyboard and weather tooltips | full value, then `Click to change the layout` / `Click to open wttr.in in the browser`; the hint alone when the value is empty |
+| bluetooth tooltip hints | open and right-click hints, on/off wording follows the adapter; only the hints of the configured commands |
+
+### performance module (`check-nixos-waybar-performance.sh`)
+| Check | Expected |
+|-------|----------|
+| full machine: row order and values | CPU, GPU, VRAM, RAM, Swap, Disk; Disk ends in `% used` |
+| text, alt and class; tooltip | same level; wrapped in `<tt>` |
+| filesystem of 2 TiB | shown in TiB |
+| one reading missing (CPU sensor, `/proc/stat`, GPU load, GPU temperature) | the other value stays, no dangling slash |
+| CPU or GPU row with nothing; `MemAvailable` or `SwapFree` missing; unreadable filesystem | only that row vanishes |
+| no swap; unused swap | no Swap line; `0 / 8.0 GiB` |
+| nothing readable | `No performance data`, `normal` |
+| video memory of 2 GiB; 1 MiB less | VRAM row; none |
+| two dedicated cards, either order | the larger one |
+| connector entry `card0-DP-1` | not a card |
+| suspended card beside an awake one; alone | the other GPU shows; no GPU or VRAM row |
+| sensor and idle-counter reads of a suspended card (with an awake-card control) | none |
+| fake `nvidia-smi`: figures, `[N/A]`, failure | fill GPU and VRAM; that value drops alone; nothing added |
+| nvidia card against a smaller / larger sysfs card | the larger one |
+| suspended NVIDIA card | `nvidia-smi` not run; the other GPU shows |
+| CPU and GPU at 79, 80, 89, 90 °C, no `--cpu-hot` | `normal`, `warm`, `warm`, `hot` |
+| `--cpu-hot` 72 and 99: CPU at limit -11, -10, -1, limit | `normal`, `warm`, `warm`, `hot` |
+| the same limits: GPU at 79, 80, 89, 90 °C | still `normal`, `warm`, `warm`, `hot` |
+| warm CPU beside a hot GPU | `hot` |
+| 9.94, 9.96, 10 GiB used; a 9.96 GiB total | `9.9`, `10`, `10`; `10` |
+| full CPU, GPU, memory and disk; hot non-CPU sensor | `normal` |
+| `coretemp`, `zenpower`, `cpu_thermal`; `x86_pkg_temp` zone | read as the CPU temperature |
+| xe and i915 idle residency of 100, 500, 0, 900 ms in a 500 ms sample | 80, 0, 100, 0 % load |
+| busy percentage and idle residency both present | the busy percentage |
+| unpatched run on an empty root | exactly one JSON line, no data |
+| unpatched run with `PERF_DISK` set | a Disk row |

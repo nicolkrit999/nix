@@ -12,6 +12,8 @@ delib.module {
     moduleOptions {
       enable = boolOption true;
       waybarLayout = attrsOption { };
+      # CPU °C at which the performance icon turns red (orange 10 below)
+      cpuHotTemp = intOption 90;
     };
 
   home.ifEnabled =
@@ -33,7 +35,9 @@ delib.module {
       waybarConfig = w.bar // w.modules // {
         modules-left = [ "niri/workspaces" ];
         modules-center = [ "clock" "custom/window" ];
-        modules-right = w.modulesRight "niri/language";
+        modules-right = w.modulesRight;
+        "custom/performance" = w.performanceModule cfg.cpuHotTemp;
+        "custom/control-center" = w.controlCenterModule "niri";
 
         "niri/workspaces" = {
           format = "{index}";
@@ -57,11 +61,6 @@ delib.module {
           interval = 1;
           tooltip = false;
         };
-
-        "niri/language" = {
-          format = "{}";
-          on-click = "niri msg action switch-layout-next";
-        } // cfg.waybarLayout;
       };
     in
     w.home
@@ -71,6 +70,11 @@ delib.module {
         enable = isNiriEnabled;
         target = "niri.service";
         config = waybarConfig;
+        keyboard = {
+          state = "niri msg -j keyboard-layouts | ${w.jq} -r '.names[.current_idx] // empty'";
+          next = "niri msg action switch-layout-next";
+          layouts = cfg.waybarLayout;
+        };
         css = w.workspacesCss + builtins.readFile ./style.css;
       } // {
       assertions = [

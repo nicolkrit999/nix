@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """Waybar contrast checker: see test-waybar-contrast-readme.md."""
+import ast
 import json
+import os
 import re
 import sys
+from pathlib import Path
 
 TEXT_MIN = 4.5
 ICON_MIN = 3.0
+CENTER_STATES = ("normal", "airplane", "low", "critical")
+PERF_STATES = ("normal", "warm", "hot")
+ICON_MODULES = ("custom/control-center", "custom/performance")
 WHITE = (1.0, 1.0, 1.0)
 BLACK = (0.0, 0.0, 0.0)
 
@@ -145,7 +151,7 @@ class Css:
                 continue
             m = re.match(r":([\w-]+)", rest)
             if m:
-                if m.group(1) not in ("hover", "active", "focus", "checked", "disabled"):
+                if m.group(1) not in ("hover", "active", "focus", "focus-visible", "checked", "disabled"):
                     raise CssError("unsupported pseudo-class :" + m.group(1))
                 if m.group(1) not in node.get("pseudo", ()):
                     return None
@@ -282,28 +288,48 @@ def states_for(name, cfg):
         return [("default", (), ()), ("hover", (), ("hover",)), ("active", ("active",), ()),
                 ("active+hover", ("active",), ("hover",)), ("urgent", ("urgent",), ()),
                 ("focused", ("focused",), ())]
-    if name == "battery":
-        out = [("normal", (), ())]
-        for s in cfg.get("states", {}):
-            out.append((s, (s,), ()))
-        out.append(("charging", ("charging",), ()))
-        out.append(("critical+charging", ("critical", "charging"), ()))
-        return out
     if name == "custom/coffee":
         return [("off", ("off",), ()), ("active", ("active",), ())]
-    if name == "custom/airplane":
-        return [("online", ("online",), ()), ("wifi-off", ("wifi-off",), ()), ("airplane", ("airplane",), ())]
+    if name == "custom/control-center":
+        return [(s, (s,), ()) for s in CENTER_STATES]
+    if name == "custom/performance":
+        return [(s, (s,), ()) for s in PERF_STATES]
     return [("normal", (), ())]
 
 
-def format_keys(cfg, state_classes, states):
-    keys = [k for k in cfg if k.startswith("format") and k != "format-icons"]
-    if "charging" in state_classes and "format-charging" in cfg:
-        return ["format-charging"]
-    for sc in state_classes:
-        if sc in states and "format-" + sc in cfg:
-            return ["format-" + sc]
-    return [k for k in keys if not any(k == "format-" + s for s in list(states) + ["charging"])]
+def only_span(cfg, state):
+    icons = cfg.get("format-icons")
+    icon = icons.get(state, "") if isinstance(icons, dict) else ""
+    return cfg.get("format") == "{icon}" and re.fullmatch(r"<span color='#[0-9a-fA-F]{6}'>[^<]*</span>", icon) is not None
+
+
+def ring_row(css, el, chain, minimum, slots, layers):
+    shadow = css.style(chain, len(chain) - 1).get("box-shadow", "")
+    m = re.match(r"inset 0 0 0 [1-9]\d*px (@\w+|#[0-9a-fA-F]{6})", shadow)
+    if not m:
+        return ("FAIL", el, "ring", None, None, None, "no inset ring: " + shadow)
+    return judged(el, "ring", parse_color(css.resolve(m.group(1))), layers, minimum, slots)
+
+
+def alarm_rows(css, name, label, chain, layers, slots):
+    el = f"{name}[{label}]"
+    if label == "low":
+        return [ring_row(css, el + " ring", chain, ICON_MIN, slots, layers)]
+    if label == "critical":
+        got, want = hexof(layers[-1]), css.resolve("@base08").strip().lower()
+        return [("PASS" if got == want else "FAIL", el + " red-fill", "fill", None, got, None, f"want base08 {want}")]
+    return []
+
+
+def pill_rows(css, el, chain, layers, slots):
+    """A missing pill selector would only WARN as "no background", so require it."""
+    want = css.defs.get("base01", "").strip().lower()
+    got = hexof(layers[-1]) if layers else None
+    hover = chain[:-1] + [{**chain[-1], "pseudo": ["hover"]}]
+    rest = css.style(chain, len(chain) - 1).get("box-shadow", "")
+    lit = css.style(hover, len(hover) - 1).get("box-shadow", "")
+    return [("PASS" if got == want else "FAIL", el + " pill", "fill", None, got, None, f"want base01 {want}"),
+            ("PASS" if "@base05" in lit and lit != rest else "FAIL", el + " hover hairline", "ring", None, None, None, lit)]
 
 
 def module_rows(css, name, cfg, slots):
@@ -324,12 +350,16 @@ def module_rows(css, name, cfg, slots):
             rows.append(("SKIP", el, "invisible (opacity 0)", None, None, None, ""))
             continue
         fg = css.fg(chain)
-        rows.append(judged(el, "text", fg, layers, TEXT_MIN, slots))
-        states = cfg.get("states", {}) if name == "battery" else {}
-        keys = format_keys(cfg, list(classes), states) if classes or name == "battery" else format_keys(cfg, [], states)
+        if name == "custom/performance":
+            rows += pill_rows(css, el, chain, layers, slots)
+        if not (name in ICON_MODULES and only_span(cfg, label)):
+            rows.append(judged(el, "text", fg, layers, TEXT_MIN, slots))
+        if name == "custom/control-center":
+            rows += alarm_rows(css, name, label, chain, layers, slots)
+        keys = [k for k in cfg if k.startswith("format") and k != "format-icons"]
         if not name.endswith("/workspaces"):
             keys = keys + [k for k in cfg if k in ("exec", "rewrite")]
-        if name == "custom/airplane":
+        if name in ICON_MODULES:
             keys = keys + ["format-icons"]
         seen = set()
         for k in keys:
@@ -400,10 +430,137 @@ def analyse(css_text, cfg_text, palette):
     return css, rows, len(mods)
 
 
+def panel_chain(*tail):
+    return [node("window", None, ["catcher"]), node("box"), node("box", None, ["panel"])] + list(tail)
+
+
+SURFACE_SLOTS = {"panel": "base00", "tile": "base01", "line": "base05", "alarm": "base08"}
+PAINT_PATTERNS = {
+    "panel": r'paint\(self, snapshot, rgba\("(\w+)"\)',
+    "tile": r'fill = rgba\("(\w+)" if tile\.has_css_class\("confirm"\) else "(\w+)"\)',
+    "ring": r'FOCUS_VISIBLE:\s+paint\(tile, snapshot, fill, rgba\("(\w+)"\)',
+    "confirm drops the icon accent": r"glyph\.set_text\(glyph\.get_text\(\)\)",
+}
+COLOR_PROPS = ("color", "background", "border", "outline", "box-shadow", "text-shadow", "caret-color")
+CSS_KEYWORDS = {"none", "transparent", "inherit", "solid", "inset", "alpha", "px", "background", "color"}
+
+
+def paint_names(source):
+    """Which entry of the colors json control-center.py paints behind each surface."""
+    found = {k: re.search(p, source) for k, p in PAINT_PATTERNS.items()}
+    missing = sorted(k for k, m in found.items() if m is None)
+    if missing:
+        raise CssError(f"cannot find the paint calls in control-center.py: {missing}")
+    return {"panel": found["panel"][1], "confirm": found["tile"][1], "tile": found["tile"][2], "ring": found["ring"][1]}
+
+
+def hardcoded_css(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    bad = re.findall(r"@define-color[^;]*;", text)
+    for body in re.findall(r"\{([^{}]*)\}", text):
+        for decl in body.split(";"):
+            prop, _, value = decl.partition(":")
+            if not prop.strip().startswith(COLOR_PROPS):
+                continue
+            rest = re.sub(r"@\w+|(?<![#\w])\d*\.?\d+(px|%)?", " ", value)
+            if "#" in rest or set(re.findall(r"[a-zA-Z-]+", rest)) - CSS_KEYWORDS:
+                bad.append(decl.strip())
+    return bad
+
+
+def hardcoded_py(source):
+    named = {"white", "black", "red", "green", "blue", "yellow", "orange", "purple", "gray", "grey", "cyan", "magenta"}
+    bad = []
+    for n in ast.walk(ast.parse(source)):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            if n.value.lower() in named or re.search(r"#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b|\b(?:rgb|hsl)a?\(", n.value):
+                bad.append(n.value[:60])
+        elif isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "RGBA" and (n.args or n.keywords):
+            bad.append("Gdk.RGBA(...) with literal channels")
+        elif isinstance(n, ast.Assign) and any(getattr(t, "attr", "") in ("red", "green", "blue") for t in n.targets):
+            bad.append("RGBA channel assignment")
+    return bad
+
+
+def panel_rows(css_text, cfg_text, palette, names):
+    css = Css(css_text)
+    colors = json.loads(cfg_text)["colors"]
+    slots = slot_names(palette)
+    rows = []
+
+    def verdict(ok, el, got, note):
+        rows.append(("PASS" if ok else "FAIL", el, "fill", None, got, None, note))
+
+    absent = sorted({*SURFACE_SLOTS, "ring", *names.values()} - set(colors))
+    if absent:
+        verdict(False, "panel surface colors", None, f"missing in control-center.json: {absent}")
+        return css, rows
+    for key, slot in SURFACE_SLOTS.items():
+        want = "#" + palette[slot].lower() if palette else colors[key].lower()
+        verdict(colors[key].lower() == want, f"panel json colors.{key}", colors[key], f"want {slot}")
+    want = css.defs.get("ring_visible", "").lower()
+    verdict(colors["ring"].lower() == want, "panel json colors.ring", colors["ring"], "want @ring_visible")
+
+    def behind(chain, surface, name):
+        """The painted fill, then whatever CSS draws on top of it below the painted widget."""
+        layers = [parse_color(colors[name])]
+        for pos in range(surface + 1, len(chain)):
+            st = css.style(chain, pos)
+            val = st.get("background-color", st.get("background"))
+            if val is not None and parse_color(css.resolve(val))[3] > 0:
+                layers.append(parse_color(css.resolve(val)))
+        return layers
+
+    heading = panel_chain(node("label", None, ["heading"]))
+    rows.append(judged("panel heading", "text", css.fg(heading), behind(heading, 2, names["panel"]), TEXT_MIN, slots))
+
+    def tile(tag="button", id_="mic", classes=(), pseudo=()):
+        return panel_chain(node("box"), node(tag, id_, ["tile", *classes], pseudo))
+
+    for state, args, fill in (("tile", {}, "tile"), ("hover", {"pseudo": ("hover",)}, "tile"),
+                              ("battery", {"tag": "box", "id_": "battery"}, "tile"),
+                              ("confirm", {"classes": ("confirm",)}, "confirm"),
+                              ("confirm+hover", {"classes": ("confirm",), "pseudo": ("hover",)}, "confirm")):
+        chain = tile(**args)
+        for part in ("title", "value", "icon"):
+            leaf = chain + [node("box"), node("label", None, [part])]
+            layers = behind(leaf, len(chain) - 1, names[fill])
+            rows.append(judged(f"panel {state} {part}", "text", css.fg(leaf), layers, TEXT_MIN, slots))
+    layers = [parse_color(colors[names["tile"]])]
+    for name, color in sorted(colors.items()):
+        if name.startswith("base"):
+            rows.append(judged(f"panel tile icon colors.{name}", "span", parse_color(color), layers, ICON_MIN, slots))
+    rows.append(judged("panel focus ring", "ring", parse_color(colors[names["ring"]]), layers, ICON_MIN, slots))
+    tip = css.bg_layers(tooltip_chain())
+    if tip and tip[0][3] >= 1:
+        rows.append(judged("panel tooltip", "text", css.fg(tooltip_chain()), tip, TEXT_MIN, slots))
+    else:
+        verdict(False, "panel tooltip", None, "no opaque tooltip background")
+    return css, rows
+
+
 def line(status, scheme, wm, el, kind, fg, bg, r, note):
     col = {"PASS": G, "FAIL": R, "WARN": Y, "SKIP": Y}[status]
     rs = "-" if r is None else f"{r:5.2f}"
     return f"  {col}{status:4}{X} {scheme:17} {wm:9} {el:58} {kind:5} fg={fg or '-':8} bg={bg or '-':11} {rs}  {note}"
+
+
+def notification_icons(cfg_text, rows):
+    """The unread and do-not-disturb spans passed to jq that no row judged."""
+    bars = json.loads(cfg_text)
+    bar = bars[0] if isinstance(bars, list) else bars
+    script = bar.get("custom/notification", {}).get("exec", "")
+    colors = dict(re.findall(r"""--arg (on|dnd) "<span color='(#[0-9a-fA-F]{6})'>""", script))
+    judged_fg = {r[3] for r in rows if r[1].startswith("custom/notification") and r[2] == "span"}
+    return [k for k in ("on", "dnd") if k not in colors or hexof(parse_color(colors[k])) not in judged_fg]
+
+
+def synth_notification(dnd):
+    css = "window#waybar { color: #000000; }\n#custom-notification { background-color: #ffffff; }\ntooltip { background-color: #ffffff; color: #000000; }"
+    script = f"""x --arg on "<span color='#000000'>a</span>" --arg dnd "<span color='{dnd}'>b</span>" """
+    cfg = json.dumps({"modules-right": ["custom/notification"], "custom/notification": {"format": "{}", "exec": script}})
+    _, rows, _ = analyse(css, cfg, {})
+    return cfg, rows
 
 
 def synth(text_fg, span_fg, bg="#ffffff"):
@@ -414,11 +571,45 @@ def synth(text_fg, span_fg, bg="#ffffff"):
     return pick("text"), pick("span")
 
 
-def synth_airplane(span_fg, state="airplane", bg="#ffffff"):
-    css = f"@define-color pill {bg};\nwindow#waybar {{ background-color: transparent; color: #000000; }}\n#custom-airplane {{ background-color: @pill; color: #000000; }}\ntooltip {{ background-color: #ffffff; color: #000000; }}"
-    cfg = json.dumps({"modules-right": ["custom/airplane"], "custom/airplane": {"format": "{icon}", "format-icons": {"online": "<span color='#000000'>a</span>", "wifi-off": "<span color='#000000'>b</span>", state: f"<span color='{span_fg}'>c</span>"}}})
+def synth_center(span_fg="#000000", ring="#000000", fill="#cc0000", state="airplane", bg="#ffffff", bare_critical=False):
+    css = (f"@define-color pill {bg}; @define-color base08 #cc0000;\nwindow#waybar {{ background-color: transparent; color: #000000; }}\n"
+           f"#custom-control-center {{ background-color: @pill; color: #000000; }}\n"
+           f"#custom-control-center.low {{ box-shadow: inset 0 0 0 3px {ring}, 0 1px 3px rgba(0, 0, 0, 0.35); }}\n"
+           f"#custom-control-center.critical {{ background-color: {fill}; }}\n"
+           "tooltip { background-color: #ffffff; color: #000000; }")
+    icons = {s: "<span color='#000000'>a</span>" for s in CENTER_STATES}
+    icons["critical"] = "<span color='#ffffff'>a</span>"
+    icons[state] = f"<span color='{span_fg}'>c</span>"
+    if bare_critical:
+        icons["critical"] = "a"
+    cfg = json.dumps({"modules-right": ["custom/control-center"], "custom/control-center": {"format": "{icon}", "format-icons": icons}})
     _, rows, _ = analyse(css, cfg, {})
-    return [r[0] for r in rows if r[1].startswith(f"custom/airplane[{state}]") and r[2] == "span"]
+    pick = lambda suffix: [r[0] for r in rows if r[1] == "custom/control-center" + suffix]
+    return {"text": pick("[critical]"), "span": pick(f"[{state}] span(format-icons)"), "ring": pick("[low] ring"), "fill": pick("[critical] red-fill")}
+
+
+def synth_performance(hot="#000000", selectors="#custom-performance", hover="#custom-performance:hover"):
+    css = ("@define-color base01 #ffffff; @define-color base05 #000000;\nwindow#waybar { background-color: transparent; color: #000000; }\n"
+           f"{selectors} {{ background-color: @base01; color: #000000; }}\n"
+           f"{hover} {{ box-shadow: inset 0 0 0 1px alpha(@base05, 0.5); }}\n"
+           "tooltip { background-color: #ffffff; color: #000000; }")
+    icons = {s: "<span color='#000000'>a</span>" for s in PERF_STATES}
+    icons["hot"] = f"<span color='{hot}'>a</span>"
+    cfg = json.dumps({"modules-right": ["custom/performance"], "custom/performance": {"format": "{icon}", "format-icons": icons}})
+    _, rows, _ = analyse(css, cfg, {})
+    return sorted(r[1] for r in rows if r[0] == "FAIL")
+
+
+def synth_panel(confirm_fg="#ffffff", heading="#000000", extra="", names=None,
+                tooltip="tooltip { background: #ffffff; }", **override):
+    css = ("@define-color ring_visible #000000;\n* { color: #000000; }\n"
+           f".heading {{ color: {heading}; }}\n"
+           f"button.tile.confirm label {{ color: {confirm_fg}; }}\n" + tooltip + extra)
+    colors = {"panel": "#ffffff", "tile": "#ffffff", "line": "#000000", "alarm": "#aa0000", "ring": "#000000",
+              "base0A": "#000000", **override}
+    names = {"panel": "panel", "tile": "tile", "confirm": "alarm", "ring": "ring", **(names or {})}
+    _, rows = panel_rows(css, json.dumps({"colors": colors}), {}, names)
+    return sorted({r[1] for r in rows if r[0] == "FAIL"})
 
 
 def controls():
@@ -452,8 +643,55 @@ def controls():
         ("span at 4.4:1 passes (icon threshold is 3:1)", synth("#000000", "#787878")[1], ["PASS"]),
     ]
     cases += [
-        ("airplane format-icons span at 1:1 fails", synth_airplane("#ffffff"), ["FAIL"]),
-        ("airplane format-icons span at 21:1 passes", synth_airplane("#000000"), ["PASS"]),
+        ("control-center format-icons span at 1:1 fails", synth_center("#ffffff")["span"], ["FAIL"]),
+        ("control-center format-icons span at 21:1 passes", synth_center("#000000")["span"], ["PASS"]),
+        ("low ring at 1:1 fails", synth_center(ring="#ffffff")["ring"], ["FAIL"]),
+        ("low ring at 21:1 passes", synth_center()["ring"], ["PASS"]),
+        ("critical without the base08 fill fails", synth_center(fill="#00aa00")["fill"], ["FAIL"]),
+        ("critical with the base08 fill passes", synth_center()["fill"], ["PASS"]),
+        ("fully spanned icon has no CSS text to judge", synth_center()["text"], []),
+        ("unspanned critical glyph is judged as text and fails", synth_center(bare_critical=True)["text"], ["FAIL"]),
+        ("good synthetic panel has no FAIL", synth_panel(), []),
+        ("panel accent equal to the tile fails", synth_panel(base0A="#ffffff"), ["panel tile icon colors.base0A"]),
+        ("panel heading equal to the painted panel fails", synth_panel(heading="#ffffff"), ["panel heading"]),
+        ("panel heading is judged on the colour the code paints", synth_panel(names={"panel": "line"}), ["panel heading"]),
+        ("panel body text is judged on the colour the code paints", synth_panel(names={"tile": "line"}),
+         sorted([f"panel {s} {p}" for s in ("tile", "hover", "battery") for p in ("title", "value", "icon")]
+                + ["panel focus ring", "panel tile icon colors.base0A"])),
+        ("panel CSS background over the paint is taken into account", synth_panel(extra=".value { background: #000000; }"),
+         sorted(f"panel {s} value" for s in ("tile", "hover", "battery"))),
+        ("panel confirm text equal to its fill fails", synth_panel(confirm_fg="#aa0000"),
+         sorted(f"panel {s} {p}" for s in ("confirm", "confirm+hover") for p in ("title", "value", "icon"))),
+        ("panel tooltip text equal to its background fails",
+         synth_panel(extra=" tooltip label { color: #ffffff; }"), ["panel tooltip"]),
+        ("panel tooltip without a background fails", synth_panel(tooltip=""), ["panel tooltip"]),
+        ("panel focus ring equal to the tile fails", synth_panel(ring="#ffffff"),
+         ["panel focus ring", "panel json colors.ring"]),
+    ]
+    cases += [
+        ("good performance pill has no FAIL", synth_performance(), []),
+        ("performance hot icon at 1:1 fails", synth_performance(hot="#ffffff"), ["custom/performance[hot] span(format-icons)"]),
+        ("performance without its pill selector fails", synth_performance(selectors="#other"),
+         sorted(f"custom/performance[{s}] pill" for s in PERF_STATES)),
+        ("performance without its hover selector fails", synth_performance(hover="#other:hover"),
+         sorted(f"custom/performance[{s}] hover hairline" for s in PERF_STATES)),
+    ]
+    cases += [
+        ("do-not-disturb icon equal to its pill fails",
+         [r[0] for r in synth_notification("#ffffff")[1] if r[2] == "span"], ["PASS", "FAIL"]),
+        ("unread and do-not-disturb spans are both found", notification_icons(*synth_notification("#111111")), []),
+        ("an unjudged do-not-disturb span is reported",
+         notification_icons(synth_notification("#111111")[0], synth_notification("#000000")[1]), ["dnd"]),
+    ]
+    cases += [
+        ("hardcoded hex in css is caught", bool(hardcoded_css(".a { color: #fff; }")), True),
+        ("hardcoded named colour in css is caught", bool(hardcoded_css(".a { border: 1px solid red; }")), True),
+        ("hardcoded rgba() in css is caught", bool(hardcoded_css(".a { box-shadow: 0 0 2px rgba(0, 0, 0, 0.3); }")), True),
+        ("css define in the source file is caught", bool(hardcoded_css("@define-color a #000000;")), True),
+        ("palette references in css are accepted", hardcoded_css("#add { background: alpha(@base00, 0.01); border: none; }"), []),
+        ("hardcoded hex in python is caught", bool(hardcoded_py("x = f\"<span color='#ff0000'>{y}</span>\"")), True),
+        ("hardcoded named colour in python is caught", bool(hardcoded_py("rgba('red')")), True),
+        ("palette lookups in python are accepted", hardcoded_py("c = Gdk.RGBA()\nc.parse(colors['panel'])"), []),
     ]
     for name, got, want in cases:
         chk(f"synthetic css/config through analyse(): {name}", got == want, f"got {got}")
@@ -470,6 +708,18 @@ def main(path):
         print(f"  {G + 'PASS' if ok else R + 'FAIL'}{X} {name} {detail if not ok else ''}")
         fails += 0 if ok else 1
     wms = ["hyprland", "niri", "mango"]
+    module = Path(__file__).resolve().parents[4] / "modules/nixos/programs/waybar"
+    source = Path(os.environ.get("CC_SRC", module / "control-center.py")).read_text()
+    style = Path(os.environ.get("CC_CSS", module / "control-center.css")).read_text()
+    print("\nControl center sources")
+    for name, found in (("control-center.css", hardcoded_css(style)), ("control-center.py", hardcoded_py(source))):
+        print(f"  {R + 'FAIL' if found else G + 'PASS'}{X} no hardcoded colour in {name} {found or ''}")
+        fails += 1 if found else 0
+    try:
+        names = paint_names(source)
+    except CssError as e:
+        print(f"  {R}FAIL{X} {e}")
+        return 1
     for sk in order:
         s = data[sk]
         flat = s["role"] == "edge"
@@ -507,6 +757,34 @@ def main(path):
                 st = row[0]
                 counts[st] += 1
                 print(line(st, sk, wm, row[1], row[2], row[3], row[4], row[5], row[6]))
+            rows_seen = rows
+            if not b["panelCss"] or not b["panelConfig"]:
+                print(f"  {R}FAIL{X} {wm}: control center css/json not generated")
+                counts["FAIL"] += 1
+            else:
+                try:
+                    pcss, prows = panel_rows(b["panelCss"], b["panelConfig"], s["palette"], names)
+                except CssError as e:
+                    print(f"  {R}FAIL{X} {wm} panel: {e}")
+                    counts["FAIL"] += 1
+                    prows = []
+                else:
+                    if any(pcss.defs.get(k, "").lower() != "#" + s["palette"][k].lower() for k in s["palette"]):
+                        print(f"  {R}FAIL{X} {wm}: palette not applied to the panel @define-color")
+                        counts["FAIL"] += 1
+                for row in prows:
+                    counts[row[0]] += 1
+                    print(line(row[0], sk, wm, *row[1:]))
+                rows_seen = rows + prows
+            missing = [m for m in ("custom/control-center[low]", "custom/control-center[critical]", "custom/performance[hot] span", "custom/performance[hot] pill", "custom/coffee[off]", "panel confirm title", "panel tooltip")
+                       if not any(r[1].startswith(m) for r in rows_seen)]
+            if missing:
+                print(f"  {R}FAIL{X} {wm}: elements never judged: {missing}")
+                counts["FAIL"] += 1
+            unjudged = notification_icons(b["config"], rows)
+            if unjudged:
+                print(f"  {R}FAIL{X} {wm}: notification icons never judged: {unjudged}")
+                counts["FAIL"] += 1
             matrix[(sk, wm)] = counts
             fails += counts["FAIL"] - (1 if bad else 0) - (1 if len(rows) < 12 or nmods < 5 else 0)
             if flat:

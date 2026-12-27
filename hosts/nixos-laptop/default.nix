@@ -556,6 +556,7 @@ delib.host {
         waybar-hyprland = {
           enable = true;
           waybarLayout = langLayout;
+          cpuHotTemp = 90; # Core Ultra X7 358H limit is 100 °C
           waybarWorkspaceIcons = {
             "1" = "";
             "2" = ":";
@@ -574,11 +575,13 @@ delib.host {
         waybar-mango = {
           enable = false;
           waybarLayout = langLayout;
+          cpuHotTemp = 90; # Core Ultra X7 358H limit is 100 °C
         };
 
         waybar-niri = {
           enable = false;
           waybarLayout = langLayout;
+          cpuHotTemp = 90; # Core Ultra X7 358H limit is 100 °C
         };
 
         # ---------------------------------------------------------------

@@ -316,6 +316,8 @@ let
         crit = text c.base08 c.base00;
         tooltip = text c.base00 c.base05;
         tagEmpty = text c.base01 c.base04;
+        # control-center section headings, on the panel's base00
+        heading = accentOn c.base00 4.5 c.base0D;
       };
       # non-text rings/underlines, each >= 3:1 on the surface it is drawn on
       ring = {
@@ -346,7 +348,7 @@ let
           "base0E"
           "base0F"
         ]
-        + lib.concatMapStrings (n: "@define-color fg_${n} ${fg.${n}};\n") [ "pill" "active" "hover" "crit" "tooltip" "tagEmpty" ]
+        + lib.concatMapStrings (n: "@define-color fg_${n} ${fg.${n}};\n") [ "pill" "active" "hover" "crit" "tooltip" "tagEmpty" "heading" ]
         + lib.concatMapStrings (n: "@define-color ring_${n} ${ring.${n}};\n") [ "active" "warn" "visible" ];
     };
 
@@ -357,9 +359,83 @@ let
       inherit (myconfig.constants) hostname mainLocale user;
       jq = "${pkgs.jq}/bin/jq";
       weather = lib.escapeURL myconfig.constants.weather;
+
+      controlCenter = pkgs.stdenvNoCC.mkDerivation {
+        name = "waybar-control-center";
+        dontUnpack = true;
+        nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection ];
+        buildInputs = [ pkgs.gtk4 pkgs.gtk4-layer-shell ];
+        installPhase = ''
+          install -Dm755 ${./control-center.py} $out/bin/waybar-control-center
+          sed -i '1i #!${pkgs.python3.withPackages (ps: [ ps.pygobject3 ])}/bin/python3' $out/bin/waybar-control-center
+        '';
+        preFixup = ''
+          gappsWrapperArgs+=(--set CC_LAYER_SHELL ${pkgs.gtk4-layer-shell}/lib/libgtk4-layer-shell.so)
+        '';
+        meta.mainProgram = "waybar-control-center";
+      };
+      controlCenterArgs = name: "--config \"$HOME/.config/waybar-${name}/control-center.json\"";
+
+      # The bar icon and its panel. keyboard = { state; next; layouts; } is the only per-compositor part.
+      controlCenterModule = name: {
+        format = "{icon}";
+        return-type = "json";
+        format-icons = {
+          normal = "<span color='${t.fg.pill}'>󱕂</span>";
+          airplane = "<span color='${t.accent c.base0A}'>󱕂</span>";
+          low = "<span color='${t.accent c.base09}'>󱕂</span>";
+          critical = "<span color='${t.fg.crit}'>󱕂</span>";
+        };
+        exec = "${lib.getExe controlCenter} status ${controlCenterArgs name}";
+        on-click = "${lib.getExe controlCenter} toggle ${controlCenterArgs name} --style \"$HOME/.config/waybar-${name}/control-center.css\"";
+        signal = 9;
+        interval = 5;
+      };
+
+      # cpuHotTemp differs per chip, so each waybar passes its own option.
+      performanceModule = cpuHotTemp: {
+        format = "{icon}";
+        return-type = "json";
+        format-icons = {
+          normal = "<span color='${t.fg.pill}'>󰓅</span>";
+          warm = "<span color='${t.accent c.base09}'>󰓅</span>";
+          hot = "<span color='${t.accent c.base08}'>󰓅</span>";
+        };
+        exec = "${pkgs.python3}/bin/python3 ${./performance.py} --cpu-hot ${toString cpuHotTemp}";
+        interval = 5;
+        on-click = "${myconfig.constants.terminal.name} -e ${lib.getExe pkgs.btop}";
+      };
+
+      controlCenterConfig = bar: keyboard: {
+        top = bar.margin-top + bar.height + 8;
+        right = bar.margin-right + 4;
+        colors = lib.genAttrs [ "base08" "base09" "base0A" "base0B" "base0C" "base0D" "base0E" ] (n: t.accent c.${n}) // {
+          # surfaces the panel paints itself
+          panel = c.base00;
+          tile = c.base01;
+          line = c.base05;
+          alarm = c.base08;
+          ring = t.ring.visible;
+        };
+        keyboardState = keyboard.state;
+        keyboardNext = keyboard.next;
+        layouts = lib.filterAttrs (n: _: lib.hasPrefix "format-" n) keyboard.layouts;
+        weather = "${lib.getExe pkgs.curl} -sf --max-time 10 'wttr.in/${weather}?format=%c%t' | sed 's/ //'";
+        weatherOpen = "${pkgs.xdg-utils}/bin/xdg-open 'https://wttr.in/${weather}'";
+        micState = ''if wpctl inspect @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1 && ! wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED; then echo live; else echo muted; fi'';
+        micToggle = "wpctl inspect @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1 && wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+        airplane = if myconfig.services.airplane.enable then "${myconfig.services.airplane.package}/bin/airplane" else null;
+        bluetoothOpen = if myconfig.bluetooth.enable then "blueman-manager" else null;
+        # unblock first: a soft-blocked adapter refuses to power on
+        bluetoothToggle = if myconfig.bluetooth.enable then ''if bluetoothctl show | grep -q "Powered: yes"; then bluetoothctl power off; else ${pkgs.util-linux}/bin/rfkill unblock bluetooth; sleep 1; bluetoothctl power on; fi'' else null;
+        closeNotifications = if myconfig.services.swaync.enable then "swaync-client -cp -sw" else null;
+        suspend = "${pkgs.systemd}/bin/systemctl suspend";
+        reboot = "${pkgs.systemd}/bin/systemctl reboot";
+        poweroff = "${pkgs.systemd}/bin/systemctl poweroff";
+      };
     in
     {
-      inherit c t jq;
+      inherit c t jq controlCenterModule performanceModule;
       userHost = "${user}<span font_family='JetBrainsMono Nerd Font Propo'>󱄅</span>${hostname}";
       workspacesCss = builtins.readFile ./workspaces.css;
 
@@ -373,22 +449,13 @@ let
         margin-right = 16;
       };
 
-      modulesRight = language:
-        [ language "custom/weather" "pulseaudio" "custom/wifi" "battery" ]
-        ++ lib.optional myconfig.services.airplane.enable "custom/airplane"
-        ++ [ "custom/bluetooth" "custom/mic" ]
+      modulesRight =
+        [ "pulseaudio" "custom/wifi" ]
         ++ lib.optional myconfig.services.coffee.enable "custom/coffee"
+        ++ [ "custom/performance" "custom/control-center" ]
         ++ lib.optional myconfig.services.swaync.enable "custom/notification";
 
       modules = {
-        "custom/weather" = {
-          format = "{}";
-          exec = "${lib.getExe pkgs.curl} -sf --max-time 10 'wttr.in/${weather}?format=%c%t' | sed 's/ //'";
-          interval = 300;
-          class = "weather";
-          on-click = "${pkgs.xdg-utils}/bin/xdg-open \"https://wttr.in/${weather}\"";
-        };
-
         "pulseaudio" = {
           format = "<span color='${t.accent c.base0D}'>{icon}</span> {volume}%";
           format-bluetooth = "<span color='${t.accent c.base0D}'>{icon}</span> {volume}%";
@@ -403,45 +470,9 @@ let
             default = [ "󰕿" "󰖀" "󰕾" ];
           };
           on-click = lib.getExe pkgs.pavucontrol;
-        };
-
-        "custom/mic" = {
-          format = "{}";
-          exec = ''
-            if ! wpctl inspect @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1 \
-              || wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED; then
-              echo "<span color='${t.accent c.base08}'>󰍭</span>"
-            else
-              echo "<span color='${t.accent c.base0B}'>󰍬</span>"
-            fi
-          '';
-          interval = 1;
-          on-click = "wpctl inspect @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1 && wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
-          tooltip = false;
-        };
-
-        "battery" = {
-          states = { warning = 20; critical = 5; };
-          format = "<span color='${t.accent c.base0A}'>{icon}</span> {capacity}%";
-          format-charging = "<span color='${t.accent c.base0B}'>󰂄</span> {capacity}%";
-          format-critical = "<span color='${t.fg.crit}'>{icon}</span> {capacity}% {time}";
-          format-alt = "{time} <span color='${t.accent c.base0A}'>{icon}</span>";
-          format-icons = [ "󰂎" "󰁻" "󰁾" "󰂀" "󰁹" ];
-        };
-
-        "custom/airplane" = {
-          format = "{icon}";
-          return-type = "json";
-          format-icons = {
-            online = "<span color='${t.accent c.base0C}'>󰀞</span>";
-            wifi-off = "<span color='${t.accent c.base0A}'>󰤮</span>";
-            airplane = "<span color='${t.accent c.base08}'>󰀝</span>";
-          };
-          exec = "${myconfig.services.airplane.package}/bin/airplane status";
-          on-click = "${myconfig.services.airplane.package}/bin/airplane toggle";
-          on-click-right = "${myconfig.services.airplane.package}/bin/airplane pick";
-          signal = 9;
-          interval = 30;
+          tooltip-format = "{desc}\nVolume {volume}%\nClick to open the volume mixer\nRight click to mute or unmute\nScroll to change the volume by 5%";
+          on-click-right = "${lib.getExe' pkgs.wireplumber "wpctl"} set-mute @DEFAULT_AUDIO_SINK@ toggle";
+          scroll-step = 5;
         };
 
         "custom/coffee" = {
@@ -461,8 +492,8 @@ let
 
         "clock" = {
           locale = mainLocale;
-          format = "<span color='${t.accent c.base0E}'></span> {:%I:%M %p}";
-          format-alt = "<span color='${t.accent c.base0E}'></span> {:%m/%d/%Y - %I:%M %p}";
+          format = "<span color='${t.accent c.base0E}'></span> {:%d %b | %I:%M %p}";
+          format-alt = "<span color='${t.accent c.base0E}'></span> {:%I:%M %p}";
           tooltip-format = "<tt><small>{calendar}</small></tt>";
           calendar = {
             mode = "year";
@@ -474,56 +505,87 @@ let
 
         "custom/notification" = {
           format = "{}";
+          return-type = "json";
           exec = ''
             swaync-client -swb 2>/dev/null \
-              | ${jq} --unbuffered -r --arg on "<span color='${t.accent c.base09}'>󰂚</span>" \
-                  'if (.text | tonumber) > 0 then "\($on) \(.text)" else "󰂜" end'
+              | ${jq} --unbuffered -c \
+                  --arg on "<span color='${t.accent c.base09}'>󰂚</span>" \
+                  --arg dnd "<span color='${t.accent c.base08}'>󰂛</span>" \
+                  '(.alt | test("dnd")) as $quiet | (.text | tonumber) as $n | {
+                     text: ((if $quiet then $dnd elif $n > 0 then $on else "󰂜" end) + (if $n > 0 then " \($n)" else "" end)),
+                     tooltip: ([
+                       (if $n == 0 then "No notifications" elif $n == 1 then "1 notification" else "\($n) notifications" end),
+                       "Do not disturb: \(if $quiet then "on" else "off" end)",
+                       "Right click to turn it \(if $quiet then "off" else "on" end)"
+                     ] | join("\n"))
+                   }'
           '';
           restart-interval = 5;
           on-click = "swaync-client -t -sw";
-          on-click-right = "swaync-client -C";
-          tooltip = false;
+          on-click-right = "swaync-client -d -sw";
         };
 
         "custom/wifi" = {
           format = "{}";
+          return-type = "json";
           exec = ''
+            # first connected device of a type; docker's "connected (externally)" links do not count
+            device() { nmcli -t -f DEVICE,TYPE,STATE dev 2>/dev/null | sed -n "s/^\([^:]*\):$1:connected$/\1/p" | head -n1; }
+            details() {
+              nmcli -t -f GENERAL.CONNECTION,CAPABILITIES.SPEED,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS dev show "$1" 2>/dev/null \
+                | ${jq} -Rrn --arg dev "$1" --arg link "$2" '
+                    [inputs | capture("^(?<k>[^:\\[]+)[^:]*:(?<v>.*)$") | select(.v != "" and .v != "--")] as $all
+                    | def get($k): [$all[] | select(.k == $k) | .v] | join(", ");
+                    def row($label; $v): if $v == "" then empty else "\($label) \($v)" end;
+                    (if $link != "" then $link elif (get("CAPABILITIES.SPEED") | test("^[0-9]")) then get("CAPABILITIES.SPEED") else "" end) as $speed
+                    | [ (get("GENERAL.CONNECTION") | select(. != "")),
+                        ([$dev, $speed] | map(select(. != "")) | join(" · ")),
+                        row("IP"; get("IP4.ADDRESS")),
+                        row("Gateway"; get("IP4.GATEWAY")),
+                        row("DNS"; get("IP4.DNS")),
+                        "Click to edit connections" ] | join("\n")'
+            }
             wifi_info=$(nmcli -t -f active,ssid dev wifi list --rescan no 2>/dev/null \
-              | sed -n 's/^yes://p' | sed 's/\\:/:/g' | ${jq} -Rr '@html')
+              | sed -n 's/^yes://p')
             if [ -n "$wifi_info" ]; then
-              echo "<span color='${t.accent c.base0C}'>󰤨</span> $wifi_info"
-            elif nmcli -t -f TYPE,STATE dev 2>/dev/null | grep -q "ethernet:connected"; then
-              echo "<span color='${t.accent c.base0C}'>󰈀</span> ${hostname}"
+              text="<span color='${t.accent c.base0C}'>󰤨</span>"
+              radio=$(nmcli -t -f active,signal,freq dev wifi list --rescan no 2>/dev/null \
+                | sed -n 's/^yes:\([0-9]*\):\(.*\)$/signal \1% · \2/p' | head -n1)
+              tip=$(details "$(device wifi)" "$radio")
+              # a renamed connection would otherwise hide the network name
+              ssid=$(printf '%s\n' "$wifi_info" | head -n1 | sed 's/\\\(.\)/\1/g')
+              [ "$(printf '%s\n' "$tip" | head -n1)" = "$ssid" ] || tip=$(printf 'Network %s\n%s' "$ssid" "$tip")
+            elif [ -n "$(device ethernet)" ]; then
+              text="<span color='${t.accent c.base0C}'>󰈀</span>"
+              tip=$(details "$(device ethernet)" "")
             else
-              echo "<span color='${t.fg.pill}'>󰤭</span> offline"
+              text="<span color='${t.fg.pill}'>󰤭</span>"
+              tip="Not connected. Click to edit connections"
             fi
+            ${jq} -cn --arg text "$text" --arg tooltip "$tip" '{text: $text, tooltip: ($tooltip | @html)}'
           '';
           interval = 5;
           on-click = "${pkgs.networkmanagerapplet}/bin/nm-connection-editor";
-          tooltip = false;
-        };
-
-        "custom/bluetooth" = {
-          format = "{}";
-          exec = ''
-            if bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
-              echo "<span color='${t.accent c.base0D}'>󰂯</span>"
-            else
-              echo "<span color='${t.fg.pill}'>󰂲</span>"
-            fi
-          '';
-          interval = 5;
-          tooltip = false;
-        } // lib.optionalAttrs myconfig.bluetooth.enable {
-          on-click = "blueman-manager";
         };
       };
 
-      home = { name, title, enable, target, config, css, waybar ? pkgs.waybar }:
+      home = { name, title, enable, target, config, css, keyboard, waybar ? pkgs.waybar }:
         let dir = "waybar-${name}";
         in
         {
-          home.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
+          # Everything the bar and its panel run, so any one of the waybars works on its own.
+          home.packages = [ pkgs.nerd-fonts.jetbrains-mono ] ++ lib.optionals enable (
+            [
+              pkgs.btop
+              pkgs.networkmanager # nmcli
+              pkgs.networkmanagerapplet # nm-connection-editor
+              pkgs.pavucontrol
+              pkgs.wireplumber # wpctl
+              pkgs.xdg-utils
+            ]
+            ++ lib.optionals myconfig.bluetooth.enable [ pkgs.blueman pkgs.bluez ]
+            ++ lib.optional myconfig.services.swaync.enable pkgs.swaynotificationcenter
+          );
           fonts.fontconfig.enable = true;
 
           xdg.configFile."${dir}/config" = lib.mkIf enable {
@@ -531,6 +593,13 @@ let
           };
           xdg.configFile."${dir}/style.css" = lib.mkIf enable {
             text = "${t.cssVariables}\n${builtins.readFile ./common-head.css}${css}${builtins.readFile ./common-tail.css}\n";
+          };
+
+          xdg.configFile."${dir}/control-center.json" = lib.mkIf enable {
+            text = builtins.toJSON (controlCenterConfig (if builtins.isList config then builtins.head config else config) keyboard);
+          };
+          xdg.configFile."${dir}/control-center.css" = lib.mkIf enable {
+            text = "${t.cssVariables}\n${builtins.readFile ./control-center.css}";
           };
 
           systemd.user.services.${dir} = lib.mkIf enable {

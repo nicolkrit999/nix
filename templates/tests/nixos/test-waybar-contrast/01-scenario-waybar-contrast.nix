@@ -46,6 +46,8 @@ let
       bars = lib.genAttrs wms (wm: {
         css = textOf c "waybar-${wm}/style.css";
         config = textOf c "waybar-${wm}/config";
+        panelCss = textOf c "waybar-${wm}/control-center.css";
+        panelConfig = textOf c "waybar-${wm}/control-center.json";
       });
     };
 in

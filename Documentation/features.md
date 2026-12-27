@@ -260,7 +260,7 @@ On Linux, `u` `u` in yazi ejects the USB or SD drive holding the hovered item: i
 
 ## Airplane Mode
 
-On NixOS hosts with NetworkManager, `airplane` turns off only Wi-Fi or every radio (Wi-Fi, WWAN, Bluetooth and the rest) and confirms the result by reading each radio back. Run it with no argument for a menu, or use `airplane-on` / `airplane-off`. On waybar a pill shows the state: left click toggles with the last chosen scope, right click picks the scope.
+On NixOS hosts with NetworkManager, `airplane` turns off only Wi-Fi or every radio (Wi-Fi, WWAN, Bluetooth and the rest) and confirms the result by reading each radio back. Run it with no argument for a menu, or use `airplane-on` / `airplane-off`. On waybar it is a tile in the control center: left click (then a second click to confirm) toggles with the last chosen scope, right click picks the scope, and the control-center icon turns yellow while a mode is on.
 
 ---
 

@@ -4,7 +4,7 @@ Tests airplane mode (`modules/nixos/services/airplane.nix` and `airplane/airplan
 
 - `airplane wifi` turns only Wi-Fi off, `airplane full` turns every radio off (NetworkManager plus rfkill), `airplane off` brings them back.
 - Every mode reads the real state back and prints a confirmation: one line per radio with a check mark, cross or dash, and a verdict line.
-- `airplane status` prints the one JSON line the waybar pill shows, one class per state: `online`, `wifi-off`, `airplane`.
+- `airplane status` prints the one JSON line the waybar control center reads, one class per state: `online`, `wifi-off`, `airplane`.
 - The module is on exactly where NetworkManager is on, and forcing it on without NetworkManager fails the build.
 
 Two parts:
@@ -14,7 +14,7 @@ Two parts:
 
 Not covered here:
 
-- The waybar pill (placement right after `battery`, signal 9 equal to the script's `AIRPLANE_SIGNAL`, store-path clicks for `status` / `toggle` / `pick`, `format-icons` keys equal to the script's mode names, the `#custom-airplane` CSS rule) is covered by `test-waybar-configs`; the colour of the three state icons by `test-waybar-contrast`.
+- The waybar side (the control center's signal 9 equal to the script's `AIRPLANE_SIGNAL`, the store-path airplane binary in the panel config, the bar state derived from `status`) is covered by `test-waybar-configs`; the icon and tile colours by `test-waybar-contrast`.
 - Whether a host enables the module is deliberately not asserted (it follows NetworkManager).
 
 ## Run
@@ -59,7 +59,7 @@ Runtime: `check-nixos-airplane-runtime.sh` prepends `set -euo pipefail` to `airp
 | forced on with NetworkManager / default NetworkManager host | no failing airplane assertion |
 | package text is the strict-mode header + airplane.sh | `errexit`, `nounset`, `pipefail` set and the script text embedded |
 | runtime inputs on the script PATH | networkmanager, util-linux, libnotify and procps are in the `export PATH=` line |
-| services.airplane.package is the installed airplane | same store path as the HM package (the waybar clicks use it) |
+| services.airplane.package is the installed airplane | same store path as the HM package (the waybar control center uses it) |
 | script still calls every binary the runtime inputs are there for | `nmcli`, `rfkill`, `notify-send`, `logger`, `pkill` all appear in the script |
 
 Controls: the present and absent detectors reject the wrong host, the failing-assertion filter bites, the strict-mode detector rejects a bare script, the PATH check rejects a missing runtime input, and the NetworkManager twin really flips the option.

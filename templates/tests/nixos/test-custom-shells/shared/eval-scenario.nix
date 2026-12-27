@@ -54,7 +54,7 @@ let
     (src + "/modules/nixos/toplevel/niri.nix")
     (src + "/modules/nixos/toplevel/mango.nix")
 
-    # Bluetooth enable option (the waybar bluetooth pill reads myconfig.bluetooth.enable)
+    # Bluetooth enable option (the waybar control center reads myconfig.bluetooth.enable)
     (src + "/modules/nixos/toplevel/bluetooth.nix")
 
     # Window manager main modules + binds + extras

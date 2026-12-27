@@ -38,7 +38,7 @@ let
     (src + "/modules/nixos/toplevel/gnome.nix")
     (src + "/modules/nixos/toplevel/kde.nix")
 
-    # Bluetooth enable option (the waybar bluetooth pill reads myconfig.bluetooth.enable)
+    # Bluetooth enable option (the waybar control center reads myconfig.bluetooth.enable)
     (src + "/modules/nixos/toplevel/bluetooth.nix")
 
     # Window manager main modules + binds
@@ -71,7 +71,7 @@ let
     # coffee (the waybar coffee pill reads services.coffee.enable)
     (src + "/modules/nixos/services/power/coffee.nix")
 
-    # airplane (the waybar airplane pill reads services.airplane.*)
+    # airplane (the waybar control center reads services.airplane.*)
     (src + "/modules/nixos/services/airplane.nix")
 
     (src + "/modules/nixos/services/hypr/hyprlock.nix")

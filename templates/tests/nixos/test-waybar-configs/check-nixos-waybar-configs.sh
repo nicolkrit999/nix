@@ -12,7 +12,7 @@ export FLAKE_ROOT="${FLAKE_ROOT:-$REPO_ROOT}"
 SCENARIO="$DIR/01-scenario-waybar-configs.nix"
 
 if [[ -z ${WBC_INNER:-} ]]; then
-  WBC_INNER=1 exec nix shell --inputs-from "$REPO_ROOT" nixpkgs#jq nixpkgs#bash nixpkgs#coreutils -c bash "$0" "$@"
+  WBC_INNER=1 exec nix shell --inputs-from "$REPO_ROOT" nixpkgs#jq nixpkgs#bash nixpkgs#coreutils nixpkgs#gnused nixpkgs#gnugrep nixpkgs#python3 -c bash "$0" "$@"
 fi
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
@@ -59,6 +59,14 @@ if evaljson control "$WORK/control.json"; then
 fi
 
 echo ""
+echo -e "${BOLD}packages of each waybar enabled alone${NC}"
+if evaljson packages "$WORK/packages.json"; then
+  while IFS=$'\t' read -r check value; do
+    report "$check" "$value"
+  done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' "$WORK/packages.json")
+fi
+
+echo ""
 echo -e "${BOLD}generated config JSON${NC}"
 if evaljson json-texts "$WORK/json.json"; then
   n=0
@@ -66,7 +74,7 @@ if evaljson json-texts "$WORK/json.json"; then
     n=$((n + 1))
     if out=$(jq -e 'select(type == "object" or type == "array")' <<<"$(jq -r --arg k "$k" '.[$k]' "$WORK/json.json")" 2>&1 >/dev/null); then report "[$k] jq parses config" ok; else report "[$k] jq parses config" "${out:-not an object/array}"; fi
   done
-  [[ $n -ge 5 ]] && report "config JSON corpus has at least 5 files" ok || report "config JSON corpus has at least 5 files" "only $n"
+  [[ $n -ge 10 ]] && report "config JSON corpus has at least 10 files" ok || report "config JSON corpus has at least 10 files" "only $n"
 fi
 if echo '{"a": ' | jq -e . >/dev/null 2>&1; then report "control: jq rejects truncated JSON" "jq accepted invalid JSON"; else report "control: jq rejects truncated JSON" ok; fi
 
@@ -112,6 +120,70 @@ if [[ -s $WORK/snippets.json ]]; then
   done < <(jq -r 'keys[] | select(endswith("/custom/coffee.exec"))' "$WORK/snippets.json")
   report "coffee exec corpus has at least 3 snippets" "$([[ $n -ge 3 ]] && echo ok || echo "only $n")"
   report "control: the off-state check rejects the old hidden-when-off output" "$([[ $(coffee_state '{"text":"","class":"off"}' off $'\xf3\xb0\xbe\xaa') != ok ]] && echo ok || echo "accepted an empty off pill")"
+fi
+
+echo ""
+echo -e "${BOLD}panel keyboard and mic commands (compositor and wpctl stubbed)${NC}"
+if [[ -s $WORK/snippets.json ]]; then
+  mkdir -p "$WORK/pbin"
+  cat >"$WORK/pbin/hyprctl" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" == "devices -j" ]] || exit 64
+echo '{"keyboards":[{"name":"other","main":true,"active_keymap":"Italian"},{"name":"test-keyboard","main":false,"active_keymap":"English (US)"}]}'
+STUB
+  cat >"$WORK/pbin/niri" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" == "msg -j keyboard-layouts" ]] || exit 64
+echo '{"names":["English (US)","German"],"current_idx":1}'
+STUB
+  cat >"$WORK/pbin/mmsg" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" == "get keyboardlayout" ]] || exit 64
+echo '{"layout":"French"}'
+STUB
+  cat >"$WORK/pbin/wpctl" <<'STUB'
+#!/usr/bin/env bash
+case $1 in
+inspect) exit "$WB_NOSOURCE" ;;
+get-volume) echo "Volume: 0.50$WB_MUTED" ;;
+*) echo "$*" >>"$WB_CALLS" ;;
+esac
+STUB
+  chmod +x "$WORK"/pbin/*
+  run_panel() {
+    local cmd
+    cmd=$(jq -r --arg k "$1" '.[$k] // empty' "$WORK/snippets.json" | sed -E 's#/nix/store/[^ ]+/bin/jq#jq#g')
+    [[ -n $cmd ]] || { echo "no command $1"; return; }
+    PATH="$WORK/pbin:$PATH" WB_NOSOURCE=${2:-0} WB_MUTED=${3:-} WB_CALLS="$WORK/wpctl.calls" bash -c "$cmd" 2>&1
+  }
+  expect() {
+    local label=$1 want=$2 got=$3
+    report "$label" "$([[ $got == "$want" ]] && echo ok || echo "want '$want', got '$got'")"
+  }
+  expect "hyprland keyboardState reads the named keyboard" "English (US)" "$(run_panel fixture-full/hyprland/panel.keyboardState)"
+  expect "hyprland keyboardState without keyboardName reads the main keyboard" "Italian" "$(run_panel fixture-bare/hyprland/panel.keyboardState)"
+  expect "niri keyboardState reads the current layout" "German" "$(run_panel fixture-full/niri/panel.keyboardState)"
+  expect "mango keyboardState reads the current layout" "French" "$(run_panel fixture-full/mango/panel.keyboardState)"
+  for wm in hyprland mango niri; do
+    k="fixture-full/$wm/panel.micState"
+    expect "[$wm] micState: unmuted source is live" live "$(run_panel "$k")"
+    expect "[$wm] micState: muted source is muted" muted "$(run_panel "$k" 0 ' [MUTED]')"
+    expect "[$wm] micState: no source is muted" muted "$(run_panel "$k" 1)"
+    : >"$WORK/wpctl.calls"
+    run_panel "fixture-full/$wm/panel.micToggle" >/dev/null
+    expect "[$wm] micToggle toggles the default source" "set-mute @DEFAULT_AUDIO_SOURCE@ toggle" "$(cat "$WORK/wpctl.calls")"
+  done
+fi
+
+echo ""
+echo -e "${BOLD}clock, notification, wifi and bluetooth toggle behaviour (nmcli, swaync-client, bluetoothctl, rfkill stubbed)${NC}"
+if [[ -s $WORK/snippets.json && -s $WORK/json.json ]]; then
+  n=0
+  while IFS=$'\t' read -r check value; do
+    n=$((n + 1))
+    report "$check" "$value"
+  done < <(python3 -I -B "$DIR/bar_exec_checks.py" "$WORK/snippets.json" "$WORK/json.json" 2>"$WORK/err")
+  report "bar behaviour checks ran to the end (at least 30)" "$([[ $n -ge 30 && ! -s $WORK/err ]] && echo ok || echo "$n results, stderr: $(tail -3 "$WORK/err" | tr '\n' ' ')")"
 fi
 
 printf 'if [ -n "$x" ]; then\n  echo hi\n' >"$WORK/bad.sh"

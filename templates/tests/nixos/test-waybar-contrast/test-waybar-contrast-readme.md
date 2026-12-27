@@ -38,22 +38,28 @@ white until they reach 3:1. A red result is a finding about the waybar styling. 
    - resolves `@define-color`, builds a small GTK-like cascade (selector matching with descendant /
      child combinators, `#id`, `.class`, `:hover`, `:not()`, specificity then source order) over a
      waybar node chain (`window#waybar > box > box.modules-* > widget > module`), so
-     `#workspaces button.active label`, `#battery.critical:not(.charging)`, `tooltip label` etc.
+     `#workspaces button.active label`, `#custom-control-center.critical`, `tooltip label` etc.
      resolve like in the real stylesheet;
    - derives the elements from the bar config (every module listed in `modules-left/center/right`),
-     expanding workspace states (default, hover, active, active+hover, urgent, focused) and battery
-     states (normal, each `states` key, charging, critical+charging) and coffee states (`off`, `active`: the pill is always shown, both classes and both icon spans, the
-     `base0F` cup and the `base08` struck cup from `exec`, are checked) and airplane states (`online`, `wifi-off`, `airplane`: for each state the matching `format-icons` span, `base0C` / `base0A` / `base08`, is checked);
+     expanding workspace states (default, hover, active, active+hover, urgent, focused), coffee states (`off`, `active`: the pill is always shown, both classes and both icon spans, the
+     `base0F` cup and the `base08` struck cup from `exec`, are checked) and control center states (`normal`, `airplane`, `low`, `critical`: the matching `format-icons` span each; `low` also needs an inset
+     ring >= 3:1 on the pill and `critical` a `base08` fill), and performance levels (`normal`, `warm`, `hot`: the matching `format-icons` span each, a `base01` pill and a `@base05` hover hairline). The control center and performance pills render only their icon span, so no CSS text row is judged for them while the icon is fully wrapped in a colored span;
    - for each element checks the cascaded foreground against the effective background (nearest
      opaque `background-color` up the chain) as **text, >= 4.5:1**, and every pango
      `<span color=..>` in `format*`, `exec`, `rewrite` and `tooltip-format*` strings as an
-     **icon/accent, >= 3:1** (battery picks `format-critical` / `format-charging` like waybar does;
-     spans with their own `background=` use it). Mango's tag line is a shell/awk script, so its
+     **icon/accent, >= 3:1** (spans with their own `background=` use it). Mango's tag line is a shell/awk script, so its
      `-v active_bg/active_fg/active_ring/occupied/empty` colors are parsed out (the active tag underline is judged as an accent, >= 3:1 on the active fill) (a parse failure is a FAIL);
    - translucent backgrounds are composited over white and over black and the worse ratio is used;
    - an element with no opaque background (drawn on the wallpaper) is a `WARN` line, not a failure
      (none exist today: every module has a `base01` pill; invisible `opacity: 0` nodes are skipped).
      The wallpaper is a single constant, not picked per theme or polarity.
+   - the panel paints its `.panel` / `.tile` surfaces in code, not CSS. Which entry of `colors` in
+     `control-center.json` goes behind the panel, a tile, an armed tile and the focus ring is parsed out of the
+     paint calls in `control-center.py` (parse failure is a FAIL), and text is judged on that colour plus any
+     CSS background drawn above it: heading on the panel, title / value / icon on a tile (normal, hover, battery
+     row) and on an armed tile, every `base0X` accent and the focus ring on a tile, and the hover tooltip on its
+     own CSS background. `control-center.css` and `control-center.py` (sources, `CC_CSS` / `CC_SRC` override the
+     paths) are scanned for hardcoded colours.
 3. Output: one line per scheme x WM x element, then a `PASS/FAIL/WARN` matrix.
 
 Modelling assumptions (waybar internals, not verifiable statically): `hyprland|niri/workspaces` and
@@ -64,9 +70,20 @@ background; workspace text is the `label` inside `button`.
 
 | Check | Expected |
 |-------|----------|
-| text contrast (workspace states, clock, window, language, weather, wifi, bluetooth, pulseaudio, mic, battery states, coffee states, airplane states, notification, tags, tooltip) | >= 4.5:1 for every scenario and the mocha control |
-| span / icon accent contrast (including each `custom/airplane` state icon in `format-icons`) | >= 3:1 |
-| control: a synthetic `custom/airplane` icon span at 1:1 fails and at 21:1 passes | the `format-icons` extraction really judges the airplane icons |
+| text contrast (workspace states, clock, window, wifi, pulseaudio, coffee states, control center states with an unwrapped glyph, notification, tags, tooltip) | >= 4.5:1 for every scenario and the mocha control |
+| span / icon accent contrast (including each `custom/control-center` state icon in `format-icons`) | >= 3:1 |
+| `custom/performance` pill in each level (`common-tail.css` selectors) | `base01` background; a `@base05` hairline on hover that differs from the resting shadow |
+| `custom/control-center.low` ring | inset ring, >= 3:1 on the pill |
+| `custom/control-center.critical` fill | equals `base08` |
+| panel heading on the painted panel | >= 4.5:1 |
+| tile title / value / icon (normal, hover, battery, confirm, confirm+hover) on the painted fill | >= 4.5:1 |
+| panel tooltip text | opaque CSS background, >= 4.5:1 |
+| `colors.panel/tile/line/alarm` in `control-center.json`; `colors.ring` | `base00` / `base01` / `base05` / `base08`; equals `@ring_visible` |
+| panel accent icons (every `colors.base0X`) and focus ring | >= 3:1 on a tile |
+| no hardcoded colour in `control-center.css` / `control-center.py` | palette references only |
+| paint calls in `control-center.py` | parsable, armed tile drops the icon accent |
+| unread and do-not-disturb icons of `custom/notification` (`--arg on` / `--arg dnd`) | both judged for each WM |
+| low ring, critical pill, performance `hot` icon and pill, coffee `off`, the panel confirm tile and tooltip are judged | present for each WM |
 | `@define-color baseXX` equals the scheme palette | override really reached the generated CSS |
 | `stylix.polarity` (system and home-manager) equals the scenario polarity | override took effect |
 | each WM yields >= 12 elements from >= 5 modules | extraction is not vacuous |
@@ -86,6 +103,17 @@ Checker controls (synthetic CSS + bar config fed through `analyse()`, the same c
 | text at 4.4:1 / 4.6:1 | FAIL / PASS |
 | span at 2.9:1 / 3.1:1 | FAIL / PASS |
 | span at 4.4:1 | PASS (icon threshold is 3:1, not 4.5) |
+| do-not-disturb icon equal to its pill | FAIL |
+| both notification spans found; an unjudged do-not-disturb span | accepted; reported |
+| control center icon span at 1:1 / 21:1 | FAIL / PASS |
+| good performance pill; hot icon at 1:1; pill or hover selector missing | no FAIL; FAIL on exactly the affected rows |
+| low ring at 1:1 / 21:1 | FAIL / PASS |
+| critical pill without / with the `base08` fill | FAIL / PASS |
+| critical glyph fully in a span / bare | no CSS text row / text row FAIL |
+| good synthetic panel; accent equal to the tile; confirm text equal to its fill | no FAIL; FAIL on exactly the affected rows |
+| heading equal to the panel; panel or tile painted in the text colour; CSS background over a value | FAIL on exactly the affected rows |
+| tooltip text equal to its background; no tooltip background; focus ring equal to the tile | FAIL on exactly the affected rows |
+| hardcoded hex, named colour, `rgba()` or `@define-color` in the sources; palette references | caught; accepted |
 
 Other controls:
 
