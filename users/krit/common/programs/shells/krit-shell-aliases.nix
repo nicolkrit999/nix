@@ -127,7 +127,7 @@ delib.module {
       (lib.mkIf myconfig.programs.bat.enable {
         home.shellAliases = {
           # --- Viewing (bat) ---
-          cat = "bat --color=auto"; # no colors when captured: "always" broke lazygit's `lg` cd-on-exit
+          cat = "bat --color=auto"; # bat with colors auto (plain when piped or captured)
           pcat = "bat --style=plain"; # bat plain, no decorations
         };
       })
