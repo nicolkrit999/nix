@@ -228,6 +228,8 @@ def panel(cfg, css_path):
     CDLL(os.environ.get("CC_LAYER_SHELL", "libgtk4-layer-shell.so"))
     import gi
 
+    # GTK's desktop portal handshake delays opening by about a second and the panel needs none of it.
+    os.environ["GDK_DEBUG"] = "no-portals"
     gi.require_version("Gtk", "4.0")
     gi.require_version("Gdk", "4.0")
     gi.require_version("Gtk4LayerShell", "1.0")
@@ -235,6 +237,8 @@ def panel(cfg, css_path):
     gi.require_version("Graphene", "1.0")
     from gi.repository import Gdk, GLib, Graphene, Gsk, Gtk, Pango
     from gi.repository import Gtk4LayerShell as Shell
+
+    del os.environ["GDK_DEBUG"]  # the apps started from the panel keep their portals
 
     colors = cfg["colors"]
 
