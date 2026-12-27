@@ -10,8 +10,8 @@ COFFEE_WHAT_WEAK="sleep"
 COFFEE_WHAT_BLOCK="idle:handle-lid-switch"
 COFFEE_USER=${COFFEE_USER:-${USER:-$(id -un)}}
 COFFEE_STATE_DIR=${COFFEE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/coffee}
-COFFEE_TRIES=${COFFEE_TRIES:-15}
-COFFEE_POLL=${COFFEE_POLL:-0.2}
+COFFEE_TRIES=${COFFEE_TRIES:-60}
+COFFEE_POLL=${COFFEE_POLL:-0.05}
 # Exists only while coffee-on enabled linger; may survive a reboot if linger itself does.
 LINGER_MARKER="$COFFEE_STATE_DIR/linger-by-coffee"
 HYPRIDLE_RECORD="$COFFEE_STATE_DIR/hypridle-before"
