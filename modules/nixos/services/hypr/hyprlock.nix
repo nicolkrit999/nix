@@ -133,6 +133,8 @@ delib.module {
         printf '%s%s%s' "$lp" "$s" "$rp"
       '';
       centered = chars: text: "${hyprlockCenter} ${toString chars} \"${text}\"";
+      # lock and unlock are instant: no fade in or out
+      noFade = [ "fadeIn, 0, 1, default" "fadeOut, 0, 1, default" ];
       dateText = centered dateChars "$(date +'${dateFmt}')";
       # Elements top to bottom: { w, h } -> adds the left-anchored x and the y of the element centre (offset from the monitor centre, up
       # positive), the stack being centred vertically as a group; panelW = widest element + 2 * panelPad.
@@ -251,6 +253,7 @@ delib.module {
       // lib.optionalAttrs catppuccinEnabled {
         settings = {
           source = lib.mkAfter [ "${catppuccinLockConf}" ];
+          animations.animation = noFade;
           background = lib.mkForce mkBackgrounds;
         };
       }
@@ -260,6 +263,8 @@ delib.module {
             hide_cursor = true;
             fail_timeout = 5000;
           };
+
+          animations.animation = noFade;
 
           background = lib.mkForce mkBackgrounds;
 
