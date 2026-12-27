@@ -38,7 +38,7 @@ delib.module {
             Type = "simple";
             ExecStartPre = "${seedConfig} ${stateConfig m} ${m.configFile}";
             ExecStart = "${lib.getExe pkgs.rclone} mount --config ${stateConfig m} ${m.remote} ${m.mountPoint} --vfs-cache-mode ${m.vfsCacheMode} --vfs-cache-max-size 10G --dir-cache-time 48h";
-            ExecStop = "/run/wrappers/bin/fusermount -u ${m.mountPoint}";
+            ExecStop = "/run/wrappers/bin/fusermount3 -u ${m.mountPoint}";
             Restart = "on-failure";
             RestartSec = "10s";
             # systemd never expands $PATH, so the full list is spelled out
