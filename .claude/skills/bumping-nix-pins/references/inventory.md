@@ -1,6 +1,6 @@
 # Pin inventory (authoritative)
 
-Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unless the file already uses another form for a non-version asset. Batch ids: A..L.
+Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unless the file already uses another form for a non-version asset. Batch ids: A..N.
 
 ## INCLUDED (routine, bump to latest)
 
@@ -53,6 +53,9 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 
 ### M - qvh (`modules/nixos/programs/usb-mirror.nix`)
 - danielpaulus/quicktime_video_hack: `rev` (no v0.6 tag exists, only v0.5-beta and older; always bump to default-branch HEAD, 2023-05-04 at last check) + `hash` + `vendorHash` (fake-hash recipe; `go.mod` pulls go-ios, gst, glib). Version string `0.6-unstable-<date>` is a label; its date (2021-08-20) does not match the pinned commit date, left as is because changing it changes the derivation name. cgo build needs libusb1/glib/gstreamer; `postInstall` renames the binary to `qvh`.
+
+### N - elite-profiles (`users/krit/nixos/programs/gaming/gaming.nix`)
+- ChronoStriker1/decky-eliteforge: `rev` (default-branch HEAD) + `hash` + date in `version`. The two `substituteInPlace --replace-fail` and the packet allowlist in `elite-profiles.py` depend on upstream code: before bumping, diff `py_modules/eliteforge` for new or changed packets sent on open/read (`apply`/`restore` may only write profile pages 0x20-0x2B, never firmware, calibration or name; page layout constants and `write_slot` are relied on); verify with a build and `elite-profiles --help`.
 
 ### REPORT-ONLY
 - `flake.nix` lanzaboote input tag (currently v1.2.0): say if a newer tag exists, never edit (Secure Boot live on both hosts).

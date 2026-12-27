@@ -30,6 +30,35 @@ delib.module {
 
   nixos.ifEnabled = { cfg, myconfig, ... }:
     let
+      eliteProfiles = pkgs.stdenvNoCC.mkDerivation {
+        pname = "elite-profiles";
+        version = "0-unstable-2026-12-25";
+        src = pkgs.fetchFromGitHub {
+          owner = "ChronoStriker1";
+          repo = "decky-eliteforge";
+          rev = "9111a8476de4c142b882a511493bfe1c149bc9d2";
+          hash = "sha256-uoLERiSD7wRU1aPw/mTDoo7gYH/POH2NVc1ajvXYAJ0=";
+        };
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postPatch = ''
+          substituteInPlace py_modules/eliteforge/usb_linux.py \
+            --replace-fail '"/usr/lib/libusb-1.0.so.0",' '"${lib.getLib pkgs.libusb1}/lib/libusb-1.0.so.0",' \
+            --replace-fail 'if os.geteuid() != 0:' 'if False:'
+        '';
+        installPhase = ''
+          runHook preInstall
+          mkdir -p $out/lib/elite-profiles $out/lib/udev/rules.d
+          cp -r py_modules/eliteforge $out/lib/elite-profiles/
+          cp ${./elite-profiles.py} $out/lib/elite-profiles/elite-profiles.py
+          install -Dm644 LICENSE $out/share/licenses/elite-profiles/LICENSE
+          echo 'SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="0b00", TAG+="uaccess"' \
+            > $out/lib/udev/rules.d/70-elite-profiles.rules
+          makeWrapper ${pkgs.python3.interpreter} $out/bin/elite-profiles \
+            --add-flags "-I $out/lib/elite-profiles/elite-profiles.py"
+          runHook postInstall
+        '';
+        meta.mainProgram = "elite-profiles";
+      };
       user = myconfig.constants.user;
       userCfg = config.users.users.${user};
       script = pkgs.writeShellScript "steam-games-subvolume" ''
@@ -222,6 +251,7 @@ delib.module {
       services = {
         udev.packages = [
           pkgs.game-devices-udev-rules
+          eliteProfiles
           (pkgs.writeTextFile {
             destination = "/etc/udev/rules.d/70-ntsync.rules";
             name = "70-ntsync.rules";
@@ -267,6 +297,7 @@ delib.module {
         goverlay
         vulkan-tools
         umu-launcher
+        eliteProfiles
       ];
     };
 }

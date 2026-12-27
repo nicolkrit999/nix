@@ -47,6 +47,10 @@ let
     "openlogi/nixos-laptop" = [
       ".config/openlogi"
     ];
+
+    "elite-profiles/common" = [
+      ".local/share/elite-profiles/backups"
+    ];
   };
 
   packagesPerHost = {
@@ -56,6 +60,7 @@ let
       "devdocs"
       "vicinae/common"
       "openlogi/nixos-desktop"
+      "elite-profiles/common"
     ];
     nixos-laptop = [
       "claude/common"
@@ -63,6 +68,7 @@ let
       "devdocs"
       "vicinae/common"
       "openlogi/nixos-laptop"
+      "elite-profiles/common"
     ];
     Nicol-NAS = [
       "claude/common"

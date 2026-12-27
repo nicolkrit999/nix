@@ -1,6 +1,6 @@
 # test-gaming-assertions
 
-Eval-only guard for the host-safety assertions of `krit.programs.gaming` (`users/krit/nixos/programs/gaming.nix`): the module needs the host to say which GPU vendor it has, and the vendor-specific extras must be consistent with the rest of the host. A wrong combination must fail the evaluation with a readable message instead of a broken gaming setup. It does not test whether a real host enables gaming.
+Eval-only guard for the host-safety assertions of `krit.programs.gaming` (`users/krit/nixos/programs/gaming/gaming.nix`): the module needs the host to say which GPU vendor it has, and the vendor-specific extras must be consistent with the rest of the host. A wrong combination must fail the evaluation with a readable message instead of a broken gaming setup. It does not test whether a real host enables gaming.
 
 ## Run
 
