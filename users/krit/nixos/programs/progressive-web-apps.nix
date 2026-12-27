@@ -54,7 +54,7 @@ delib.module {
         (makeChromePwa "Dashboard-Glance" "https://glance.nicolkrit.ch/" "utilities-system-monitor"
           "chrome-glance.nicolkrit.ch__-Default"
         )
-        (makeChromePwa "NAS" "https://nicol-nas:9443/" "network-server" "chrome-nas.nicolkrit.ch__-Default")
+        (makeChromePwa "NAS" "https://nicol-nas:9443/" "network-server" "chrome-nicol-nas__-Default")
         (makeChromePwa "Linkwarden" "https://linkwarden.nicolkrit.ch/dashboard" "emblem-favorite"
           "chrome-linkwarden.nicolkrit.ch__dashboard-Default"
         )
