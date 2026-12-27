@@ -168,7 +168,6 @@ delib.module {
 
       staticBeziers = [
         { _args = [ "easeOutExpo" { type = "bezier"; points = [ [ 0.16 1 ] [ 0.3 1 ] ]; } ]; }
-        { _args = [ "easeInOutQuad" { type = "bezier"; points = [ [ 0.45 0 ] [ 0.55 1 ] ]; } ]; }
         { _args = [ "easeOutBack" { type = "bezier"; points = [ [ 0.34 1.56 ] [ 0.64 1 ] ]; } ]; }
       ];
 
@@ -178,7 +177,7 @@ delib.module {
         { leaf = "windowsOut"; enabled = true; speed = 2; bezier = "easeOutExpo"; style = "popin 80%"; }
         { leaf = "fade"; enabled = true; speed = 2; bezier = "easeOutExpo"; }
         { leaf = "border"; enabled = true; speed = 3; bezier = "easeOutExpo"; }
-        { leaf = "workspaces"; enabled = true; speed = 4; bezier = "easeInOutQuad"; style = "slide"; }
+        { leaf = "workspaces"; enabled = true; speed = 4; bezier = "easeOutExpo"; style = "slide"; }
       ];
 
       staticEnv = [
