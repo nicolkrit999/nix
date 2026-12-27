@@ -125,7 +125,7 @@ let
   hostRefs = text: lib.filter (w: has w text) hostWords;
   perfOf = c: wm: (lib.head (barsOf c wm))."custom/performance" or { };
   perfHot = e:
-    let m = builtins.match "/nix/store/[a-z0-9]+-python3-[^ /]+/bin/python3 /nix/store/[a-z0-9]+-performance\\.py --cpu-hot ([0-9]+)" (builtins.unsafeDiscardStringContext e);
+    let m = builtins.match "/nix/store/[a-z0-9]+-python3-[^ /]+/bin/python3 -I /nix/store/[a-z0-9]+-performance\\.py --cpu-hot ([0-9]+)" (builtins.unsafeDiscardStringContext e);
     in if m == null then null else lib.toInt (lib.head m);
   hotOpt = c: wm: c.myconfig.programs."waybar-${wm}".cpuHotTemp;
   ownTemps = { hyprland = 71; mango = 72; niri = 73; };

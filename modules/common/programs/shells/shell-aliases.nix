@@ -9,7 +9,7 @@ delib.module {
       pythonEnv = pkgs.python3.withPackages (ps: [ ps.requests ]);
       npu = pkgs.writeShellScriptBin "npu" ''
         export NIX_PREFETCH_URL="${pkgs.nix}/bin/nix-prefetch-url"
-        exec ${pythonEnv}/bin/python3 ${./npu.py} "$@"
+        exec ${pythonEnv}/bin/python3 -I ${./npu.py} "$@"
       '';
 
       tpmReenroll = pkgs.writeShellScriptBin "tpm-reenroll" ''

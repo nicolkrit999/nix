@@ -405,7 +405,7 @@ let
           warm = "<span color='${t.accent c.base09}'>󰓅</span>";
           hot = "<span color='${t.accent c.base08}'>󰓅</span>";
         };
-        exec = "${pkgs.python3}/bin/python3 ${./performance.py} --cpu-hot ${toString cpuHotTemp}";
+        exec = "${pkgs.python3}/bin/python3 -I ${./performance.py} --cpu-hot ${toString cpuHotTemp}";
         interval = 5;
         on-click = "${myconfig.constants.terminal.name} -e ${lib.getExe pkgs.btop}";
       };
