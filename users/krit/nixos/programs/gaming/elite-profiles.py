@@ -31,6 +31,8 @@ from eliteforge.usb_linux import LinuxEliteUSBController, scan_devices
 SIGNALS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
 SLOTS = (1, 2, 3)
 INPUT_WAIT_SECONDS = 10
+KEPT_BACKUPS = 5
+BACKUP_FILE = re.compile(r"\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d-\d{6}\.(json|toml)")
 # GIP "set device state: reset": the controller restarts and announces itself again.
 STATE_RESET = b"\x07"
 CONTROLS = PADDLE_CONTROLS + BUTTON_CONTROLS + TRIGGER_CONTROLS
@@ -448,25 +450,56 @@ def render(pages, comments):
     return "\n".join(lines) + "\n"
 
 
-def save_backup(result):
+def backup_files(directory):
+    return [f for f in directory.iterdir() if BACKUP_FILE.fullmatch(f.name) and f.is_file() and not f.is_symlink()]
+
+
+def holds(path, serial, raw):
+    try:
+        document = json.loads(path.read_text())
+        stored = {slot: entry["raw"] for slot, entry in document["slots"].items()}
+        return document["serial"] == serial and stored == raw
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def prune(directory, protected):
+    files = backup_files(directory)
+    kept = set(sorted({f.stem for f in files})[-KEPT_BACKUPS:])
+    # A file named on the command line keeps its whole pair.
+    kept |= {Path(p).resolve().stem for p in protected if Path(p).resolve().parent == directory.resolve()}
+    for f in files:
+        if f.stem not in kept:
+            f.unlink()
+
+
+def save_backup(result, given=()):
+    """Return the path of a backup holding these pages, writing one only if the newest differs."""
     now = datetime.now().astimezone()
     data_home = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"
     directory = Path(data_home) / "elite-profiles/backups"
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{now:%Y-%m-%d_%H-%M-%S-%f}.json"
-    slots = {
-        str(slot): {
-            "raw": {key: bytes(value).hex(" ") for key, value in pages.to_dict().items()},
-            "decoded": {"blank": pages.is_blank, **settings(pages)},
-        }
+    raw = {
+        str(slot): {key: bytes(value).hex(" ") for key, value in pages.to_dict().items()}
         for slot, pages in result["pages"].items()
     }
-    document = {"time": now.isoformat(), **{k: v for k, v in result.items() if k != "pages"}, "slots": slots}
-    with path.open("x") as handle:
-        json.dump(document, handle, indent=2)
-        handle.write("\n")
-    with path.with_suffix(".toml").open("x") as handle:
-        handle.write(render(result["pages"], comments=True))
+    newest = max((f for f in backup_files(directory) if f.suffix == ".json"), default=None, key=lambda f: f.name)
+    if newest and holds(newest, result["serial"], raw):
+        path = newest
+    else:
+        path = directory / f"{now:%Y-%m-%d_%H-%M-%S-%f}.json"
+        slots = {
+            str(slot): {"raw": raw[str(slot)], "decoded": {"blank": pages.is_blank, **settings(pages)}}
+            for slot, pages in result["pages"].items()
+        }
+        document = {"time": now.isoformat(), **{k: v for k, v in result.items() if k != "pages"}, "slots": slots}
+        with path.open("x") as handle:
+            json.dump(document, handle, indent=2)
+            handle.write("\n")
+    if not path.with_suffix(".toml").exists():
+        with path.with_suffix(".toml").open("x") as handle:
+            handle.write(render(result["pages"], comments=True))
+    prune(directory, [path, *given])
     return path
 
 
@@ -490,7 +523,7 @@ def require_default(result):
         raise ControllerError.custom_profile_active()
 
 
-def change(make_targets, dry_run, yes, expected_serial=None):
+def change(make_targets, dry_run, yes, given, expected_serial=None):
     with connection(unlock=not dry_run, expected_serial=expected_serial) as ctrl:
         first = read(ctrl, probe=not dry_run)
     targets = {slot: new for slot, new in make_targets(first["pages"]).items() if new != first["pages"][slot]}
@@ -516,7 +549,7 @@ def change(make_targets, dry_run, yes, expected_serial=None):
         require_default(result)
         if result["pages"] != first["pages"]:
             raise ControllerError.usb("the profiles changed since the diff was shown, run again")
-        path = save_backup(result)
+        path = save_backup(result, [given])
         print(f"backup: {path}")
         # An interrupted write could leave a half-written slot.
         signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
@@ -532,7 +565,7 @@ def change(make_targets, dry_run, yes, expected_serial=None):
 
 def apply(path, dry_run, yes):
     wanted = load_toml(path)
-    return change(lambda pages: {slot: plan(pages[slot], keys) for slot, keys in wanted.items()}, dry_run, yes)
+    return change(lambda pages: {slot: plan(pages[slot], keys) for slot, keys in wanted.items()}, dry_run, yes, path)
 
 
 def restore(path, dry_run, yes):
@@ -548,7 +581,7 @@ def restore(path, dry_run, yes):
         serial = document["serial"]
     except (KeyError, TypeError, AttributeError, ValueError):
         raise ValueError(f"{path} is not a valid elite-profiles backup") from None
-    return change(lambda _: targets, dry_run, yes, expected_serial=serial)
+    return change(lambda _: targets, dry_run, yes, path, expected_serial=serial)
 
 
 def status():
