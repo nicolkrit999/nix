@@ -70,7 +70,7 @@ delib.module {
 
   home.always = { cfg, myconfig, ... }: {
     imports = [
-      ({ config, ... }:
+      ({ config, lib, ... }:
         let
           shell = myconfig.constants.shell;
           aliases = config.home.shellAliases
@@ -84,17 +84,23 @@ delib.module {
           shellNames = lib.attrNames (lib.filterAttrs (n: v: validName n && builtins.isString v && v != "") aliases);
           undescribed = lib.filter (n: (descriptions.${n} or { description = ""; }).description == "") (shellNames ++ lib.attrNames ghAliases ++ lib.attrNames gitAliases);
           aliasFile = "${config.xdg.configHome}/nix-alias-browser/aliases.nix";
+          # The browser's own cache; its descriptions would override the ones in Nix.
+          storeFile = "${config.xdg.configHome}/nix-alias-browser.toml";
           wrapped = pkgs.symlinkJoin {
             name = "nix-alias-browser-${browser.version or "wrapped"}";
             paths = [ browser ];
             nativeBuildInputs = [ pkgs.makeWrapper ];
-            postBuild = "wrapProgram $out/bin/nix-alias-browser --add-flags '-nix ${aliasFile}'";
+            postBuild = "wrapProgram $out/bin/nix-alias-browser --add-flags '-nix ${aliasFile} -config ${storeFile}'";
             meta = (browser.meta or { }) // { mainProgram = "nix-alias-browser"; };
           };
         in
         {
           config = lib.mkIf cfg.enable {
             home.packages = [ wrapped ];
+            # Runs on every boot and rebuild; the next launch regenerates the file.
+            home.activation.resetAliasBrowserStore = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+              run rm -f ${lib.escapeShellArg storeFile}
+            '';
             xdg.configFile."nix-alias-browser/aliases.nix".text = render { inherit aliases descriptions ghAliases gitAliases; };
             # Every alias the browser can show must carry a description (trailing `# comment` in a registered source file).
             assertions = [{
