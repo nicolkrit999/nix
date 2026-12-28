@@ -220,7 +220,9 @@ def status(cfg):
         tip.append(f"Battery {bat['capacity']}%")
     if mode not in ("", "online"):
         tip.append("Airplane mode" if mode == "airplane" else "Wi-Fi off")
-    print(json.dumps({"text": state, "alt": state, "class": state, "tooltip": " · ".join(tip)}))
+    # Shown next to the icon. Empty without a battery, so the pill keeps only the centred icon.
+    text = f" {bat['capacity']}%" if bat else ""
+    print(json.dumps({"text": text, "alt": state, "class": state, "tooltip": " · ".join(tip)}))
 
 
 def panel(cfg, css_path):

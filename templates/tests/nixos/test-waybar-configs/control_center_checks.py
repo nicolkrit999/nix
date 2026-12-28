@@ -72,17 +72,31 @@ check("control: the gi blocker makes an import fail", blocked.returncode != 0, T
 
 out = status(supply(bat(80)))
 check("80% discharging is normal", out.get("class"), "normal")
-check("text, alt and class carry the same state", (out.get("text"), out.get("alt")), ("normal", "normal"))
+check("alt and class carry the same state", (out.get("alt"), out.get("class")), ("normal", "normal"))
+check("text is the battery percentage, one space after the icon", out.get("text"), " 80%")
 check("tooltip names the battery level", out.get("tooltip"), "Control center · Battery 80%")
 for capacity, want in ((21, "normal"), (20, "low"), (6, "low"), (5, "critical"), (0, "critical")):
-    check(f"{capacity}% discharging is {want}", status(supply(bat(capacity))).get("class"), want)
-for state in ("Charging", "Full"):
-    check(f"3% {state} is normal", status(supply(bat(3, state))).get("class"), "normal")
+    out = status(supply(bat(capacity)))
+    check(f"{capacity}% discharging is {want}", out.get("class"), want)
+    check(f"{capacity}% discharging shows its percentage", out.get("text"), f" {capacity}%")
+check("100% keeps all three digits", status(supply(bat(100, "Full"))).get("text"), " 100%")
+for state in ("Charging", "Full", "Not charging"):
+    out = status(supply(bat(3, state)))
+    if state != "Not charging":
+        check(f"3% {state} is normal", out.get("class"), "normal")
+    check(f"3% {state} still shows the percentage", out.get("text"), " 3%")
 out = status(supply(bat(3, scope="Device")))
 check("a scope=Device battery alone is ignored", (out.get("class"), out.get("tooltip")), ("normal", "Control center"))
-check("a scope=Device battery does not shadow the system one", status(supply(bat(3, scope="Device"), bat(15))).get("class"), "low")
+check("a scope=Device battery alone gives no text", out.get("text"), "")
+out = status(supply(bat(3, scope="Device"), bat(15)))
+check("a scope=Device battery does not shadow the system one", out.get("class"), "low")
+check("the text is the system battery, not the scope=Device one", out.get("text"), " 15%")
 check("mains and unreadable capacity are skipped", status(supply({"type": "Mains", "capacity": 1}, bat("n/a"), bat(4))).get("class"), "critical")
-check("no power supply at all is normal", status(supply()).get("class"), "normal")
+out = status(supply())
+check("no power supply at all is normal", out.get("class"), "normal")
+check("no battery gives an empty text, not even a space", out.get("text"), "")
+for label, devices in (("mains only", [{"type": "Mains", "online": 1}]), ("unreadable capacity only", [bat("n/a")])):
+    check(f"{label} gives an empty text", status(supply(*devices)).get("text"), "")
 
 print("status with a fake airplane bin")
 for mode, state, tip in (("airplane", "airplane", "Control center · Airplane mode"),
@@ -91,10 +105,13 @@ for mode, state, tip in (("airplane", "airplane", "Control center · Airplane mo
     fake = mode_bin(mode)
     out = status(supply(), fake)
     check(f"airplane alt {mode} gives {state}", (out.get("class"), out.get("tooltip")), (state, tip))
+    check(f"airplane alt {mode} without a battery gives an empty text", out.get("text"), "")
     check(f"airplane alt {mode}: the bin is only asked for status", Path(f"{fake}.calls").read_text(), "status\n")
 check("broken airplane output is normal", status(supply(), fake_airplane("echo nonsense")).get("class"), "normal")
 check("low battery wins over airplane", status(supply(bat(10)), mode_bin("airplane")).get("class"), "low")
-check("airplane mode shows on a healthy battery", status(supply(bat(90)), mode_bin("airplane")).get("class"), "airplane")
+out = status(supply(bat(90)), mode_bin("airplane"))
+check("airplane mode shows on a healthy battery", out.get("class"), "airplane")
+check("airplane mode keeps the percentage", out.get("text"), " 90%")
 
 print("bar_state")
 b = lambda capacity, charging=False: {"capacity": capacity, "charging": charging, "time": ""}

@@ -56,6 +56,7 @@ window#waybar #window {
 
 #custom-control-center.critical {
   background-color: @base08;
+  color: @fg_crit;
 }
 
 /* Tooltips - explicit colors so they never fall back to the GTK theme's

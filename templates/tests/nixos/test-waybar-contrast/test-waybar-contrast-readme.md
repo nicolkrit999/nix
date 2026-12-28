@@ -43,7 +43,7 @@ white until they reach 3:1. A red result is a finding about the waybar styling. 
    - derives the elements from the bar config (every module listed in `modules-left/center/right`),
      expanding workspace states (default, hover, active, active+hover, urgent, focused), coffee states (`off`, `active`: the pill is always shown, both classes and both icon spans, the
      `base0F` cup and the `base08` struck cup from `exec`, are checked) and control center states (`normal`, `airplane`, `low`, `critical`: the matching `format-icons` span each; `low` also needs an inset
-     ring >= 3:1 on the pill and `critical` a `base08` fill), and performance levels (`normal`, `warm`, `hot`: the matching `format-icons` span each, a `base01` pill and a `@base05` hover hairline). The control center and performance pills render only their icon span, so no CSS text row is judged for them while the icon is fully wrapped in a colored span;
+     ring >= 3:1 on the pill and `critical` a `base08` fill), and performance levels (`normal`, `warm`, `hot`: the matching `format-icons` span each, a `base01` pill and a `@base05` hover hairline). The performance pill renders only its icon span, so no CSS text row is judged for it while the icon is fully wrapped in a colored span. The control center renders `{icon}{text}`: the text is the battery percentage, coloured by CSS outside the icon span, so every state gets a text row (on the `base08` fill for `critical`);
    - for each element checks the cascaded foreground against the effective background (nearest
      opaque `background-color` up the chain) as **text, >= 4.5:1**, and every pango
      `<span color=..>` in `format*`, `exec`, `rewrite` and `tooltip-format*` strings as an
@@ -70,11 +70,12 @@ background; workspace text is the `label` inside `button`.
 
 | Check | Expected |
 |-------|----------|
-| text contrast (workspace states, clock, window, wifi, pulseaudio, coffee states, control center states with an unwrapped glyph, notification, tags, tooltip) | >= 4.5:1 for every scenario and the mocha control |
+| text contrast (workspace states, clock, window, wifi, pulseaudio, coffee states, control center battery percentage in every state, notification, tags, tooltip) | >= 4.5:1 for every scenario and the mocha control |
 | span / icon accent contrast (including each `custom/control-center` state icon in `format-icons`) | >= 3:1 |
 | `custom/performance` pill in each level (`common-tail.css` selectors) | `base01` background; a `@base05` hairline on hover that differs from the resting shadow |
 | `custom/control-center.low` ring | inset ring, >= 3:1 on the pill |
 | `custom/control-center.critical` fill | equals `base08` |
+| control center percentage (`normal`, `airplane`, `low`, `critical`) | a text row, >= 4.5:1, exists for each state on each WM |
 | panel heading on the painted panel | >= 4.5:1 |
 | tile title / value / icon (normal, hover, battery, confirm, confirm+hover) on the painted fill | >= 4.5:1 |
 | panel tooltip text | opaque CSS background, >= 4.5:1 |
@@ -109,7 +110,11 @@ Checker controls (synthetic CSS + bar config fed through `analyse()`, the same c
 | good performance pill; hot icon at 1:1; pill or hover selector missing | no FAIL; FAIL on exactly the affected rows |
 | low ring at 1:1 / 21:1 | FAIL / PASS |
 | critical pill without / with the `base08` fill | FAIL / PASS |
-| critical glyph fully in a span / bare | no CSS text row / text row FAIL |
+| control center percentage beside a spanned icon | a passing text row in all four states |
+| percentage equal to its pill, or at 4.4:1 | FAIL in `normal`, `airplane`, `low` |
+| critical percentage left in the pill text colour | FAIL on the fill |
+| all percentages judged / format without `{text}` | none reported unjudged / all four reported |
+| format `{icon}` with a spanned / bare critical glyph | no CSS text row / text row FAIL |
 | good synthetic panel; accent equal to the tile; confirm text equal to its fill | no FAIL; FAIL on exactly the affected rows |
 | heading equal to the panel; panel or tile painted in the text colour; CSS background over a value | FAIL on exactly the affected rows |
 | tooltip text equal to its background; no tooltip background; focus ring equal to the tile | FAIL on exactly the affected rows |

@@ -303,6 +303,12 @@ def only_span(cfg, state):
     return cfg.get("format") == "{icon}" and re.fullmatch(r"<span color='#[0-9a-fA-F]{6}'>[^<]*</span>", icon) is not None
 
 
+def unjudged_center_text(rows):
+    """control-center states whose battery percentage (CSS-coloured, outside the icon span) got no text row."""
+    seen = {r[1] for r in rows if r[2] == "text"}
+    return [s for s in CENTER_STATES if f"custom/control-center[{s}]" not in seen]
+
+
 def ring_row(css, el, chain, minimum, slots, layers):
     shadow = css.style(chain, len(chain) - 1).get("box-shadow", "")
     m = re.match(r"inset 0 0 0 [1-9]\d*px (@\w+|#[0-9a-fA-F]{6})", shadow)
@@ -571,21 +577,23 @@ def synth(text_fg, span_fg, bg="#ffffff"):
     return pick("text"), pick("span")
 
 
-def synth_center(span_fg="#000000", ring="#000000", fill="#cc0000", state="airplane", bg="#ffffff", bare_critical=False):
+def synth_center(span_fg="#000000", ring="#000000", fill="#cc0000", state="airplane", bg="#ffffff", bare_critical=False,
+                 fmt="{icon}{text}", text="#000000", crit_text="#ffffff"):
     css = (f"@define-color pill {bg}; @define-color base08 #cc0000;\nwindow#waybar {{ background-color: transparent; color: #000000; }}\n"
-           f"#custom-control-center {{ background-color: @pill; color: #000000; }}\n"
+           f"#custom-control-center {{ background-color: @pill; color: {text}; }}\n"
            f"#custom-control-center.low {{ box-shadow: inset 0 0 0 3px {ring}, 0 1px 3px rgba(0, 0, 0, 0.35); }}\n"
-           f"#custom-control-center.critical {{ background-color: {fill}; }}\n"
+           f"#custom-control-center.critical {{ background-color: {fill}; color: {crit_text}; }}\n"
            "tooltip { background-color: #ffffff; color: #000000; }")
     icons = {s: "<span color='#000000'>a</span>" for s in CENTER_STATES}
     icons["critical"] = "<span color='#ffffff'>a</span>"
     icons[state] = f"<span color='{span_fg}'>c</span>"
     if bare_critical:
         icons["critical"] = "a"
-    cfg = json.dumps({"modules-right": ["custom/control-center"], "custom/control-center": {"format": "{icon}", "format-icons": icons}})
+    cfg = json.dumps({"modules-right": ["custom/control-center"], "custom/control-center": {"format": fmt, "format-icons": icons}})
     _, rows, _ = analyse(css, cfg, {})
     pick = lambda suffix: [r[0] for r in rows if r[1] == "custom/control-center" + suffix]
-    return {"text": pick("[critical]"), "span": pick(f"[{state}] span(format-icons)"), "ring": pick("[low] ring"), "fill": pick("[critical] red-fill")}
+    return {"text": pick("[critical]"), "pct": [v for s in CENTER_STATES for v in pick(f"[{s}]")],
+            "unjudged": unjudged_center_text(rows), "span": pick(f"[{state}] span(format-icons)"), "ring": pick("[low] ring"), "fill": pick("[critical] red-fill")}
 
 
 def synth_performance(hot="#000000", selectors="#custom-performance", hover="#custom-performance:hover"):
@@ -649,8 +657,14 @@ def controls():
         ("low ring at 21:1 passes", synth_center()["ring"], ["PASS"]),
         ("critical without the base08 fill fails", synth_center(fill="#00aa00")["fill"], ["FAIL"]),
         ("critical with the base08 fill passes", synth_center()["fill"], ["PASS"]),
-        ("fully spanned icon has no CSS text to judge", synth_center()["text"], []),
-        ("unspanned critical glyph is judged as text and fails", synth_center(bare_critical=True)["text"], ["FAIL"]),
+        ("percentage beside a spanned icon is judged as text in every state", synth_center()["pct"], ["PASS"] * 4),
+        ("percentage equal to its pill fails", synth_center(text="#ffffff")["pct"], ["FAIL", "FAIL", "FAIL", "PASS"]),
+        ("percentage at 4.4:1 fails (text threshold, not 3:1)", synth_center(text="#787878")["pct"], ["FAIL", "FAIL", "FAIL", "PASS"]),
+        ("critical percentage left in the pill text colour fails on the fill", synth_center(crit_text="#000000")["text"], ["FAIL"]),
+        ("every percentage judged leaves nothing unjudged", synth_center()["unjudged"], []),
+        ("fully spanned icon alone has no CSS text to judge", synth_center(fmt="{icon}")["text"], []),
+        ("a format that drops the percentage is reported unjudged", synth_center(fmt="{icon}")["unjudged"], list(CENTER_STATES)),
+        ("unspanned critical glyph is judged as text and fails", synth_center(fmt="{icon}", bare_critical=True, crit_text="#000000")["text"], ["FAIL"]),
         ("good synthetic panel has no FAIL", synth_panel(), []),
         ("panel accent equal to the tile fails", synth_panel(base0A="#ffffff"), ["panel tile icon colors.base0A"]),
         ("panel heading equal to the painted panel fails", synth_panel(heading="#ffffff"), ["panel heading"]),
@@ -780,6 +794,10 @@ def main(path):
                        if not any(r[1].startswith(m) for r in rows_seen)]
             if missing:
                 print(f"  {R}FAIL{X} {wm}: elements never judged: {missing}")
+                counts["FAIL"] += 1
+            no_pct = unjudged_center_text(rows)
+            if no_pct:
+                print(f"  {R}FAIL{X} {wm}: control center percentage never judged: {no_pct}")
                 counts["FAIL"] += 1
             unjudged = notification_icons(b["config"], rows)
             if unjudged:

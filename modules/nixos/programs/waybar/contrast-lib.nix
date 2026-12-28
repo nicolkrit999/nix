@@ -381,7 +381,7 @@ let
 
       # The bar icon and its panel. keyboard = { state; next; layouts; } is the only per-compositor part.
       controlCenterModule = name: {
-        format = "{icon}";
+        format = "{icon}{text}";
         return-type = "json";
         format-icons = {
           normal = "<span color='${t.fg.pill}'>󱕂</span>";

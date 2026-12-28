@@ -167,6 +167,7 @@ let
       ccBin = ccBinOf (builtins.unsafeDiscardStringContext (center.exec or ""));
       otherSignals = lib.concatMap (m: lib.optional (builtins.isAttrs bar0.${m} && bar0.${m} ? signal) bar0.${m}.signal) (lib.filter (m: m != "custom/control-center") (modulesOf bar0));
       icons = sorted (builtins.attrNames (center.format-icons or { }));
+      bareSpan = v: builtins.match "<span color='#[0-9a-fA-F]{6}'>[^< ]+</span>" v != null;
       undefinedRefs = lib.subtractLists (cssDefs ccCss) (cssRefs ccCss);
       perf = bar0."custom/performance" or { };
       perfIcons = builtins.attrValues (perf.format-icons or { });
@@ -188,7 +189,8 @@ let
       "${wm}: custom/coffee left-click runs the installed coffee-toggle by store path, no right-click" = chk (!coffeePresent || (coffee.on-click or "" == toggleCmd c && toggleInstalled c && !(coffee ? on-click-right) && !(coffee ? on-click-middle))) "on-click ${coffee.on-click or "none"} vs ${toggleCmd c}, installed ${toString (toggleInstalled c)}";
       "${wm}: custom/coffee is always shown (off prints class off with a glyph) and re-polls every <= 10 s" = chk (!coffeePresent || (offShown (coffee.exec or "") && (coffee.interval or 0) > 0 && coffee.interval <= 10)) "interval ${toString (coffee.interval or "none")}, off branch shown ${toString (offShown (coffee.exec or ""))}";
       "${wm}: control-center signal equals the airplane script's RTMIN signal and is unique" = chk (center.signal or null == scriptSignal airplaneSrc && scriptSignal airplaneSrc != null && !(lib.elem center.signal otherSignals)) "signal ${toString (center.signal or "none")}, script ${toString (scriptSignal airplaneSrc)}, others ${toString otherSignals}";
-      "${wm}: control-center is a polled json module" = chk (center.return-type or "" == "json" && (center.interval or 0) > 0 && center.format or "" == "{icon}") "return-type ${center.return-type or "none"}, interval ${toString (center.interval or "none")}";
+      "${wm}: control-center is a polled json module" = chk (center.return-type or "" == "json" && (center.interval or 0) > 0) "return-type ${center.return-type or "none"}, interval ${toString (center.interval or "none")}";
+      "${wm}: control-center shows the icon then the status text, with no padding of its own and never hidden" = chk (center.format or "" == "{icon}{text}" && icons != [ ] && lib.all bareSpan (builtins.attrValues (center.format-icons or { })) && !(center.hide-empty-text or false)) "format ${center.format or "none"}, hide-empty-text ${lib.boolToString (center.hide-empty-text or false)}, icons ${builtins.toJSON (center.format-icons or { })}";
       "${wm}: control-center format-icons cover exactly the states bar_state returns" = chk (icons == sorted (barStates ccSrc) && icons != [ ]) "icons ${toString icons}, states ${toString (barStates ccSrc)}";
       "${wm}: control-center on-click activates the running panel, else starts it with this bar's json and css" = chk (ccBin != null && has "busctl --user call dev.krit.WaybarControlCenter " (center.on-click or "") && lib.hasSuffix "|| ${ccBin} toggle ${ccArgs wm} --style \"$HOME/.config/waybar-${wm}/control-center.css\"" (center.on-click or "") && center.exec == "${ccBin} status ${ccArgs wm}") "exec ${center.exec or "none"}, on-click ${center.on-click or "none"}";
       "${wm}: control-center.json and control-center.css are generated" = chk (cc != { } && ccCss != null && has ".panel" ccCss) "missing panel json/css";

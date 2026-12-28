@@ -55,7 +55,8 @@ Runs in the `nixos-b` CI group (`test.conf`). Local warm runs of 2026-12-27: abo
 | custom/coffee left-click runs the installed coffee-toggle by store path, no right-click | `on-click` == `${myconfig.services.coffee.togglePackage}/bin/coffee-toggle` (works without the coffee bins on waybar's `PATH`), that package is in HM `home.packages`, no `on-click-right` / `on-click-middle` |
 | custom/coffee is always shown and re-polls every <= 10 s | every `exec` line printing `"class":"off"` prints `"text":"%s"` with a `<span color='#rrggbb'>glyph</span>` argument (never the old empty, hidden pill); `0 < interval <= 10` |
 | control-center signal equals the airplane script's RTMIN signal and is unique | `signal` == the `AIRPLANE_SIGNAL=` value parsed from `airplane.sh`, differs from every other module's `signal` |
-| control-center is a polled json module | `return-type == "json"`, `interval > 0`, `format == "{icon}"` |
+| control-center is a polled json module | `return-type == "json"`, `interval > 0` |
+| control-center shows the icon then the status text, with no padding of its own and never hidden | `format == "{icon}{text}"`, every `format-icons` entry is one coloured span with nothing around it, `hide-empty-text` not set |
 | control-center format-icons cover exactly the states bar_state returns | keys == the states returned by `bar_state` in `control-center.py` |
 | control-center exec and on-click differ only by action, using this bar's json and css | same store-path `waybar-control-center`; `status --config` / `toggle --config ... --style` on `waybar-<wm>/control-center.{json,css}` |
 | control-center.json and control-center.css are generated | both files exist, the css styles `.panel` |
@@ -178,7 +179,11 @@ Every generated `custom/coffee.exec` is run with its `systemctl` store path swap
 |-------|----------|
 | control: the gi blocker makes an import fail | non-zero exit |
 | 80% and 21% discharging; 20% and 6%; 5% and 0% | `normal`; `low`; `critical` |
-| text, alt and class; tooltip | same state; names the battery level |
+| alt and class; tooltip | same state; names the battery level |
+| text with a system battery (80, 21, 20, 6, 5, 0, 100%) | the percentage with one leading space |
+| text while charging, full or not charging; in airplane mode | still the percentage |
+| text without a system battery (no supply, mains only, unreadable capacity, scope=Device only, any airplane mode) | empty string, not even a space |
+| text with a scope=Device and a system battery | the system battery's percentage |
 | 3% charging or full | `normal` |
 | scope=Device battery | ignored, alone or ahead of the system battery |
 | mains and unreadable capacity; no supply | skipped; `normal` |
