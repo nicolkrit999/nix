@@ -134,16 +134,12 @@ delib.module {
           "**/.claude/plugins/installed_plugins.json"
           "**/.claude/plugins/known_marketplaces.json"
 
-          # claude-mem: track work-view-reviews.db, settings.json and corpora/.
-          # Ignore the live main database (syncing it through git corrupted it),
-          # runtime state that churns constantly or
-          # is regenerated (WAL/SHM, heartbeat, logs, backups, context cache, work-view
-          # agent runs, observer transcripts, markers, telemetry).
-          "**/.claude-mem/claude-mem.db"
-          "**/.claude-mem/claude-mem.db-wal"
-          "**/.claude-mem/claude-mem.db-shm"
-          "**/.claude-mem/work-view-reviews.db-wal"
-          "**/.claude-mem/work-view-reviews.db-shm"
+          # claude-mem: track settings.json and corpora/ only. Databases are per-host
+          # (a pull must never delete or replace a live one); the rest is runtime
+          # state that churns or is regenerated.
+          "**/.claude-mem/*.db"
+          "**/.claude-mem/*.db-wal"
+          "**/.claude-mem/*.db-shm"
           "**/.claude-mem/spawn.lock"
           "**/.claude-mem/worker.pid"
           "**/.claude-mem/worker-heartbeat.json"
@@ -155,6 +151,7 @@ delib.module {
           "**/.claude-mem/RULES-AND-TOOLS.md"
           "**/.claude-mem/logs/"
           "**/.claude-mem/run/"
+          "**/.claude-mem/runtime/"
           "**/.claude-mem/state/"
           "**/.claude-mem/work-view/"
           "**/.claude-mem/year-in-review/"
