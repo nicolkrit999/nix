@@ -61,6 +61,36 @@ delib.module {
       '';
       busyGuard = "${nixBusy} && exit 0";
 
+      # `dim` never saves an already dimmed level; `restore` only acts on a dimmed screen and falls back to 100%.
+      backlightDim = pkgs.writeShellApplication {
+        name = "backlight-dim";
+        runtimeInputs = [ pkgs.brightnessctl pkgs.coreutils ];
+        text = ''
+          state="''${XDG_RUNTIME_DIR:-/tmp}/backlight-dim"
+          while IFS=, read -r dev _ cur _ max; do
+            low=$((max / 50 > 0 ? max / 50 : 1))
+            case ''${1:-} in
+              dim)
+                ((cur > low)) || continue
+                mkdir -p "$state"
+                echo "$cur" > "$state/$dev"
+                brightnessctl -q -c backlight -d "$dev" set "$low"
+                ;;
+              restore)
+                if ((cur <= low)); then
+                  old=$(cat "$state/$dev" 2>/dev/null || true)
+                  brightnessctl -q -c backlight -d "$dev" set "''${old:-100%}"
+                fi
+                rm -f "$state/$dev"
+                ;;
+              *)
+                exit 2
+                ;;
+            esac
+          done < <(brightnessctl -c backlight -lm 2>/dev/null)
+        '';
+      };
+
       mangoDpms = pkgs.writeShellApplication {
         name = "mango-dpms";
         runtimeInputs = [ pkgs.wlopm pkgs.gawk pkgs.coreutils ];
@@ -96,10 +126,21 @@ delib.module {
         Unit.PartOf = lib.mkForce wmTargets;
         Unit.After = lib.mkForce wmTargets;
         Install.WantedBy = lib.mkForce wmTargets;
+        # hypridle drops a pending on-resume when it stops.
+        Service.ExecStopPost = "${lib.getExe backlightDim} restore";
       };
 
       services.hypridle = {
         enable = true;
+        # Backport of hyprwm/hypridle#215 (lost on-resume after an idle inhibitor ends); drop with hypridle > 0.1.8.
+        package = pkgs.hypridle.overrideAttrs (old: {
+          patches = (old.patches or [ ]) ++ [
+            (pkgs.fetchpatch {
+              url = "https://github.com/hyprwm/hypridle/commit/3b6ad31af62185a3565e39f55969b4fa73853ead.patch";
+              hash = "sha256-rRklX2dkRctKoqMFIf5PYq6/wL+nBopHpOaVPbM/BL8=";
+            })
+          ];
+        });
 
         settings = {
           general = {
@@ -114,8 +155,8 @@ delib.module {
           listener = [
             {
               timeout = cfg.dimTimeout;
-              on-timeout = "${busyGuard}; brightnessctl -c backlight -s set 10";
-              on-resume = "brightnessctl -c backlight -r";
+              on-timeout = "${busyGuard}; ${lib.getExe backlightDim} dim";
+              on-resume = "${lib.getExe backlightDim} restore";
             }
             {
               timeout = cfg.lockTimeout;

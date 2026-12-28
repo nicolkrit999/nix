@@ -18,7 +18,8 @@ let
     "no on-timeout has an inline pgrep -f" = !(any' (lib.hasInfix "pgrep -f") (onTimeouts c));
     "every on-timeout runs the nix-busy script" = builtins.all (lib.hasInfix "nix-busy") (onTimeouts c);
     "control: the dpms on-timeout still has pgrep (-x), so the pgrep -f scan can see pgrep" = any' (lib.hasInfix "pgrep -x") (onTimeouts c);
-    "dim uses brightnessctl -c backlight, set and restore" = lib.hasInfix "brightnessctl -c backlight -s set" (dim c) && lib.hasInfix "brightnessctl -c backlight -r" (resumeOf c);
+    "dim and restore use the backlight-dim script" = lib.hasSuffix "/bin/backlight-dim dim" (dim c) && lib.hasSuffix "/bin/backlight-dim restore" (resumeOf c);
+    "stopping hypridle restores the backlight" = (svc c).Service.ExecStopPost == resumeOf c;
     "no unlock_cmd" = !(general c ? unlock_cmd);
     "lock_cmd is still set (control for the unlock_cmd absence)" = general c ? lock_cmd;
   };
