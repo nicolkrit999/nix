@@ -24,7 +24,7 @@ let
     buildFeatures = [ "pkg-config" "voice-message" "rodio" ];
 
     nativeBuildInputs = with pkgs; [ pkg-config cmake makeWrapper ];
-    buildInputs = [ tdlib ] ++ (with pkgs; [ openssl alsa-lib libopus ]);
+    buildInputs = [ tdlib ] ++ (with pkgs; [ openssl alsa-lib libopus zstd aws-lc ]);
 
     postPatch = ''
       substituteInPlace src/configs/custom/mod.rs \
@@ -43,6 +43,10 @@ let
       wrapProgram $out/bin/tgt --run '
         if [ -d "$HOME/.tgt" ]; then d="$HOME/.tgt/config"; else d="''${XDG_CONFIG_HOME:-$HOME/.config}/tgt/config"; fi
         mkdir -p "$d" && cp -rn --no-preserve=mode '"$out"'/share/tgt/config/. "$d"/ 2>/dev/null || true
+        # tgt ignores API_ID/API_HASH unless these are false; done here because app.toml must be seeded first.
+        if [ -n "''${API_ID:-}" ] && [ -n "''${API_HASH:-}" ]; then
+          ${pkgs.gnused}/bin/sed -i -E "s/^(take_api_(id|hash)_from_telegram_config) *=.*/\1 = false/" "$d/app.toml" || true
+        fi
       '
     '';
 
@@ -53,6 +57,14 @@ let
       mainProgram = "tgt";
     };
   };
+
+  withApiCredentials = package: idFile: hashFile: pkgs.writeShellScriptBin "tgt" ''
+    set -eu
+    API_ID="$(< ${lib.escapeShellArg idFile})"
+    API_HASH="$(< ${lib.escapeShellArg hashFile})"
+    export API_ID API_HASH
+    exec ${package}/bin/tgt "$@"
+  '';
 in
 delib.module {
   name = "programs.tgt";
@@ -64,9 +76,27 @@ delib.module {
       default = tgt;
       description = "tgt build (TDLib pinned for tdlib-rs).";
     };
+    apiIdFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Runtime file holding your own Telegram api_id (my.telegram.org). Set together with apiHashFile.";
+    };
+    apiHashFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Runtime file holding your own Telegram api_hash. Set together with apiIdFile.";
+    };
   };
 
   nixos.ifEnabled = { cfg, ... }: {
-    environment.systemPackages = [ cfg.package ];
+    assertions = [{
+      assertion = (cfg.apiIdFile == null) == (cfg.apiHashFile == null);
+      message = "programs.tgt: set both apiIdFile and apiHashFile, or neither.";
+    }];
+    environment.systemPackages = [
+      (if cfg.apiIdFile == null || cfg.apiHashFile == null
+      then cfg.package
+      else withApiCredentials cfg.package cfg.apiIdFile cfg.apiHashFile)
+    ];
   };
 }

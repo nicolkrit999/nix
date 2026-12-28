@@ -319,7 +319,7 @@ delib.host {
         statix.enable = false;
         swayosd.enable = true;
         television.enable = false;
-        tgt.enable = false;
+        tgt.enable = true;
 
         thunderbird = {
           enable = false;

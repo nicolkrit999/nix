@@ -92,9 +92,16 @@ distrobox_stub() {
       done
       if [ $seen = 0 ]; then
         printf 'enter-true %s\n' "$*" >>"$STUB_DIR/calls"
+        [ -z "${STUB_ENTER_TRUE_SIG:-}" ] || kill -"$STUB_ENTER_TRUE_SIG" $$
         return "${STUB_ENTER_TRUE_RC:-0}"
       fi
       printf 'enter %s %s %s %s\n' "$#" "$extra" "$(printf %s "$script" | base64 -w0)" "$(printf %s "${!#}" | base64 -w0)" >>"$STUB_DIR/log"
+      case $script in
+        *"apt-get install"*)
+          [ -z "${STUB_APT_SIG:-}" ] || kill -"$STUB_APT_SIG" $$
+          [ -z "${STUB_APT_RC:-}" ] || return "$STUB_APT_RC"
+          ;;
+      esac
       case $script in *bsdtar*) [ -r "${!#}" ] && cp -- "${!#}" "$STUB_DIR/rpm-seen" ;; esac
       case $script in
         "command -v"* | "test -x"*)
@@ -276,6 +283,50 @@ pre_clear_full() {
   ln -s 99999 "$d/home/.cache/school-distrobox/state/lock"
   : >"$d/home/.cache/school-distrobox/state/setup.lock"
   echo 4242 >"$d/home/.cache/school-distrobox/state/setup.pid"
+}
+
+interrupt_case() {
+  local tag=$1 gen=$2
+  shift 2
+  SETUP_ENV=(--default-signal=INT,TERM "$@")
+  run_setup_scenario "$tag" "$gen" ext4
+  SETUP_ENV=()
+  d="$WORK/$h.stub.$tag"
+}
+
+interrupted_at_init() {
+  [[ $(cat "$d/rc") -eq $1 && $(grep -c '^enter-true ' "$d/calls") -eq 1 && $(grep -c '^create ' "$d/calls") -eq 1 && ! -s $d/log && -e $(state_of "$d")/school-ubuntu.initializing ]] &&
+    out_lacks "FAILED" "$d/out" && flock -n "$(state_of "$d")/setup.lock" true
+}
+
+interrupt_checks() {
+  local gen=$1 d sig rc
+  for sig in INT:130 TERM:143; do
+    rc=${sig#*:}
+    sig=${sig%:*}
+    interrupt_case "sig$sig" "$gen" STUB_ENTER_TRUE_SIG="$sig" STUB_ENTER_TRUE_RC=1
+    printf "  %-70s " "setup, SIG$sig during a step that then exits 1: exit $rc, nothing further runs, marker stays, lock free"
+    if interrupted_at_init "$rc"; then pass
+    else fail "$h: setup SIG$sig" "rc=$(cat "$d/rc"); calls: $(tr '\n' ';' <"$d/calls"); $(tail -3 "$d/out" | tr '\n' ' ')"; fi
+    interrupt_case "rc$rc" "$gen" STUB_ENTER_TRUE_RC="$rc"
+    printf "  %-70s " "setup, a step ending with $rc: 'interrupted (exit $rc)', exit $rc, nothing further runs, marker stays"
+    if interrupted_at_init "$rc" && out_has "interrupted (exit $rc), stopping" "$d/out"; then pass
+    else fail "$h: setup step rc $rc" "rc=$(cat "$d/rc"); calls: $(tr '\n' ';' <"$d/calls"); $(tail -3 "$d/out" | tr '\n' ' ')"; fi
+  done
+
+  interrupt_case initfail "$gen" STUB_ENTER_TRUE_RC=1
+  printf "  %-70s " "control: a step exiting 1 without a signal does not abort: both tools tried, both FAILED, exit 1"
+  if [[ $(cat "$d/rc") -eq 1 && $(grep -c '^enter-true ' "$d/calls") -eq 2 && $(nout "FAILED to initialise" "$d") -eq 2 && ! -s $d/log && -e $(state_of "$d")/school-ubuntu.initializing && -e $(state_of "$d")/school-arch.initializing ]] && out_lacks "interrupted" "$d/out"; then pass
+  else fail "$h: setup init failure" "rc=$(cat "$d/rc"); calls: $(tr '\n' ';' <"$d/calls"); $(tail -4 "$d/out" | tr '\n' ' ')"; fi
+
+  interrupt_case sigapt "$gen" STUB_APT_SIG=INT STUB_APT_RC=100
+  printf "  %-70s " "setup, Ctrl-C during an install that swallows it (exit 100): exit 130, .installing stays, no next tool"
+  if [[ $(cat "$d/rc") -eq 130 && -e $(state_of "$d")/tkgate.installing && $(grep -c '^create ' "$d/calls") -eq 1 ]] && out_lacks "FAILED to install" "$d/out"; then pass
+  else fail "$h: setup SIGINT in install" "rc=$(cat "$d/rc"); calls: $(tr '\n' ';' <"$d/calls"); $(tail -3 "$d/out" | tr '\n' ' ')"; fi
+  interrupt_case aptfail "$gen" STUB_APT_RC=100
+  printf "  %-70s " "control: the same exit 100 without a signal is FAILED (exit 1) and the next tool is still installed"
+  if [[ $(cat "$d/rc") -eq 1 && -e $(state_of "$d")/tkgate.installing ]] && out_has "FAILED to install tkgate" "$d/out" && out_has "oracle-sqldeveloper installed and verified" "$d/out"; then pass
+  else fail "$h: setup install failure" "rc=$(cat "$d/rc"); $(tail -4 "$d/out" | tr '\n' ' ')"; fi
 }
 
 setup_distrobox_checks() {
@@ -482,6 +533,7 @@ stub_run_setup() {
   else fail "$h: staged kept" "staged=$([[ -e $staged ]] && echo present || echo gone) original=$(cat "$rpm" 2>&1)"; fi
 
   setup_distrobox_checks "$gen" "$dA"
+  interrupt_checks "$gen"
 
   SETUP_ENV=(SCHOOL_STAGE_MARGIN_BYTES=999999999999999999)
   run_setup_scenario stagefail "$gen" ext4
@@ -613,6 +665,17 @@ deep_pid_checks() {
   printf "  %-70s " "deep check, setup.pid is a live school-distrobox-setup: reports it is running, ignores the markers"
   if out_has "school-distrobox-setup is running" "$o/out" && out_lacks "setup did not finish" "$o/out"; then pass
   else fail "$h: deep running setup" "rc=$(cat "$o/rc"); $(tail -4 "$o/out" | tr '\n' ' ')"; fi
+  kill "$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+  (exec -a school-distrobox-setup bash -c 'read -r -t 120 _ <>"$1"' _ "$WORK/$h.deep.fifo") &
+  pid=$!
+  wait_cmdline "$pid" school-distrobox-setup
+  deep_pre pidnolock "$pid"
+  run_deep pidnolock 1 0 "$d/plain" ""
+  o="$WORK/$h.deep.pidnolock"
+  printf "  %-70s " "control: a live setup-named process without setup.lock on fd 9 is not a running setup"
+  if [[ $(cat "$o/rc") -eq 1 ]] && out_lacks "is running" "$o/out" && out_has "tkgate.installing(setup did not finish)" "$o/out"; then pass
+  else fail "$h: deep pid without lock" "rc=$(cat "$o/rc"); $(tail -4 "$o/out" | tr '\n' ' ')"; fi
   kill "$pid" 2>/dev/null
   wait "$pid" 2>/dev/null
   deep_pre piddead "$pid"
