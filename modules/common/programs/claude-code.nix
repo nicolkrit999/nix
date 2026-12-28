@@ -6,6 +6,11 @@ let
     pkgs.gh
     pkgs.nodejs_latest
     pkgs.rtk
+    pkgs.jq
+    pkgs.curl
+  ] ++ lib.optionals (moduleSystem != "darwin") [
+    pkgs.util-linux
+    pkgs.avahi
   ];
   sharedIfEnabled = {
     environment.systemPackages = [ pkgs.claude-code ] ++ claudeCodeTools;

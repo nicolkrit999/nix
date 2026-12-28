@@ -959,6 +959,7 @@ delib.host {
           alacritty.enable = false;
           chromium.enable = false;
           claude-code-personal.enable = true;
+          claude-hue.enable = true;
           claude-code-wrappers.enable = true;
           direnv.enable = true;
           discord.enable = true;
