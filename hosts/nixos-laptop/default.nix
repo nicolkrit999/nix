@@ -553,12 +553,31 @@ delib.host {
             input.trackpad.natural_scroll = false;
             decorations.border_width = 2;
           };
+          # eDP-1 is 2000x1250 logical: browser fills it, a 2x2 grid of the same width sits below (12px gaps)
           startupApps = [
-            { command = myBrowser; delay = 1; }
-            (driftwmApp "editor" myEditor)
-            (driftwmApp "fileManager" myFileManager)
-            { command = driftwmTerminal; }
-            { command = "flatpak run io.github.tobagin.karere"; delay = 3; }
+            { command = myBrowser; delay = 1; x = 0; y = -24; width = 1976; height = 1178; }
+            (driftwmApp "editor" myEditor // { x = -497; y = -916; width = 982; height = 582; })
+            (driftwmApp "fileManager" myFileManager // { x = 497; y = -916; width = 982; height = 582; })
+            {
+              command = "${driftwmTerminal} --class driftwm-startup-terminal";
+              appId = "^driftwm-startup-terminal$";
+              x = -497;
+              y = -1510;
+              width = 982;
+              height = 582;
+            }
+            {
+              command = "flatpak run io.github.tobagin.karere";
+              appId = "^io\\.github\\.tobagin\\.karere$";
+              delay = 3;
+              x = 497;
+              y = -1510;
+              width = 982;
+              height = 582;
+            }
+          ];
+          startupCameras = [
+            { output = "eDP-1"; x = 0; y = 0; }
           ];
         };
 
