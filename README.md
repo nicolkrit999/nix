@@ -13,7 +13,7 @@
 - Hybrid declarative + non-declarative modules (shells, caelestia, noctalia GUI overrides)
 - Theming: base16 + optional Catppuccin via stylix
 - Host-specific wallpapers tied to monitor list
-- Multiple desktop environments: Hyprland with waybar, Hyprland with caelestia, Hyprland with noctalia, niri with noctalia, MangoWM with mangowc, KDE, GNOME, Cosmic
+- Multiple desktop environments: Hyprland with waybar, Hyprland with caelestia, Hyprland with noctalia, niri with noctalia, MangoWM with mangowc, driftwm, KDE, GNOME, Cosmic
 - NixOS specializations: guest (ephemeral RAM home), safe-mode (IceWM recovery shell), deep-focus (distraction-free workspaces), secure-travel (hardened, Tailscale Mullvad exit-node VPN with advisory warning), ryoku (Ryoku desktop as its own user, with your keybinds and declarative settings, [details](./Documentation/features-ryoku.md))
 - flakes & Home Manager integration, tracking nixos-unstable by default with a permanent stable input available for per-package pins
 - Multiple shells (bash, zsh, fish)

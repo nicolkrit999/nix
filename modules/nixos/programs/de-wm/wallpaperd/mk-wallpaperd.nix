@@ -18,7 +18,7 @@ let
   package = pkgs.writeShellApplication {
     name = "${wm}-wallpaperd";
     runtimeInputs = [ pkgs.jq pkgs.util-linux pkgs.coreutils pkgs.gnugrep ]
-      ++ lib.optional (wm == "mango") pkgs.wlr-randr
+      ++ lib.optional (wm == "mango" || wm == "driftwm") pkgs.wlr-randr
       ++ lib.optional (wm == "hyprland") pkgs.socat
       ++ lib.optional needsAwww pkgs.awww
       ++ lib.optional needsMpv pkgs.mpvpaper;

@@ -84,6 +84,13 @@ run_check "check-deepfocus-hyprland-dnd"             "hyprland execOnce has sway
 run_check "check-deepfocus-niri-dnd"                 "niri execOnce has swaync-client -dn"
 run_check "check-deepfocus-mango-dnd"                "mango execOnce has swaync-client -dn"
 run_check "check-deepfocus-mango-no-distractions"    "mango execOnce: no zapfast/youtube"
+run_check "check-deepfocus-driftwm-staged"          "driftwm startupApps: focus apps + DND, no zapfast/youtube, no cameras"
+run_check "check-guest-driftwm-disabled"  "guest: driftwm.enable == false"
+run_check "check-safemode-driftwm-disabled"  "safemode: driftwm.enable == false"
+run_check "check-securetravel-driftwm-disabled"  "securetravel: driftwm.enable == false"
+run_check "check-entertainment-driftwm-disabled"  "entertainment: driftwm.enable == false"
+run_check "check-home-driftwm-disabled"  "home: driftwm.enable == false"
+run_check "check-school-driftwm-disabled"  "school: driftwm.enable == false"
 
 echo ""
 echo -e "${BOLD}safe-mode${NC}"

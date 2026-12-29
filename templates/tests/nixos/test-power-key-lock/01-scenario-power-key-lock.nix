@@ -13,6 +13,7 @@ let
     (src + "/modules/nixos/toplevel/hyprland.nix")
     (src + "/modules/nixos/toplevel/niri.nix")
     (src + "/modules/nixos/toplevel/mango.nix")
+    (src + "/modules/nixos/toplevel/driftwm.nix")
     (src + "/modules/nixos/programs/de-wm/niri/niri-main.nix")
     (src + "/modules/nixos/programs/de-wm/gnome/gnome-binds.nix")
     (src + "/modules/nixos/programs/de-wm/kde/kde-kscreenlocker.nix")
@@ -41,7 +42,7 @@ let
 
   twin = mods: (host.extendModules { modules = mods; }).config;
   force = lib.mkOverride 10;
-  sessions = [ "hyprland" "niri" "mango" "gnome" "kde" "cosmic" ];
+  sessions = [ "hyprland" "niri" "mango" "driftwm" "gnome" "kde" "cosmic" ];
   only = s: lib.genAttrs sessions (n: { enable = force (n == s); });
   lockOn = { myconfig.services.powerKeyLock.enable = force true; };
   sessionOn = s: twin [{ myconfig.programs = only s; } lockOn];
@@ -96,6 +97,7 @@ in
     "hyprland only: logind HandlePowerKey=lock, LongPress=poweroff" = logindSet (sessionOn "hyprland");
     "niri only: logind HandlePowerKey=lock, LongPress=poweroff" = logindSet (sessionOn "niri");
     "mango only: logind HandlePowerKey=lock, LongPress=poweroff" = logindSet (sessionOn "mango");
+    "driftwm only: logind HandlePowerKey=lock, LongPress=poweroff" = logindSet (sessionOn "driftwm");
     "gnome only: logind HandlePowerKey=lock, LongPress=poweroff" = logindSet (sessionOn "gnome");
     "kde only: logind HandlePowerKey=lock, LongPress=poweroff" = logindSet (sessionOn "kde");
     "cosmic only: logind HandlePowerKey=lock, LongPress=poweroff" = logindSet (sessionOn "cosmic");
@@ -110,6 +112,7 @@ in
     "option disabled (hyprland on): no HandlePowerKey settings" = logindUnset (sessionOff "hyprland");
     "option disabled (niri on): no HandlePowerKey settings" = logindUnset (sessionOff "niri");
     "option disabled (mango on): no HandlePowerKey settings" = logindUnset (sessionOff "mango");
+    "option disabled (driftwm on): no HandlePowerKey settings" = logindUnset (sessionOff "driftwm");
     "option disabled (gnome on): no HandlePowerKey settings" = logindUnset (sessionOff "gnome");
     "option disabled (kde on): no HandlePowerKey settings" = logindUnset (sessionOff "kde");
     "option disabled (cosmic on): no HandlePowerKey settings" = logindUnset (sessionOff "cosmic");
@@ -120,6 +123,9 @@ in
       chk (hasLockCmd (sessionOn "niri")) "no hypridle lock_cmd";
     "mango: hypridle lock_cmd exists (reacts to the logind Lock signal)" =
       chk (hasLockCmd (sessionOn "mango")) "no hypridle lock_cmd";
+
+    "driftwm: hypridle lock_cmd exists (reacts to the logind Lock signal)" =
+      chk (hasLockCmd (sessionOn "driftwm")) "no hypridle lock_cmd";
 
     "niri on: compositor power-key handling disabled" =
       chk (niriHandling (sessionOn "niri") == false) "power-key-handling.enable ${show (niriHandling (sessionOn "niri"))}";

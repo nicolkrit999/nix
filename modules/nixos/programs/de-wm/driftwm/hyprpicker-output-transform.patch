@@ -1,0 +1,79 @@
+diff -ru a/src/helpers/Monitor.cpp b/src/helpers/Monitor.cpp
+--- a/src/helpers/Monitor.cpp	2026-12-29 14:23:29.532301173 +0100
++++ b/src/helpers/Monitor.cpp	2026-12-29 14:23:29.545576785 +0100
+@@ -103,6 +103,8 @@
+         makeShared<SPoolBuffer>(Vector2D{static_cast<double>(constraints.width), static_cast<double>(constraints.height)}, FORMAT->format, static_cast<uint32_t>(stride));
+     pCaptureFrame = makeShared<CCExtImageCopyCaptureFrameV1>(pCaptureSession->sendCreateFrame());
+ 
++    captureTransform = WL_OUTPUT_TRANSFORM_NORMAL;
++    pCaptureFrame->setTransform([this](CCExtImageCopyCaptureFrameV1* r, auto transform) { captureTransform = static_cast<uint32_t>(transform); });
+     pCaptureFrame->setReady([this](CCExtImageCopyCaptureFrameV1* r) { captureReady(); });
+     pCaptureFrame->setFailed([this](CCExtImageCopyCaptureFrameV1* r, extImageCopyCaptureFrameV1FailureReason reason) { captureFailed(reason); });
+ 
+@@ -111,6 +113,40 @@
+     pCaptureFrame->sendCapture();
+ }
+ 
++// Copies the captured 32-bit pixels into the orientation the output is viewed in. Mallocs the result.
++void* SMonitor::untransform(const void* data) {
++    const size_t BW  = pLS->screenBuffer->pixelSize.x;
++    const size_t BH  = pLS->screenBuffer->pixelSize.y;
++    const size_t W   = captureTransform & 1 ? BH : BW;
++    const size_t H   = captureTransform & 1 ? BW : BH;
++    const auto*  src = static_cast<const uint32_t*>(data);
++    auto*        dst = static_cast<uint32_t*>(malloc(W * H * 4));
++
++    if (!dst) {
++        Debug::log(CRIT, "Failed to allocate the transformed capture buffer");
++        g_pHyprpicker->finish(1);
++    }
++
++    for (size_t y = 0; y < H; ++y) {
++        for (size_t x = 0; x < W; ++x) {
++            size_t bx = x, by = y;
++            switch (captureTransform) {
++                case WL_OUTPUT_TRANSFORM_90: bx = y, by = W - 1 - x; break;
++                case WL_OUTPUT_TRANSFORM_180: bx = W - 1 - x, by = H - 1 - y; break;
++                case WL_OUTPUT_TRANSFORM_270: bx = H - 1 - y, by = x; break;
++                case WL_OUTPUT_TRANSFORM_FLIPPED: bx = W - 1 - x; break;
++                case WL_OUTPUT_TRANSFORM_FLIPPED_90: bx = H - 1 - y, by = W - 1 - x; break;
++                case WL_OUTPUT_TRANSFORM_FLIPPED_180: by = H - 1 - y; break;
++                case WL_OUTPUT_TRANSFORM_FLIPPED_270: bx = y, by = x; break;
++                default: break;
++            }
++            dst[y * W + x] = src[by * BW + bx];
++        }
++    }
++
++    return dst;
++}
++
+ void SMonitor::captureReady() {
+     if (!pLS->screenBuffer) {
+         Debug::log(CRIT, "Image copy capture returned without a buffer for output %s", name.c_str());
+@@ -128,6 +164,14 @@
+         g_pHyprpicker->finish(1);
+     }
+ 
++    if (captureTransform != WL_OUTPUT_TRANSFORM_NORMAL) {
++        void* upright = untransform(data);
++        free(pLS->screenBuffer->paddedData);
++        data = pLS->screenBuffer->paddedData = upright;
++        if (captureTransform & 1)
++            std::swap(pLS->screenBuffer->pixelSize.x, pLS->screenBuffer->pixelSize.y);
++    }
++
+     const auto CAIROSTRIDE = static_cast<int32_t>(pLS->screenBuffer->pixelSize.x) * 4;
+     pLS->screenBuffer->surface =
+         cairo_image_surface_create_for_data(static_cast<unsigned char*>(data), CAIRO_FORMAT_ARGB32, pLS->screenBuffer->pixelSize.x, pLS->screenBuffer->pixelSize.y, CAIROSTRIDE);
+diff -ru a/src/helpers/Monitor.hpp b/src/helpers/Monitor.hpp
+--- a/src/helpers/Monitor.hpp	2026-12-29 14:23:29.532301173 +0100
++++ b/src/helpers/Monitor.hpp	2026-12-29 14:23:29.545285123 +0100
+@@ -41,4 +41,7 @@
+     uint64_t            frameConstraintsGeneration = 0;
+     uint32_t            captureBytesPerPixel       = 0;
+     uint32_t            unknownFailureCount        = 0;
++    uint32_t            captureTransform           = WL_OUTPUT_TRANSFORM_NORMAL;
++
++    void*               untransform(const void* data);
+ };

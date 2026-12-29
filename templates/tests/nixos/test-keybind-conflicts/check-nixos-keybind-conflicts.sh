@@ -12,7 +12,7 @@ export FLAKE_ROOT="${FLAKE_ROOT:-$REPO_ROOT}"
 SCENARIO="$DIR/01-scenario-keybind-conflicts.nix"
 
 if [[ -z ${KBC_INNER:-} ]]; then
-  KBC_INNER=1 exec nix shell --inputs-from "$REPO_ROOT" nixpkgs#jq nixpkgs#gnugrep nixpkgs#coreutils -c bash "$0" "$@"
+  KBC_INNER=1 exec nix shell --inputs-from "$REPO_ROOT" nixpkgs#jq nixpkgs#gnugrep nixpkgs#coreutils nixpkgs#python3 -c bash "$0" "$@"
 fi
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
@@ -44,6 +44,19 @@ else
   while IFS=$'\t' read -r variant check value; do
     report "[$variant] $check" "$value"
   done < <(jq -r 'to_entries[] | .key as $v | .value | to_entries[] | [$v, .key, .value] | @tsv' "$WORK/results.json")
+fi
+
+echo ""
+echo -e "${BOLD}driftwm: our binds merged over the upstream defaults${NC}"
+if nix eval --json --impure --file "$SCENARIO" driftwm >"$WORK/driftwm.json" 2>"$WORK/err"; then
+  n=0
+  while IFS=$'\t' read -r check value; do
+    n=$((n + 1))
+    report "$check" "$value"
+  done < <(python3 -I -B "$DIR/driftwm_binds.py" "$WORK/driftwm.json" 2>"$WORK/err")
+  report "driftwm bind checks ran to the end (at least 15)" "$([[ $n -ge 15 && ! -s $WORK/err ]] && echo ok || echo "$n results, stderr: $(tail -3 "$WORK/err" | tr '\n' ' ')")"
+else
+  report "evaluate driftwm" "EVAL ERROR: $(grep -E 'error:' "$WORK/err" | head -3 | tr '\n' ' ')"
 fi
 
 echo ""

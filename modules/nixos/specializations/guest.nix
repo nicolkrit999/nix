@@ -177,6 +177,7 @@ delib.module {
             claude-desktop.enable = lib.mkForce false;
             codex.enable = lib.mkForce false;
             cosmic.enable = lib.mkForce false;
+            driftwm.enable = lib.mkForce false;
             gnome.enable = lib.mkForce false;
             google-antigravity.enable = lib.mkForce false;
             headroom.enable = lib.mkForce false;

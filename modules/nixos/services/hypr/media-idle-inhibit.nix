@@ -26,13 +26,14 @@ delib.module {
     }:
     let
       wmEnabled = wm: myconfig.programs.${wm}.enable or false;
-      isWmEnabled = wmEnabled "hyprland" || wmEnabled "niri" || wmEnabled "mango";
+      isWmEnabled = wmEnabled "hyprland" || wmEnabled "niri" || wmEnabled "mango" || wmEnabled "driftwm";
       ryokuActive = cfg.ryokuSession;
       wmTargets =
         lib.optional ryokuActive "ryoku-session.target"
         ++ lib.optional (wmEnabled "hyprland") "hyprland-session.target"
         ++ lib.optional (wmEnabled "niri") "niri.service"
-        ++ lib.optional (wmEnabled "mango") "mango-session.target";
+        ++ lib.optional (wmEnabled "mango") "mango-session.target"
+        ++ lib.optional (wmEnabled "driftwm") "driftwm.service";
 
       configFile = (pkgs.formats.toml { }).generate "wayland-pipewire-idle-inhibit.toml" {
         media_minimum_duration = cfg.mediaMinimumDuration;

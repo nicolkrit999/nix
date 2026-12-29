@@ -150,6 +150,7 @@ let
 
   desktopsOff = mkOff [
     [ "programs" "cosmic" ]
+    [ "programs" "driftwm" ]
     [ "programs" "gnome" ]
     [ "programs" "hyprland" ]
     [ "programs" "kde" ]
@@ -166,6 +167,7 @@ let
     [ "programs" "vicinae" ]
     [ "programs" "walker" ]
     [ "programs" "waybar-hyprland" ]
+    [ "programs" "waybar-driftwm" ]
     [ "programs" "waybar-mango" ]
     [ "programs" "waybar-niri" ]
     [ "services" "auto-cpufreq" ]

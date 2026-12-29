@@ -80,8 +80,8 @@ fi
 rm -f "$err"
 
 echo ""
-if [[ $((PASS + FAIL)) -lt 33 ]]; then
-  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 33); refusing to pass.${NC}"
+if [[ $((PASS + FAIL)) -lt 45 ]]; then
+  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 45); refusing to pass.${NC}"
   exit 1
 fi
 echo -e "${DIM}──────────────────────────────────────────────────────────────────────${NC}"

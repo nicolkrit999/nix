@@ -201,6 +201,13 @@ let
         "mango urgent colour" = safe ms.urgent_color;
       }
     )
+    // lib.optionalAttrs (en "driftwm") (
+      let d = hm.wayland.windowManager.driftwm.settings.decorations; in {
+        "driftwm background" = safe d.bg_color;
+        "driftwm focused border" = safe d.border_color_focused;
+        "driftwm unfocused border" = safe d.border_color;
+      }
+    )
     // lib.optionalAttrs (en "niri") (
       let fr = hm.programs.niri.settings.layout.focus-ring; in {
         "niri active ring" = safe fr.active.color;
@@ -216,6 +223,9 @@ let
     "mango focus colour" = "0x${p.base0D}ff";
     "mango root colour" = "0x${p.base00}ff";
     "mango urgent colour" = "0x${p.base08}ff";
+    "driftwm background" = "#${p.base00}";
+    "driftwm focused border" = "#${p.base0D}";
+    "driftwm unfocused border" = "#${p.base03}";
     "niri active ring" = "#${p.base0D}";
     "niri inactive ring" = "#${p.base03}";
     "niri urgent ring" = "#${p.base08}";

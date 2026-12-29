@@ -28,6 +28,7 @@ let
       (src + "/modules/nixos/toplevel/hyprland.nix")
       (src + "/modules/nixos/toplevel/niri.nix")
       (src + "/modules/nixos/toplevel/mango.nix")
+      (src + "/modules/nixos/toplevel/driftwm.nix")
       (src + "/modules/nixos/toplevel/kde.nix")
       (src + "/modules/nixos/toplevel/gnome.nix")
       (src + "/modules/nixos/toplevel/cosmic.nix")

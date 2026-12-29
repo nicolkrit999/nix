@@ -84,6 +84,7 @@ Scenario hosts live in `consumers/NN-*/default.nix`; each `_test.nix` evaluates 
 | C10 hypridle on hyprland only | `Install.WantedBy` is exactly `hyprland-session.target` (no `graphical-session.target`), `PartOf`/`After` equal it; no `on-timeout` contains an inline `pgrep -f`, all run the `nix-busy` script (control: the dpms timeout still contains `pgrep -x`); dim uses `backlight-dim dim` / `backlight-dim restore`, and `ExecStopPost` runs the same restore; no `unlock_cmd` (control: `lock_cmd` set); `security.pam.services.hyprlock` exists |
 | C11 hypridle on hyprland+niri+mango | same contract; `WantedBy` is exactly `hyprland-session.target`, `niri.service`, `mango-session.target` |
 | C12 control (no WM) | `security.pam.services.hyprlock` absent, hypridle disabled |
+| C13 driftwm + noctalia enabled for the other WMs | no shell supports driftwm: swayosd-server conditioned on `XDG_CURRENT_DESKTOP=driftwm` alone, swaync and hypridle `PartOf` exactly `driftwm.service`, no failing assertion |
 
 The positive C01-C04 package/execOnce checks make the absence checks non-vacuous.
 

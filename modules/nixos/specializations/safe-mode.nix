@@ -46,6 +46,7 @@ delib.module {
         programs = {
           caelestia.enable = lib.mkForce false;
           cosmic.enable = lib.mkForce false;
+          driftwm.enable = lib.mkForce false;
           fastfetch.enable = lib.mkForce false;
           gnome.enable = lib.mkForce false;
           hyprland.enable = lib.mkForce false;

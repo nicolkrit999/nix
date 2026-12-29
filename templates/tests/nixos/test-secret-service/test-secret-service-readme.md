@@ -54,7 +54,7 @@ Per config (base and every specialisation):
 | stock portal manifests | system and HM `extraPortals` each contain xdg-desktop-portal-gtk and -kde, and none of gtk/kde/gnome carries the `UseIn=` postFixup patch (only wlr is patched; the permissive patch made kde.portal the deprecated-fallback winner in non-KDE sessions). Which backend xdp really picks is checked by `test-portal-routing` |
 | pathsToLink | `environment.pathsToLink` has `/share/xdg-desktop-portal` |
 | gnome-keyring.portal text | manifest build text starts with `[portal]`, no indented line, `DBusName=org.freedesktop.secrets`, `Interfaces=org.freedesktop.impl.portal.Secret` |
-| gnome-keyring.portal UseIn | contains the desktop name of every WM the config enables (hyprland, mango, niri, kde, gnome, cosmic); which WMs are enabled is not asserted |
+| gnome-keyring.portal UseIn | contains the desktop name of every WM the config enables (hyprland, mango, driftwm, niri, kde, gnome, cosmic); which WMs are enabled is not asserted |
 | single SSH_AUTH_SOCK source | not in `environment.variables`/`sessionVariables`, `systemd.globalEnvironment`, `systemd.user.settings.Manager`, HM `home.sessionVariables`/`systemd.user.sessionVariables`, nor in any HM config/data/home file text; exactly one `export SSH_AUTH_SOCK=` in `extraInit` |
 | broader Electron set | ungoogled-chromium, vscode(-fhs), claude-desktop, antigravity, chromium, google-chrome carry the flag when installed; which apps are installed is not asserted |
 | self-test | `carries`, `includes`, `ini` and `secretRoute` accept good samples and reject bad ones (guards the helpers against silently passing everything) |

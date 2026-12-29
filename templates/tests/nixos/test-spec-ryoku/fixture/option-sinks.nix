@@ -8,6 +8,7 @@ in
 {
   options = lib.foldl' lib.recursiveUpdate { } (map sink [
     [ "programs" "cosmic" ]
+    [ "programs" "driftwm" ]
     [ "programs" "gnome" ]
     [ "programs" "hyprland" ]
     [ "programs" "kde" ]
@@ -19,6 +20,7 @@ in
     [ "programs" "vicinae" ]
     [ "programs" "walker" ]
     [ "programs" "swayosd" ]
+    [ "programs" "waybar-driftwm" ]
     [ "programs" "waybar-hyprland" ]
     [ "programs" "waybar-mango" ]
     [ "programs" "waybar-niri" ]

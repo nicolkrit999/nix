@@ -75,6 +75,7 @@ case $1 in
       hyprland-session.target) [[ -f $CF_S/sess-hyprland ]] ;;
       niri.service) [[ -f $CF_S/sess-niri ]] ;;
       mango-session.target) [[ -f $CF_S/sess-mango ]] ;;
+      driftwm.service) [[ -f $CF_S/sess-driftwm ]] ;;
       *) bad "$@" ;;
     esac ;;
   is-failed)
@@ -577,10 +578,19 @@ check "no marker: the user manager environment (KDE) wins over the shell variabl
 new_state fallback-shell
 DESK=GNOME run on on
 check "no marker and no user manager value: the shell variable is used, no stale note" bash -c 'grep -Fq "detected from XDG_CURRENT_DESKTOP of this shell" "$1" && ! grep -Fq "is stale" "$1"' _ "$OUT"
+new_state marker-driftwm
+echo driftwm >"$S/procs"
+DESK= run on on
+check "driftwm process selects the wlroots branch without any variable" line_has "[ OK ] desktop: driftwm" "detected from running process driftwm"
+check "driftwm: no foreign-desktop warning" bash -c '! grep -Fq "is not Hyprland/niri/mango/driftwm" "$1"' _ "$OUT"
+new_state uenv-driftwm
+echo driftwm >"$S/uenv"
+DESK= run on on
+check "XDG_CURRENT_DESKTOP=driftwm without a marker is a wlroots desktop (no foreign-desktop warning)" bash -c 'grep -Fq "[ OK ] desktop: driftwm" "$1" && ! grep -Fq "is not Hyprland/niri/mango/driftwm" "$1"' _ "$OUT"
 new_state marker-hypridle
 echo hypridle >"$S/procs"
 DESK= run on on
-check "hypridle process alone selects the Hyprland/niri/mango branch without any variable" line_has "[ OK ] desktop: hypridle" "detected from running process hypridle"
+check "hypridle process alone selects the Hyprland/niri/mango/driftwm branch without any variable" line_has "[ OK ] desktop: hypridle" "detected from running process hypridle"
 check "no forbidden command, expected arguments" clean_calls
 unset EXTRA_ENV
 
@@ -672,9 +682,16 @@ check "control: hypridle that was not running before coffee-on is not started" b
 new_state hypridle-session-gone
 run on on
 echo inactive >"$S/hypridle"
-rm -f "$S/sess-hyprland" "$S/sess-niri" "$S/sess-mango"
+rm -f "$S/sess-hyprland" "$S/sess-niri" "$S/sess-mango" "$S/sess-driftwm"
 run off off
-check "record active but the owning session is gone: hypridle not started, ok line, record removed" bash -c '[[ $1 -eq 0 ]] && ! grep -q "start hypridle" "$2/calls" && grep -Fq "[ OK ] hypridle: not started, the Hyprland/niri/mango session that owned it is gone" "$3" && ! grep -qE "^\[(WARN|FAIL)\]" "$3" && [[ ! -f $2/state/hypridle-before ]]' _ "$RC" "$S" "$OUT"
+check "record active but the owning session is gone: hypridle not started, ok line, record removed" bash -c '[[ $1 -eq 0 ]] && ! grep -q "start hypridle" "$2/calls" && grep -Fq "[ OK ] hypridle: not started, the Hyprland/niri/mango/driftwm session that owned it is gone" "$3" && ! grep -qE "^\[(WARN|FAIL)\]" "$3" && [[ ! -f $2/state/hypridle-before ]]' _ "$RC" "$S" "$OUT"
+new_state hypridle-driftwm-session
+run on on
+echo inactive >"$S/hypridle"
+rm -f "$S/sess-hyprland"
+touch "$S/sess-driftwm"
+run off off
+check "record active and driftwm.service active: hypridle started as before" bash -c '[[ $1 -eq 0 ]] && grep -q "^systemctl --user start hypridle.service$" "$2/calls" && grep -Fq "started again and verified active" "$3"' _ "$RC" "$S" "$OUT"
 new_state hypridle-niri-session
 run on on
 echo inactive >"$S/hypridle"

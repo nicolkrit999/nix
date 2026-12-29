@@ -53,6 +53,7 @@ let
     (src + "/modules/nixos/toplevel/hyprland.nix")
     (src + "/modules/nixos/toplevel/niri.nix")
     (src + "/modules/nixos/toplevel/mango.nix")
+    (src + "/modules/nixos/toplevel/driftwm.nix")
 
     # Bluetooth enable option (the waybar control center reads myconfig.bluetooth.enable)
     (src + "/modules/nixos/toplevel/bluetooth.nix")

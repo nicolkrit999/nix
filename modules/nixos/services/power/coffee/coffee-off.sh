@@ -59,7 +59,7 @@ if unit_loaded hypridle.service; then
   if hypridle_active; then
     ok "hypridle: active, idle dim/lock/screen-off work again"
   elif [[ $before == active ]] && ! wm_session_active; then
-    ok "hypridle: not started, the Hyprland/niri/mango session that owned it is gone (other desktop now)"
+    ok "hypridle: not started, the Hyprland/niri/mango/driftwm session that owned it is gone (other desktop now)"
   elif [[ $before == active ]] || { unit_active graphical-session.target && wm_session_active; }; then
     if systemctl --user start hypridle.service 2>/dev/null && wait_until hypridle_active; then
       ok "hypridle: was not running, started again and verified active"

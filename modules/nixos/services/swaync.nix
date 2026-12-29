@@ -72,14 +72,17 @@ delib.module {
       mangoSwayNC =
         (myconfig.programs.mango.enable or false) && !noctaliaActiveOnMango;
 
+      driftwmSwayNC = myconfig.programs.driftwm.enable or false;
+
       sessionTargets =
         (lib.optional hyprlandSwayNC "hyprland-session.target")
         ++ (lib.optional niriSwayNC "niri.service")
-        ++ (lib.optional mangoSwayNC "mango-session.target");
+        ++ (lib.optional mangoSwayNC "mango-session.target")
+        ++ (lib.optional driftwmSwayNC "driftwm.service");
     in
 
 
-    lib.mkIf (hyprlandSwayNC || niriSwayNC || mangoSwayNC) {
+    lib.mkIf (hyprlandSwayNC || niriSwayNC || mangoSwayNC || driftwmSwayNC) {
       home.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
       fonts.fontconfig.enable = true;
 

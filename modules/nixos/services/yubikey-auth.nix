@@ -30,7 +30,7 @@ delib.module {
   nixos.ifEnabled =
     { cfg, myconfig, ... }:
     let
-      anyWm = (myconfig.programs.hyprland.enable or false) || (myconfig.programs.niri.enable or false) || (myconfig.programs.mango.enable or false);
+      anyWm = (myconfig.programs.hyprland.enable or false) || (myconfig.programs.niri.enable or false) || (myconfig.programs.mango.enable or false) || (myconfig.programs.driftwm.enable or false);
       # A name is only used when a module really defines that PAM service on this host (or specialisation); naming any other would create a stray /etc/pam.d file.
       # Every installed desktop's lock service is listed, so switching desktop in the same boot needs nothing: PAM is read per service, not per session.
       defined = {

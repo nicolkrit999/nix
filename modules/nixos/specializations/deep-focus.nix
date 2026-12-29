@@ -50,6 +50,10 @@ delib.module {
 
             niri.execOnce = lib.mkForce stagedFocusApps;
             mango.execOnce = lib.mkForce stagedFocusApps;
+            driftwm = {
+              startupApps = lib.mkForce (map (command: { inherit command; }) stagedFocusApps);
+              startupCameras = lib.mkForce [ ];
+            };
           };
         };
       };

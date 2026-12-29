@@ -67,6 +67,7 @@ delib.module {
         ];
 
         programs = {
+          driftwm.enable = lib.mkForce false;
           mango.enable = lib.mkForce false;
           hyprland = {
             monitors = lib.mkForce [

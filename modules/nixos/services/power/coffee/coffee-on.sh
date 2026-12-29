@@ -27,7 +27,7 @@ case $DESK_FAMILY in
     warn "desktop: no graphical session in this shell (SSH or TTY?), the lock needs an active local session" "coffee-on"
     ;;
   *)
-    warn "desktop: $desk is not Hyprland/niri/mango, its own power settings may still act ($how)" "systemd-inhibit --list"
+    warn "desktop: $desk is not Hyprland/niri/mango/driftwm, its own power settings may still act ($how)" "systemd-inhibit --list"
     ;;
 esac
 if ((DESK_STALE)); then

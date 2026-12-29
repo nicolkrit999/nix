@@ -26,13 +26,14 @@ let
       myconfig.programs.hyprland.enable = lib.mkForce true;
       myconfig.programs.niri.enable = lib.mkForce true;
       myconfig.programs.mango.enable = lib.mkForce true;
+      myconfig.programs.driftwm.enable = lib.mkForce true;
       stylix.base16Scheme = lib.mkForce s.palette;
       stylix.polarity = lib.mkForce s.polarity;
       home-manager.users.krit.stylix.base16Scheme = lib.mkForce s.palette;
       home-manager.users.krit.stylix.polarity = lib.mkForce s.polarity;
     }];
 
-  wms = [ "hyprland" "niri" "mango" ];
+  wms = [ "hyprland" "niri" "mango" "driftwm" ];
   textOf = c: key:
     let f = c.home-manager.users.krit.xdg.configFile;
     in if f ? ${key} then builtins.unsafeDiscardStringContext f.${key}.text else null;

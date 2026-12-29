@@ -19,11 +19,12 @@ EXPECT = {
     "cosmic": ("cosmic", "cosmic", "cosmic"),
     "niri": ("gtk", "gnome", "gnome"),
     "mango": ("gtk", "wlr", "wlr"),
+    "driftwm": ("gtk", "wlr", "wlr"),
     "wlroots": ("gtk", "wlr", "wlr"),  # guest spec: Xfce Wayland session on labwc
 }
 DEFAULT = ("gtk", None, None)
 ALL = {"kde", "gnome", "cosmic", "wlr", "hyprland"}
-OWN = {"hyprland": {"hyprland"}, "kde": {"kde"}, "gnome": {"gnome"}, "cosmic": {"cosmic"}, "niri": {"gnome"}, "mango": {"wlr"}, "wlroots": {"wlr"}}
+OWN = {"hyprland": {"hyprland"}, "kde": {"kde"}, "gnome": {"gnome"}, "cosmic": {"cosmic"}, "niri": {"gnome"}, "mango": {"wlr"}, "driftwm": {"wlr"}, "wlroots": {"wlr"}}
 ALWAYS_FOREIGN = {"kwallet"}
 LINE = re.compile(r"^Using (\S+)\.portal for (\w+) \((interface specific|default) config\)")
 

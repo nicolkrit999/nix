@@ -83,6 +83,13 @@ STUB
 
 cat >"$STUBS/wlr-randr" <<'STUB'
 #!/usr/bin/env bash
+# driftwm's tick probes the compositor with a bare wlr-randr
+if [[ $# -eq 0 && $WPD_WM == driftwm ]]; then
+  echo probe >>"$WPD_S/log"
+  [[ ! -e $WPD_S/gone ]]
+  exit
+fi
+[[ ! -e $WPD_S/gone ]] || exit 1
 [[ $# -eq 1 && $1 == --json ]] || { echo "bad-args wlr-randr $*" >>"$WPD_S/log"; exit 1; }
 echo list >>"$WPD_S/log"
 cat "$WPD_S/outputs.json"
@@ -118,7 +125,7 @@ write_outputs() {
   jq -R -s --arg wm "$WM" '
     [split("\n")[] | select(length > 0) | split("\t")
       | {name: .[0], make: .[1], model: .[2], serial: .[3], state: .[4]}] as $o
-    | if $wm == "mango" then
+    | if $wm == "mango" or $wm == "driftwm" then
         [$o[] | {name, make, model, serial, enabled: (.state == "on")}]
       elif $wm == "hyprland" then
         [$o[] | {name, make, model, serial, disabled: (.state == "off"),
@@ -142,6 +149,8 @@ lists() { grep -c '^list$' "$S/log" || true; }
 
 settle() {
   local before=$1 i
+  # the tick may list between the caller's count and its change: count from here
+  if [[ $WM == driftwm ]]; then before=$(lists); fi
   for i in $(seq 100); do
     if (( $(lists) > before )); then break; fi
     sleep 0.1
@@ -187,6 +196,7 @@ negate() { ! "$@"; }
 run_scenario() {
   WM=$1
   FB=$2
+  export WPD_WM=$1
   S="$WORK/$WM-$FB"
   mkdir -p "$S/run"
   : >"$S/log"
@@ -241,7 +251,14 @@ run_scenario() {
   check "DP-2 video started exactly once" test "$(grep -Fxc 'mpv-start DP-2 /w/dp2.mp4' "$S/log")" -eq 1
   check "child processes do not inherit the lock fd" negate grep -q '^fd9-leak' "$S/log"
   check "every tool is called with exactly the expected arguments" negate grep -q '^bad-args' "$S/log"
-  check "event stream opened once at startup" test "$(count stream-open)" -eq 1
+  if [[ $WM == driftwm ]]; then
+    local ticks
+    ticks=$(count probe)
+    check "the tick keeps probing the compositor" wait_for 10 count_ge probe $((ticks + 1))
+    check "no event stream is opened" test "$(count stream-open)" -eq 0
+  else
+    check "event stream opened once at startup" test "$(count stream-open)" -eq 1
+  fi
 
   local before
   before=$(lists)
@@ -301,15 +318,17 @@ run_scenario() {
     echo 0 >"$S/awww-fail"
   fi
 
-  local opens
-  opens=$(count stream-open)
-  exec 8>&-
-  check "dropped event stream is reopened" wait_for 15 count_ge stream-open $((opens + 1))
-  exec 8<>"$S/ev"
-  sleep 0.6
-  check "daemon survives a dropped event stream" kill -0 "$pid"
-  check "dropped event stream does not stop the wallpapers" negate has "mpv-stop DP-2"
-  check "DP-2 video not restarted by a dropped event stream" test "$(count 'mpv-start DP-2 /w/dp2.mp4')" -eq 1
+  if [[ $WM != driftwm ]]; then
+    local opens
+    opens=$(count stream-open)
+    exec 8>&-
+    check "dropped event stream is reopened" wait_for 15 count_ge stream-open $((opens + 1))
+    exec 8<>"$S/ev"
+    sleep 0.6
+    check "daemon survives a dropped event stream" kill -0 "$pid"
+    check "dropped event stream does not stop the wallpapers" negate has "mpv-stop DP-2"
+    check "DP-2 video not restarted by a dropped event stream" test "$(count 'mpv-start DP-2 /w/dp2.mp4')" -eq 1
+  fi
   before=$(lists)
   emit_event
   printf '%s\n' $'DP-7\tHot\tAfter\tA7\ton' >>"$S/model.tsv"
@@ -341,6 +360,19 @@ run_scenario() {
   kill -TERM "$pid2" 2>/dev/null || true
   wait "$pid2" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
+
+  if [[ $WM == driftwm ]]; then
+    : >"$S/log"
+    bash "$WORK/wallpaperd.sh" --wm "$WM" "DP-2=video:/w/dp2.mp4" >"$S/out3" 2>&1 8>&- &
+    local pid3=$!
+    BG_PIDS+=("$pid3")
+    check "setup: third instance runs its video" wait_for 10 has "mpv-start DP-2 /w/dp2.mp4"
+    touch "$S/gone"
+    check "compositor gone: the supervisor exits" wait_for 20 negate kill -0 "$pid3" 2>/dev/null
+    check "compositor gone: its mpvpaper is stopped" wait_for 5 has "mpv-stop DP-2"
+    kill -TERM "$pid3" 2>/dev/null || true
+    wait "$pid3" 2>/dev/null || true
+  fi
   exec 8>&-
 }
 
@@ -349,7 +381,7 @@ echo -e "${BOLD}=== wallpaperd runtime check ===${NC}"
 echo -e "${DIM}Runs wallpaperd.sh against stub compositor and wallpaper tools.${NC}"
 echo ""
 
-for wm in mango hyprland niri; do
+for wm in mango hyprland niri driftwm; do
   for fb in video image; do
     run_scenario "$wm" "$fb"
   done

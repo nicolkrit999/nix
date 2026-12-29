@@ -1,6 +1,6 @@
 # test-keybind-conflicts
 
-Verifies that the per-compositor keybinding modules (Hyprland, Niri, GNOME, KDE, COSMIC, plus the mango waybar binds) render collision-free, well-formed binds on the real hosts, that every niri bind names a real action and that the waybar toggle binds hit the running bar.
+Verifies that the per-compositor keybinding modules (Hyprland, Niri, GNOME, KDE, COSMIC, plus the mango and driftwm waybar binds, and driftwm against its upstream defaults) render collision-free, well-formed binds on the real hosts, that every niri bind names a real action and that the waybar toggle binds hit the running bar.
 
 ## Run
 
@@ -53,6 +53,23 @@ The niri action lists are parsed at test time from the source of the niri packag
 | Check | Expected |
 |-------|----------|
 | `mango-waybar-toggle-bind` / `mango-waybar-reload-bind` | `SUPER+SHIFT,W` / `SUPER+ALT,W` are exactly one spawn of `pkill -SIGUSR1` / `-SIGUSR2 waybar`, no `-x` |
+
+### driftwm (real hosts, `driftwm_binds.py`)
+
+driftwm merges the user bindings over its compiled-in defaults, so the script parses `src/config/defaults.rs`
+and `src/config/parse.rs` of the locked `driftwm` input and compares them with the evaluated bindings.
+
+| Check | Expected |
+|-------|----------|
+| `driftwm-waybar-toggle-bind` / `driftwm-waybar-reload-bind` | `mod+shift+w` / `mod+alt+w` signal waybar, no `-x` |
+| upstream files parsed | every default binding and the action names are read; at least two variants evaluated |
+| no duplicate chord | no two bindings collide after normalisation |
+| upstream defaults kept | every non-program default action still has a key (only `maximize-window` is dropped on purpose) |
+| no foreign launcher or locker | no `exec-launcher`, no `swaylock` |
+| action names | every action exists upstream |
+| lock-screen keys | only `XF86*` keys are `spawn-locked`, and all of them are |
+| build validation | `checkConfig` on |
+| controls | duplicate, lost default, unknown action, launcher and locked-key mutations are each flagged |
 
 ### GNOME (per variant with gnome enabled)
 | Check | Expected |

@@ -31,6 +31,7 @@ delib.host {
       hyprland.enable = wm.hyprland or false;
       niri.enable = wm.niri or false;
       mango.enable = wm.mango or false;
+      driftwm.enable = wm.driftwm or false;
 
       caelestia = {
         enable = caelestia.enable or false;

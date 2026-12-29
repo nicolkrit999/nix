@@ -1,6 +1,6 @@
 # test-waybar-configs
 
-Verifies the generated waybar configs of `waybar-hyprland`, `waybar-mango` and `waybar-niri`: JSON validity, module wiring, shell syntax of every `exec` / `on-click`, per-monitor bar split on Mango and systemd unit binding. Also covers the control center: the `custom/control-center` module, the generated panel config of each compositor, the logic of `control-center.py` behind the bar icon, and the `custom/performance` module with `performance.py`.
+Verifies the generated waybar configs of `waybar-hyprland`, `waybar-mango`, `waybar-niri` and `waybar-driftwm`: JSON validity, module wiring, shell syntax of every `exec` / `on-click`, per-monitor bar split on Mango and systemd unit binding. Also covers the control center: the `custom/control-center` module, the generated panel config of each compositor, the logic of `control-center.py` behind the bar icon, and the `custom/performance` module with `performance.py`.
 
 ## Run
 
@@ -24,7 +24,7 @@ Runs in the `nixos-b` CI group (`test.conf`). Local warm runs of 2026-12-27: abo
 
 ## How it works
 
-`01-scenario-waybar-configs.nix` evaluates four from-scratch fixture hosts (`template-host-minimal` plus modules; independent of what the real hosts enable): `fixture-full` (hyprland, niri and mango on with two mango monitors, swaync, coffee, airplane, bluetooth, a hyprland `keyboardName`), `fixture-bare` (swaync, coffee, airplane and bluetooth forced off, empty `keyboardName`, another hostname), `fixture-no-mango` (mango off) and `fixture-mango-no-monitors` (`mango.monitors = []`, bluetooth off with swaync on, so the two gates are told apart). For each variant it reads the generated `xdg.configFile."waybar-<wm>/{config,style.css,control-center.json,control-center.css}"` from home-manager and exposes per-check results as strings (`"ok"` / `"FAIL: ..."`). Expected values come from independent sources (host options, the home-manager stylix palette, `airplane.sh`, the state names and color slots parsed out of `control-center.py`), not from the Nix module code.
+`01-scenario-waybar-configs.nix` evaluates four from-scratch fixture hosts (`template-host-minimal` plus modules; independent of what the real hosts enable): `fixture-full` (hyprland, niri, mango and driftwm on with two mango monitors, swaync, coffee, airplane, bluetooth, a hyprland `keyboardName`), `fixture-bare` (swaync, coffee, airplane and bluetooth forced off, empty `keyboardName`, another hostname), `fixture-no-mango` (mango off) and `fixture-mango-no-monitors` (`mango.monitors = []`, bluetooth off with swaync on, so the two gates are told apart). For each variant it reads the generated `xdg.configFile."waybar-<wm>/{config,style.css,control-center.json,control-center.css}"` from home-manager and exposes per-check results as strings (`"ok"` / `"FAIL: ..."`). Expected values come from independent sources (host options, the home-manager stylix palette, `airplane.sh`, the state names and color slots parsed out of `control-center.py`), not from the Nix module code.
 
 `check-nixos-waybar-configs.sh` runs `nix eval --json --impure` for the results, the scenario controls, the raw config texts and the extracted shell snippets. It then parses each JSON file with `jq`, runs `bash -n` on every bar `exec` / `on-click*` and panel command, and runs the panel's keyboard and mic commands against stubbed `hyprctl` / `niri` / `mmsg` / `wpctl`. The package checks (`packages` attribute) evaluate twelve more hosts. The mango-less fixture asserts that no Mango waybar config is generated.
 
@@ -77,7 +77,7 @@ Runs in the `nixos-b` CI group (`test.conf`). Local warm runs of 2026-12-27: abo
 | ExecStart points at the generated config and css | `-c %h/.config/waybar-<wm>/config -s .../style.css` |
 
 ### Packages of each waybar enabled alone
-For each of hyprland, niri and mango: only that compositor is on, once with bluetooth and once with swaync. Each host has a twin with that `waybar-<wm>.enable = false`; a package counts only if `home.packages` holds it more often than in the twin.
+For each of hyprland, niri, mango and driftwm: only that compositor is on, once with bluetooth and once with swaync. Each host has a twin with that `waybar-<wm>.enable = false`; a package counts only if `home.packages` holds it more often than in the twin.
 
 | Check | Expected |
 |-------|----------|
@@ -116,10 +116,35 @@ For each of hyprland, niri and mango: only that compositor is on, once with blue
 | workspaces on-click is activate | `activate` |
 | unit bound to niri.service | `WantedBy`, `PartOf`, `After` |
 
+### driftwm
+
+| Check | Expected |
+|-------|----------|
+| single bar | one bar object |
+| left and center | `custom/window` alone on the left (no workspaces module), `clock` in the center |
+| keyboardNext | `driftwm msg action switch-layout next` |
+| title module | polls `state` and `focus`, passes `$WAYBAR_OUTPUT_NAME`, falls back to user@host |
+| unit bound to driftwm.service | `WantedBy`, `PartOf`, `After` |
+
+### driftwm window title (stubbed `driftwm`, the generated jq filter)
+
+The filter is built (a `writeText`) and the bar's real `exec` runs against canned `state` / `focus` replies.
+
+| Check | Expected |
+|-------|----------|
+| focused window in view | its title, markup escaped, cut to 25 characters |
+| unfocused window | user@host |
+| view edges | shown just inside the edge of this monitor's view, user@host just outside, zoom counted |
+| other monitor | does not show a window outside its own view |
+| no output name | the active monitor is used |
+| pinned window | shown only on its monitor and only while focused |
+| driftwm not answering | user@host |
+| control | the fallback names the fixture host and is not empty |
+
 ### Cross-WM drift (variants with mango on)
 | Check | Expected |
 |-------|----------|
-| wifi, performance, coffee, notification, pulseaudio, clock identical | niri and mango copies equal the hyprland copy |
+| wifi, performance, coffee, notification, pulseaudio, clock identical | niri, mango and driftwm copies equal the hyprland copy |
 | custom/control-center differs only by the config path | equal once `waybar-<wm>/` is normalised |
 | control-center.json differs only in the keyboard keys | equal without `keyboardState`, `keyboardNext`, `layouts` |
 | control-center.css identical | same text on all three |
@@ -130,6 +155,7 @@ For each of hyprland, niri and mango: only that compositor is on, once with blue
 | hyprland keyboardState reads the named keyboard | the `keyboardName` device's layout |
 | hyprland keyboardState without keyboardName reads the main keyboard | the `main` device's layout |
 | niri / mango keyboardState reads the current layout | `names[current_idx]` / `.layout` |
+| driftwm keyboardState reads the current layout | `.Ok.Layout` of `driftwm msg --json layout` |
 | micState (per WM) | unmuted source `live`; muted or missing source `muted` |
 | micToggle toggles the default source (per WM) | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
 

@@ -42,7 +42,7 @@ let
   mentionsUser = u: l: lib.hasInfix " ${u} " l || lib.hasInfix "/home/${u}/" l;
 
   offPaths =
-    map (n: [ "programs" n ]) [ "cosmic" "gnome" "hyprland" "kde" "mango" "niri" "caelestia" "noctalia" "skwdWall" "vicinae" "walker" "swayosd" "waybar-hyprland" "waybar-mango" "waybar-niri" "fastfetch" "starship" ]
+    map (n: [ "programs" n ]) [ "cosmic" "driftwm" "gnome" "hyprland" "kde" "mango" "niri" "caelestia" "noctalia" "skwdWall" "vicinae" "walker" "swayosd" "waybar-driftwm" "waybar-hyprland" "waybar-mango" "waybar-niri" "fastfetch" "starship" ]
     ++ map (n: [ "services" n ]) [ "auto-cpufreq" "coffee" "hypridle" "sddm-astronaut" "sddm-pixie" "sddm-qylock" "swaync" "tlp" ]
     ++ [ [ "qt" ] [ "bluetooth" ] ];
   declared = p: lib.hasAttrByPath ([ "myconfig" ] ++ p ++ [ "enable" ]) sys.options;

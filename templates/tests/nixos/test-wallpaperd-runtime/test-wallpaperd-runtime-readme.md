@@ -1,6 +1,6 @@
 # test-wallpaperd-runtime
 
-Runs `modules/nixos/programs/de-wm/wallpaperd/wallpaperd.sh` for all three backends (mango, hyprland, niri) against stub compositor and wallpaper tools, and asserts the runtime behaviour: fallback (`*`) semantics, hot-plug, unplug, mirrored/disabled skipping, still vs video dispatch and the single-instance lock, event-stream reconnect, crashed-`mpvpaper` restart and failed-start retry.
+Runs `modules/nixos/programs/de-wm/wallpaperd/wallpaperd.sh` for all four backends (mango, hyprland, niri, driftwm) against stub compositor and wallpaper tools, and asserts the runtime behaviour: fallback (`*`) semantics, hot-plug, unplug, mirrored/disabled skipping, still vs video dispatch and the single-instance lock, event-stream reconnect, crashed-`mpvpaper` restart and failed-start retry.
 
 ## Run
 
@@ -22,7 +22,7 @@ bash check-nixos-wallpaperd-runtime.sh
 
 ## How it works
 
-The check prepends `set -euo pipefail` to a copy of `wallpaperd.sh` (what `writeShellApplication` does) and runs it in the background with stubs first on `PATH`: `mmsg`, `wlr-randr` (mango), `hyprctl` and `socat` (hyprland), `niri` (niri), plus `mpvpaper` and `awww`. If `jq` or `flock` are missing it re-executes itself under `nix shell`.
+The check prepends `set -euo pipefail` to a copy of `wallpaperd.sh` (what `writeShellApplication` does) and runs it in the background with stubs first on `PATH`: `mmsg`, `wlr-randr` (mango, driftwm), `hyprctl` and `socat` (hyprland), `niri` (niri), plus `mpvpaper` and `awww`. If `jq` or `flock` are missing it re-executes itself under `nix shell`.
 
 - The output list is a TSV model rendered to each backend's JSON shape (`wlr-randr --json`, `hyprctl monitors -j`, `niri msg -j outputs`).
 - The daemon is started with fd 8 closed (`8>&-`). The event stream is a FIFO the check holds open read-write on fd 8; writing one backend-specific line (`monitoradded>>x`, `{"WorkspacesChanged":{}}`, any mmsg line) triggers a reconcile.
@@ -67,6 +67,17 @@ Per run (backend x fallback kind):
 | `mpvpaper -o` with `WALLPAPERD_MPV_EXTRA=hwdec=no` | `<base options> hwdec=no`, no `bad-args` |
 | `mpvpaper -o` with `WALLPAPERD_MPV_EXTRA=` (empty) | `<base options>`, no `bad-args` |
 | lock is free after SIGTERM | second instance not refused, and it listed outputs |
+
+## driftwm backend
+
+driftwm has no output event stream, so the script polls `wlr-randr`. The fallback, hot-plug,
+unplug, crash and SIGTERM checks above run for it too; instead of the event stream checks:
+
+| Check | Expected |
+|---|---|
+| the tick keeps probing the compositor | a further bare `wlr-randr` call |
+| no event stream is opened | none |
+| compositor gone | the supervisor exits and stops its `mpvpaper` |
 
 ## mango config values
 

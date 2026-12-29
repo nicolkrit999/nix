@@ -51,6 +51,18 @@ let
   smartLaunch =
     app: if builtins.elem app termApps then "${myTerminal} --class ${app} -e ${app}" else app;
 
+  # kitty remembers maximize; driftwm has no per-window rule to undo it
+  driftwmTerminal = myTerminal + lib.optionalString (myTerminal == "kitty")
+    " -o remember_window_size=no -o initial_window_width=1000 -o initial_window_height=650";
+
+  # driftwm startup entry: a terminal app gets its own class, so its window can be told apart
+  driftwmApp =
+    role: app:
+    if builtins.elem app termApps then
+      { command = "${driftwmTerminal} --class driftwm-startup-${role} -e ${app}"; appId = "^driftwm-startup-${role}$"; }
+    else
+      { command = app; };
+
   # 🌟 DESKTOP MAP & RESOLVE FUNCTION
   desktopMap = {
     "firefox" = "firefox.desktop";
@@ -528,6 +540,28 @@ delib.host {
           ];
         };
 
+        driftwm = {
+          enable = true;
+          touchpadClickfingerBehavior = true;
+          outputs = [
+            { name = "eDP-1"; mode = "3200x2000@120"; position = [ 0 0 ]; scale = 1.6; }
+          ];
+          terminalCommand = driftwmTerminal;
+          extraSettings = {
+            focus_follows_mouse = true;
+            session.restore_windows = false;
+            input.trackpad.natural_scroll = false;
+            decorations.border_width = 2;
+          };
+          startupApps = [
+            { command = myBrowser; delay = 1; }
+            (driftwmApp "editor" myEditor)
+            (driftwmApp "fileManager" myFileManager)
+            { command = driftwmTerminal; }
+            { command = "flatpak run io.github.tobagin.karere"; delay = 3; }
+          ];
+        };
+
         monitor-picker.enable = true;
 
         niri = {
@@ -579,6 +613,12 @@ delib.host {
           enable = false;
           waybarLayout = langLayout;
           cpuHotTemp = 90; # Core Ultra X7 358H limit is 100 °C
+        };
+
+        waybar-driftwm = {
+          enable = true;
+          waybarLayout = langLayout;
+          cpuHotTemp = 90;
         };
 
         waybar-niri = {

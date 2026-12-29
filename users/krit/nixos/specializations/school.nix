@@ -172,10 +172,12 @@ let
   desktopsOff = mkOff [
     [ "programs" "caelestia" ]
     [ "programs" "cosmic" ]
+    [ "programs" "driftwm" ]
     [ "programs" "gnome" ]
     [ "programs" "mango" ]
     [ "programs" "niri" ]
     [ "programs" "noctalia" ]
+    [ "programs" "waybar-driftwm" ]
     [ "programs" "waybar-mango" ]
     [ "programs" "waybar-niri" ]
   ];

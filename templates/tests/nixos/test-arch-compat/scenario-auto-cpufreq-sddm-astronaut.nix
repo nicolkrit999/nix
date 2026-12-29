@@ -29,6 +29,7 @@ let
     (src + "/modules/nixos/toplevel/hyprland.nix")
     (src + "/modules/nixos/toplevel/niri.nix")
     (src + "/modules/nixos/toplevel/mango.nix")
+    (src + "/modules/nixos/toplevel/driftwm.nix")
     (src + "/modules/nixos/toplevel/gnome.nix")
     (src + "/modules/nixos/toplevel/kde.nix")
     (src + "/modules/nixos/toplevel/cosmic.nix")
@@ -40,6 +41,8 @@ let
     (src + "/modules/nixos/programs/de-wm/niri/niri-binds.nix")
     (src + "/modules/nixos/programs/de-wm/mango/mango-main.nix")
     (src + "/modules/nixos/programs/de-wm/mango/mango-binds.nix")
+    (src + "/modules/nixos/programs/de-wm/driftwm/driftwm-main.nix")
+    (src + "/modules/nixos/programs/de-wm/driftwm/driftwm-binds.nix")
     (src + "/modules/nixos/programs/de-wm/gnome/gnome-main.nix")
     (src + "/modules/nixos/programs/de-wm/gnome/gnome-binds.nix")
     (src + "/modules/nixos/programs/de-wm/kde/kde-main.nix")
@@ -62,6 +65,7 @@ let
     (src + "/modules/nixos/programs/waybar/hyprland/waybar-hyprland.nix")
     (src + "/modules/nixos/programs/waybar/niri/waybar-niri.nix")
     (src + "/modules/nixos/programs/waybar/mango/waybar-mango.nix")
+    (src + "/modules/nixos/programs/waybar/driftwm/waybar-driftwm.nix")
 
     # Common programs
     (src + "/modules/common/programs/shells/bash.nix")

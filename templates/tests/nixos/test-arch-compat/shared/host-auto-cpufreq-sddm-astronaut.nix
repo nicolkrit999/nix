@@ -12,6 +12,7 @@ delib.host {
       hyprland.enable = true;
       niri.enable = true;
       mango.enable = true;
+      driftwm.enable = true;
       gnome.enable = true;
       kde.enable = true;
       cosmic.enable = true;
@@ -32,6 +33,7 @@ delib.host {
       waybar-hyprland.enable = true;
       waybar-niri.enable = true;
       waybar-mango.enable = true;
+      waybar-driftwm.enable = true;
 
       # CLI programs that default to false
       bat.enable = true;

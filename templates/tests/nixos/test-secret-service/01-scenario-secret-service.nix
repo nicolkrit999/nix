@@ -83,7 +83,7 @@ let
       manifestLines = lib.splitString "\n" manifestBody;
       manifestKv = lib.listToAttrs (map (l: let kv = lib.splitString "=" l; in lib.nameValuePair (lib.head kv) (lib.concatStringsSep "=" (lib.tail kv)))
         (lib.filter (l: has "=" l) manifestLines));
-      wmNames = { hyprland = "Hyprland"; mango = "mango"; niri = "niri"; kde = "KDE"; gnome = "GNOME"; cosmic = "COSMIC"; };
+      wmNames = { hyprland = "Hyprland"; mango = "mango"; driftwm = "driftwm"; niri = "niri"; kde = "KDE"; gnome = "GNOME"; cosmic = "COSMIC"; };
       enabledWms = lib.filterAttrs (n: _: c.myconfig.programs.${n}.enable or false) wmNames;
       useIn = lib.splitString ";" (manifestKv.UseIn or "");
       missingWms = lib.filter (w: !(lib.elem w useIn)) (lib.attrValues enabledWms);

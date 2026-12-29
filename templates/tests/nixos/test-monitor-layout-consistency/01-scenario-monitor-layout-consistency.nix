@@ -75,6 +75,25 @@ let
       })
       outs;
 
+  fromDriftwm = cfg:
+    builtins.listToAttrs (map
+      (o:
+        let mm = builtins.match "([0-9]+)x([0-9]+)@([0-9.]+)" (o.mode or ""); in
+        {
+          inherit (o) name;
+          value = {
+            w = if mm == null then null else toNum (builtins.elemAt mm 0);
+            h = if mm == null then null else toNum (builtins.elemAt mm 1);
+            r = if mm == null then null else round (builtins.elemAt mm 2);
+            scale = o.scale or null;
+            x = if o ? position then toNum (builtins.elemAt o.position 0) else null;
+            y = if o ? position then toNum (builtins.elemAt o.position 1) else null;
+            rot = if (o.transform or "normal") == "normal" then 0 else builtins.fromJSON o.transform;
+            off = lib.elem o.name cfg.disabledOutputs;
+          };
+        })
+      cfg.outputs);
+
   hasOut = srcs: n: lib.all (s: s.data ? ${n}) srcs;
 
   compareField = names: srcs: label: get: eq:
@@ -116,14 +135,24 @@ let
   dHypr = { tag = "hyprland"; data = fromHypr desktop.myconfig.programs.hyprland.monitors; };
   dMango = { tag = "mango"; data = fromMango desktop.myconfig.programs.mango.monitors; };
   dNiri = { tag = "niri"; data = fromNiri desktop.myconfig.programs.niri.outputs; };
-  dSrcs = [ dHypr dMango dNiri ];
+  dDrift = { tag = "driftwm"; data = fromDriftwm desktop.myconfig.programs.driftwm; };
+  dSrcs = [ dHypr dMango dNiri dDrift ];
   dNames = [ "DP-1" "DP-2" "HDMI-A-1" ];
   dRes = allChecks dNames dSrcs;
 
   lHypr = { tag = "hyprland"; data = fromHypr laptop.myconfig.programs.hyprland.monitors; };
   lMango = { tag = "mango"; data = fromMango laptop.myconfig.programs.mango.monitors; };
   lNiri = { tag = "niri"; data = fromNiri laptop.myconfig.programs.niri.outputs; };
-  lSrcs = [ lHypr lMango lNiri ];
+  lDrift = { tag = "driftwm"; data = fromDriftwm laptop.myconfig.programs.driftwm; };
+  lSrcs = [ lHypr lMango lNiri lDrift ];
+
+  driftRefs = cfg:
+    let
+      names = map (o: o.name) cfg.outputs;
+      on = lib.subtractLists cfg.disabledOutputs names;
+    in
+    map (n: "disabledOutputs ${n} is not a declared output") (lib.subtractLists names cfg.disabledOutputs)
+    ++ map (n: "startupCameras output ${n} is not an enabled declared output") (lib.subtractLists on (map (x: x.output) cfg.startupCameras));
   lRes = allChecks [ "eDP-1" ] lSrcs;
 
   sHyprRaw = homeSpec.myconfig.programs.hyprland.monitors;
@@ -156,6 +185,13 @@ in
   check-laptop-position = chk lRes.position;
   check-laptop-no-rotation = chk lRes.rotation;
 
+  check-driftwm-output-refs =
+    chk (driftRefs desktop.myconfig.programs.driftwm ++ driftRefs laptop.myconfig.programs.driftwm
+      ++ lib.optional (desktop.myconfig.programs.driftwm.startupCameras == [ ]) "desktop has no startupCameras, check is vacuous");
+  check-control-driftwm-output-refs-bite =
+    chk (lib.optional (lib.length (driftRefs (desktop.myconfig.programs.driftwm // { disabledOutputs = [ "DP-2" "DP-9" ]; })) < 2) "unknown disabled output or camera on a disabled output not flagged");
+  check-control-driftwm-rotation-bites =
+    chk (lib.optional (!(nonEmpty (allChecks dNames [ dHypr (dDrift // { data = lib.mapAttrs (_: o: o // { rot = 0; }) dDrift.data; }) ]).rotation)) "rotation comparison did not flag an unrotated driftwm output");
   check-home-spec-covered =
     chk (lib.optional (sDescNames == [ ]) "no desc: monitors in the home specialisation" ++ lib.optional (!(lib.all (n: sNiri.data ? ${n}) sDescNames)) "a desc: monitor has no niri output with the same make/model/serial");
   check-home-spec-mode = chk (sRes.width ++ sRes.height ++ sRes.refresh);

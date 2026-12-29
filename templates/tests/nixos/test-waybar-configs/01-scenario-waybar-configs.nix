@@ -11,6 +11,7 @@ let
     myconfig.programs.hyprland.enable = mk true;
     myconfig.programs.niri.enable = mk true;
     myconfig.programs.mango.enable = mk true;
+    myconfig.programs.driftwm.enable = mk true;
   };
   widgetsOn = {
     myconfig.services.swaync.enable = mk true;
@@ -27,6 +28,7 @@ let
     };
     myconfig.programs.waybar-niri.waybarLayout = mk layout;
     myconfig.programs.waybar-mango.waybarLayout = mk layout;
+    myconfig.programs.waybar-driftwm.waybarLayout = mk layout;
     myconfig.programs.mango.monitors = mk [
       "name:^DP-1$,width:3840,height:2160,refresh:240,x:1440,y:560,scale:1.5"
       "name:^DP-2$,width:3840,height:2160,refresh:144,x:0,y:0,scale:1.5,rr:1"
@@ -54,7 +56,7 @@ let
   chk = cond: msg: if cond then "ok" else "FAIL: ${msg}";
   allOk = bad: msg: chk (bad == [ ]) "${msg}: ${lib.concatStringsSep ", " bad}";
 
-  wms = [ "hyprland" "mango" "niri" ];
+  wms = [ "hyprland" "mango" "niri" "driftwm" ];
   cfgKey = wm: "waybar-${wm}/config";
   cssKey = wm: "waybar-${wm}/style.css";
   textOf = c: key: let f = (hmOf c).xdg.configFile; in if f ? ${key} then builtins.unsafeDiscardStringContext f.${key}.text else null;
@@ -128,7 +130,7 @@ let
     let m = builtins.match "/nix/store/[a-z0-9]+-python3-[^ /]+/bin/python3 -I /nix/store/[a-z0-9]+-performance\\.py --cpu-hot ([0-9]+)" (builtins.unsafeDiscardStringContext e);
     in if m == null then null else lib.toInt (lib.head m);
   hotOpt = c: wm: c.myconfig.programs."waybar-${wm}".cpuHotTemp;
-  ownTemps = { hyprland = 71; mango = 72; niri = 73; };
+  ownTemps = { hyprland = 71; mango = 72; niri = 73; driftwm = 74; };
   ownTempHost = fx.mkNixos [ wmsOn options { myconfig.programs = lib.mapAttrs' (wm: t: lib.nameValuePair "waybar-${wm}" { cpuHotTemp = mk t; }) ownTemps; } ];
   perfClick = terminal: e: lib.hasPrefix "${terminal} -e /nix/store/" e && lib.hasSuffix "/bin/btop" e;
   expectedRight = c:
@@ -270,22 +272,37 @@ let
       "niri: unit bound to niri.service" = chk (svc.Install.WantedBy == [ "niri.service" ] && svc.Unit.PartOf == [ "niri.service" ] && svc.Unit.After == [ "niri.service" ]) "WantedBy ${toString svc.Install.WantedBy}";
     };
 
+  driftwmChecks = c:
+    let
+      bars = barsOf c "driftwm";
+      bar = lib.head bars;
+      svc = svcOf c "driftwm";
+      exec = bar."custom/window".exec or "";
+    in
+    barCommon c "driftwm" bars // {
+      "driftwm: single bar" = chk (builtins.length bars == 1) "expected one bar, got ${toString (builtins.length bars)}";
+      "driftwm: left is the window title only, center the clock" = chk (bar.modules-left == [ "custom/window" ] && bar.modules-center == [ "clock" ]) "left ${toString bar.modules-left}, center ${toString bar.modules-center}";
+      "driftwm: keyboardNext switches layout via driftwm msg" = chk ((ccOf c "driftwm").keyboardNext or "" == "driftwm msg action switch-layout next") "keyboardNext ${(ccOf c "driftwm").keyboardNext or "<none>"}";
+      "driftwm: title module polls state and focus for its own monitor, fallback user@host" = chk (has "driftwm msg --json state" exec && has "driftwm msg --json focus" exec && has "--arg out \"$WAYBAR_OUTPUT_NAME\"" exec && has c.myconfig.constants.hostname exec && (bar."custom/window".interval or 0) > 0) "exec ${exec}";
+      "driftwm: unit bound to driftwm.service" = chk (svc.Install.WantedBy == [ "driftwm.service" ] && svc.Unit.PartOf == [ "driftwm.service" ] && svc.Unit.After == [ "driftwm.service" ]) "WantedBy ${toString svc.Install.WantedBy}";
+    };
+
   sharedModules = [ "custom/wifi" "custom/performance" "custom/coffee" "custom/notification" "pulseaudio" "clock" ];
   unifyWm = wm: v: builtins.fromJSON (builtins.replaceStrings [ "waybar-${wm}/" ] [ "waybar-WM/" ] (builtins.toJSON v));
   driftChecks = c:
     let
       hyp = lib.head (barsOf c "hyprland");
-      others = map (n: { inherit n; bar = lib.head (barsOf c n); }) [ "niri" "mango" ];
+      others = map (n: { inherit n; bar = lib.head (barsOf c n); }) [ "niri" "mango" "driftwm" ];
       mismatch = get: lib.filter (w: get w.n w.bar != get "hyprland" hyp) others;
       drift = get: let bad = mismatch get; in chk (bad == [ ]) "differs from hyprland copy in: ${lib.concatMapStringsSep "," (w: w.n) bad}";
     in
     lib.listToAttrs
       (map
-        (m: { name = "drift: ${m} identical across hyprland/niri/mango"; value = drift (_: bar: bar.${m} or null); })
+        (m: { name = "drift: ${m} identical across hyprland/niri/mango/driftwm"; value = drift (_: bar: bar.${m} or null); })
         sharedModules) // {
       "drift: custom/control-center differs only by the config path" = drift (wm: bar: unifyWm wm (bar."custom/control-center" or null));
       "drift: control-center.json differs only in the keyboard keys" = drift (wm: _: removeAttrs (ccOf c wm) [ "keyboardState" "keyboardNext" "layouts" ]);
-      "drift: control-center.css identical across hyprland/niri/mango" = drift (wm: _: textOf c (ccCssKey wm));
+      "drift: control-center.css identical across hyprland/niri/mango/driftwm" = drift (wm: _: textOf c (ccCssKey wm));
     };
 
   perVariant = _name: c:
@@ -293,7 +310,7 @@ let
       hasMango = c.myconfig.programs.mango.enable;
       mangoMons = c.myconfig.programs.mango.monitors;
     in
-    hyprlandChecks c // niriChecks c
+    hyprlandChecks c // niriChecks c // driftwmChecks c
     // (if hasMango then mangoChecks c mangoMons // driftChecks c else { "mango: waybar absent when mango disabled" = chk (textOf c (cfgKey "mango") == null) "mango waybar config generated without mango"; });
 
   results = lib.mapAttrs perVariant variants;
@@ -348,6 +365,13 @@ let
       wms))
     variants);
 
+  titleExec = (lib.head (barsOf full.config "driftwm"))."custom/window".exec;
+  title = {
+    exec = builtins.unsafeDiscardStringContext titleExec;
+    filterDrv = lib.head (lib.filter (lib.hasSuffix "driftwm-window-title.jq.drv") (builtins.attrNames (builtins.getContext (hmOf full.config).xdg.configFile.${cfgKey "driftwm"}.text)));
+    userHost = builtins.head (lib.drop 1 (lib.splitString "echo \"" (builtins.unsafeDiscardStringContext titleExec)));
+  };
+
   sample = [ "name:^DP-9$,width:1,height:1,refresh:60,x:0,y:0,scale:1" "name:eDP-1,width:1" ];
   control = {
     "custom/performance is the same module under another hostname" = chk (full.config.myconfig.constants.hostname != bare.config.myconfig.constants.hostname && lib.all (wm: perfOf full.config wm == perfOf bare.config wm && perfOf full.config wm != { }) wms) "module depends on the hostname, or the fixtures share one";
@@ -398,7 +422,7 @@ let
   };
 in
 {
-  inherit results control packages;
+  inherit results control packages title;
   snippets = snippets // panelSnippets;
   json-texts = jsonTexts;
 }

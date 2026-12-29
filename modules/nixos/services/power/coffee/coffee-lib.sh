@@ -27,6 +27,7 @@ DESK_MARKERS=(
   Hyprland:Hyprland
   niri:niri
   mango:mango
+  driftwm:driftwm
   hypridle:hypridle
 )
 DESK_NAME='' DESK_FAMILY=none DESK_HOW='' DESK_STALE=0
@@ -145,7 +146,7 @@ coffee_active() { unit_active "$COFFEE_UNIT"; }
 hypridle_active() { unit_active hypridle.service; }
 # hypridle.service is PartOf/WantedBy exactly these; outside such a session nothing may start it.
 wm_session_active() {
-  unit_active hyprland-session.target || unit_active niri.service || unit_active mango-session.target
+  unit_active hyprland-session.target || unit_active niri.service || unit_active mango-session.target || unit_active driftwm.service
 }
 
 linger_state() {
@@ -164,7 +165,7 @@ refresh_waybar() {
 
 desk_family() {
   case ${1,,} in
-    *hyprland* | *niri* | *mango* | *wlroots* | *hypridle*) echo wlroots ;;
+    *hyprland* | *niri* | *mango* | *driftwm* | *wlroots* | *hypridle*) echo wlroots ;;
     *kde* | *plasma*) echo kde ;;
     *gnome*) echo gnome ;;
     *cosmic*) echo cosmic ;;

@@ -68,7 +68,7 @@ Stylix-off palette (twins with `base16Theme = "rose-pine-moon"` so the stylix pa
 
 | Check | Expected |
 |-------|----------|
-| Hyprland (group active border, background, inactive border), mango (focus/root/urgent), niri (active/inactive/urgent ring), stylix OFF | evaluates and equals the catppuccin-mocha fallback palette (only the WMs the host enables are checked; at least one must render) |
+| Hyprland (group active border, background, inactive border), mango (focus/root/urgent), niri (active/inactive/urgent ring), driftwm (background, focused and unfocused border), stylix OFF | evaluates and equals the catppuccin-mocha fallback palette (only the WMs the host enables are checked; at least one must render) |
 | same values, stylix ON | equal `lib.stylix.colors` of the same host |
 | niri hosts: `programs.niri.settings` and the stub-provided `hm.stylix.enable` (false) evaluate in the OFF twin with no declaration (colour rows depend on it; fails if the stub is removed) | `ok` (trivially `ok` on hosts without niri) |
 | control: ON render checked against the fallback palette | every colour fails |

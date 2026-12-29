@@ -100,12 +100,14 @@ let
     myconfig.programs.hyprland.enable = mk false;
     myconfig.programs.niri.enable = mk false;
     myconfig.programs.mango.enable = mk false;
+    myconfig.programs.driftwm.enable = mk false;
   };
   hyprOnly = shell: [
     {
       myconfig.programs.hyprland.enable = mk true;
       myconfig.programs.niri.enable = mk false;
       myconfig.programs.mango.enable = mk false;
+      myconfig.programs.driftwm.enable = mk false;
       myconfig.programs.noctalia.enable = mk shell;
       myconfig.programs.noctalia.enableOnHyprland = mk shell;
       myconfig.programs.caelestia.enable = mk false;
@@ -120,6 +122,25 @@ let
   swayncProblems = cfg: expected:
     let e = (hm cfg).services.swaync.enable; in
     lib.optional (e != expected) "services.swaync.enable is ${builtins.toJSON e}, expected ${builtins.toJSON expected}";
+
+  targetsOf = cfg: unit: (hm cfg).systemd.user.services.${unit}.Unit.PartOf;
+  screenOffCmd = cfg: (builtins.elemAt (hm cfg).services.hypridle.settings.listener 2).on-timeout;
+  onlyDriftwmTargets = cfg: units:
+    map (u: "${u} PartOf is ${builtins.toJSON (targetsOf cfg u)}, expected [ driftwm.service ]")
+      (builtins.filter (u: targetsOf cfg u != [ "driftwm.service" ]) units);
+  driftDpmsProblems = cfg: expected:
+    let
+      s = (hm cfg).services.hypridle.settings;
+      cmds = [ (screenOffCmd cfg) s.general.after_sleep_cmd (builtins.elemAt s.listener 2).on-resume ];
+      has = c: lib.hasInfix "pgrep -x driftwm" c && lib.hasInfix "/bin/driftwm-dpms " c;
+    in
+    lib.optional (builtins.any (c: has c != expected) cmds) "driftwm dpms branch present=${builtins.toJSON (map has cmds)}, expected ${builtins.toJSON expected}";
+
+  driftOnly = twin [ (lib.recursiveUpdate wmsOff { myconfig.programs.driftwm.enable = over true; }) ];
+  driftShell = twin [
+    (builtins.head (hyprOnly true))
+    { myconfig.programs.driftwm.enable = over true; }
+  ];
 
   noWm = twin [ wmsOff ];
   hyprPlain = twin (hyprOnly false);
@@ -161,6 +182,12 @@ let
     "swaync: runs when hyprland has no shell" = failIf (swayncProblems hyprPlain true);
     "swaync: off when noctalia drives notifications on hyprland" = failIf (swayncProblems hyprShell false);
     "control(swaync): the shell twin trips the swaync-expected check" = detects "swaync off" (swayncProblems hyprShell true);
+    "driftwm only: hypridle, swaync and media-idle-inhibit are bound to driftwm.service alone" = failIf (onlyDriftwmTargets driftOnly [ "hypridle" "swaync" "media-idle-inhibit" ]);
+    "driftwm only: screen off, resume and after-sleep power outputs through driftwm-dpms" = failIf (driftDpmsProblems driftOnly true);
+    "driftwm only: hyprlock pam service present" = failIf (lockProblems driftOnly true);
+    "driftwm with noctalia on hyprland: swaync still runs, bound to driftwm.service alone" = failIf (swayncProblems driftShell true ++ onlyDriftwmTargets driftShell [ "swaync" ]);
+    "control(driftwm): without driftwm no dpms command has a driftwm branch" = failIf (driftDpmsProblems hyprPlain false);
+    "control(driftwm): a hyprland twin trips the driftwm-only target check" = detects "hyprland target" (onlyDriftwmTargets hyprPlain [ "hypridle" "swaync" "media-idle-inhibit" ]);
     "sddm: exactly one theme module, sddm enabled, matching theme, state persisted, no failed assertion" = failIf (sddmProblems c);
     "control(sddm): both theme modules enabled is detected" = detects "both" (sddmExclusiveProblems bothSddm);
     "control(sddm): no theme module is detected" = detects "none" (sddmExclusiveProblems noSddm);

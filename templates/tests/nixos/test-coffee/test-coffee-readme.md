@@ -45,7 +45,7 @@ bash check-nixos-coffee-runtime.sh
 
 The fake host `coffee-host` (`shared/host-coffee.nix`) loads only:
 
-- home-manager, the constants modules, the three WM toplevels (hyprland, niri, mango), `hypridle`, `coffee`, and the real `guest` / `secure-travel` specialisation modules (both enabled);
+- home-manager, the constants modules, the four WM toplevels (hyprland, niri, mango, driftwm), `hypridle`, `coffee`, and the real `guest` / `secure-travel` specialisation modules (both enabled);
 - `shared/nixos-extra-x86_64/option-sinks.nix`, which declares as plain bool/raw options the `myconfig.*` and `stylix.*` options that those two specialisations set, so their modules are not loaded. It also stubs `environment.persistence` (with the linger directory) and `sops.secrets`, which `guest.nix` reads and overrides, and the bluetooth `autoEnableOnBoot` option set by secure-travel.
 
 Hyprland is on by default; nothing sets `services.coffee.enable`. Variants are `extendModules` twins of that host:
@@ -96,7 +96,7 @@ On failure the script outputs are saved as evidence (`keep_evidence`).
 | Check | Expected |
 |-------|----------|
 | option `services.coffee.enable` defaults to true | option default `true` and the fake host (which does not set it) has `true` |
-| hyprland only / niri only / mango only (3 checks) | coffee present (4 scripts, both logind keys `"yes"`) |
+| hyprland only / niri only / mango only / driftwm only (4 checks) | coffee present (4 scripts, both logind keys `"yes"`) |
 | no WM | coffee absent |
 | coffee disabled, WM on | coffee absent |
 | guest; secure-travel (2 checks) | coffee absent in the specialisation |
@@ -188,12 +188,13 @@ On failure the script outputs are saved as evidence (`keep_evidence`).
 | COSMIC, timer rewritten during coffee (activation) | `coffee-off` keeps the newer value, reports `1 rewritten meanwhile`, record removed |
 | COSMIC controls | files absent before are removed again by `coffee-off`; on Hyprland the cosmic-idle files and record are never touched |
 | Desktop detection: stale shell environment (`XDG_CURRENT_DESKTOP=Hyprland`, `pgrep` stub reports `cosmic-idle`, user manager says COSMIC) | `[ OK ] desktop: COSMIC ... detected from running process cosmic-idle`, plus an `[ OK ]` note that the shell variable (Hyprland) is stale; cosmic-idle hold ran; a second `coffee-on` keeps the recorded original; `coffee-status` prints `desktop: COSMIC (running process cosmic-idle)` and the note; `coffee-off` restores from the record |
-| Desktop detection fallbacks | no process marker: the user manager environment (`systemctl --user show-environment` stub) beats the shell variable; neither: the shell variable is used without a stale note; only `hypridle` running with an empty variable selects the Hyprland/niri/mango branch |
+| Desktop detection fallbacks | no process marker: the user manager environment (`systemctl --user show-environment` stub) beats the shell variable; neither: the shell variable is used without a stale note; a `driftwm` process or `XDG_CURRENT_DESKTOP=driftwm` counts as a wlroots desktop (no foreign-desktop warning); only `hypridle` running with an empty variable selects the Hyprland/niri/mango/driftwm branch |
 | Desktop detection with the REAL `pgrep` (the real binary, only narrowed with `-P` to the test shell's children so a live COSMIC session cannot make it pass; throwaway processes are symlinks to `bash` blocking on a builtin `read`, named `.cosmic-idle-wr`, `cosmic-idle`, `cosmic-idler`, `x.cosmic-idle`; names stay within the 15-character comm limit; `coffee-lib.sh` `detect_desktop` is run with a stub `systemctl` only) | setup: the no-process baseline is not COSMIC, each process comm is the intended name; `.cosmic-idle-wr` and `cosmic-idle` give `COSMIC|running process cosmic-idle`; `cosmic-idler` and `x.cosmic-idle` leave the result equal to the no-process baseline; control: the old `pgrep -x cosmic-idle` does not list the wrapped process (the original bug the stub-only checks missed) |
 | `coffee-off` with the lid closed | exit 0; `[WARN] lid: closed ...  fix: coffee-on`; lock still released; `done with warnings, coffee is OFF` |
 | `coffee-off` cannot stop the unit | exit != 0; `[FAIL] inhibitor unit: could not stop ...  fix: systemctl --user stop coffee.service`; `[FAIL] verify: a coffee lock is still listed  fix: pkill -f -- '--who=coffee'`; `coffee-off: FAILED, coffee is STILL ON` |
 | hypridle stopped during coffee | `coffee-off` runs `systemctl --user start hypridle.service`, "started again and verified active" |
-| record `active`, hypridle stopped, no owning session (`hyprland-session.target`, `niri.service`, `mango-session.target` all inactive; stub files `sess-*`) | not started by `coffee-off`; `[ OK ] hypridle: not started, the Hyprland/niri/mango session that owned it is gone`; no WARN/FAIL; record removed |
+| record `active`, hypridle stopped, no owning session (`hyprland-session.target`, `niri.service`, `mango-session.target`, `driftwm.service` all inactive; stub files `sess-*`) | not started by `coffee-off`; `[ OK ] hypridle: not started, the Hyprland/niri/mango/driftwm session that owned it is gone`; no WARN/FAIL; record removed |
+| record `active`, hypridle stopped, `driftwm.service` (or `niri.service`) the only active session | hypridle started again and verified |
 | record `active`, hypridle stopped, `niri.service` active | started again and verified, as for Hyprland |
 | control: hypridle not running before `coffee-on` (no graphical session) | not started by `coffee-off` |
 | no forbidden command (per section) | clean call log |

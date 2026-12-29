@@ -94,6 +94,7 @@ delib.module {
       myconfig = {
         programs = {
           # Use GNOME (well-audited, large security team)
+          driftwm.enable = lib.mkForce false;
           gnome.enable = lib.mkForce true;
           gnome.pinnedApps = lib.mkForce (map
             (a: if a == "zen-beta.desktop" then "librewolf-privacy.desktop" else a)

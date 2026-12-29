@@ -721,7 +721,7 @@ def main(path):
     for name, ok, detail in controls():
         print(f"  {G + 'PASS' if ok else R + 'FAIL'}{X} {name} {detail if not ok else ''}")
         fails += 0 if ok else 1
-    wms = ["hyprland", "niri", "mango"]
+    wms = ["hyprland", "niri", "mango", "driftwm"]
     module = Path(__file__).resolve().parents[4] / "modules/nixos/programs/waybar"
     source = Path(os.environ.get("CC_SRC", module / "control-center.py")).read_text()
     style = Path(os.environ.get("CC_CSS", module / "control-center.css")).read_text()

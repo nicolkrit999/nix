@@ -14,6 +14,7 @@ let
     (src + "/modules/nixos/toplevel/hyprland.nix")
     (src + "/modules/nixos/toplevel/niri.nix")
     (src + "/modules/nixos/toplevel/mango.nix")
+    (src + "/modules/nixos/toplevel/driftwm.nix")
     (src + "/modules/nixos/services/hypr/hypridle.nix")
     (src + "/modules/nixos/services/power/coffee.nix")
     (src + "/modules/nixos/specializations/guest.nix")
@@ -41,7 +42,7 @@ let
   twin = mods: (host.extendModules { modules = mods; }).config;
   force = lib.mkOverride 10;
   wmOnly = wm: twin [{
-    myconfig.programs = { hyprland.enable = force false; niri.enable = force false; mango.enable = force false; } // { ${wm}.enable = force true; };
+    myconfig.programs = { hyprland.enable = force false; niri.enable = force false; mango.enable = force false; driftwm.enable = force false; } // { ${wm}.enable = force true; };
   }];
   inSpec = sp: m: { specialisation.${sp}.configuration = m; };
   leak = sp: twin [ (inSpec sp { myconfig.programs.mango.enable = force true; }) ];
@@ -52,6 +53,7 @@ let
     hyprland = main;
     niri = wmOnly "niri";
     mango = wmOnly "mango";
+    driftwm = wmOnly "driftwm";
     no-wm = twin [{ myconfig.programs.hyprland.enable = force false; }];
     coffee-disabled = twin [{ myconfig.services.coffee.enable = false; }];
   };
@@ -98,6 +100,7 @@ in
     "hyprland only: coffee-on/off/status/toggle installed, Suspend/HibernateKeyIgnoreInhibited = yes" = present variants.hyprland;
     "niri only: coffee-on/off/status/toggle installed, Suspend/HibernateKeyIgnoreInhibited = yes" = present variants.niri;
     "mango only: coffee-on/off/status/toggle installed, Suspend/HibernateKeyIgnoreInhibited = yes" = present variants.mango;
+    "driftwm only: coffee-on/off/status/toggle installed, Suspend/HibernateKeyIgnoreInhibited = yes" = present variants.driftwm;
     "no WM: no coffee scripts, no logind key settings" = absent variants.no-wm;
     "coffee disabled (WM on): no coffee scripts, no logind key settings" = absent variants.coffee-disabled;
 

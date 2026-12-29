@@ -24,6 +24,11 @@ delib.host {
       hyprland.execOnce = [ "zapfast" ]; # deep-focus replaces
       niri.execOnce = [ "zapfast" ]; # deep-focus replaces
       mango.execOnce = [ "zapfast" "firefox --new-window https://www.youtube.com" ]; # deep-focus replaces
+      driftwm = {
+        enable = true; # guest/safe-mode/secure-travel/entertainment/home/school disable
+        startupApps = [{ command = "zapfast"; } { command = "firefox --new-window https://www.youtube.com"; x = 0; y = 0; }]; # deep-focus replaces
+        startupCameras = [{ output = "DP-1"; x = 0; y = 0; }];
+      };
     };
     services = {
       tailscale.enable = true; # guest disables, secure-travel keeps it on

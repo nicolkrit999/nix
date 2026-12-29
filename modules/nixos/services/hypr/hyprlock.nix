@@ -9,7 +9,8 @@ let
     myconfig:
     (myconfig.programs.hyprland.enable or false)
     || (myconfig.programs.niri.enable or false)
-    || (myconfig.programs.mango.enable or false);
+    || (myconfig.programs.mango.enable or false)
+    || (myconfig.programs.driftwm.enable or false);
 in
 delib.module {
   name = "services.hyprlock";

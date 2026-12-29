@@ -486,6 +486,26 @@
         "type": "github"
       }
     },
+    "driftwm": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798407490,
+        "narHash": "sha256-fYrWgKDxP7LKjlIB6BdzNurUubrQX3SbMClvhbgTzvo=",
+        "owner": "malbiruk",
+        "repo": "driftwm",
+        "rev": "b5f941ab9b5b1087cab53be8d908ef5fc14d1fad",
+        "type": "github"
+      },
+      "original": {
+        "owner": "malbiruk",
+        "repo": "driftwm",
+        "type": "github"
+      }
+    },
     "elephant": {
       "inputs": {
         "nixpkgs": [
@@ -1855,6 +1875,7 @@
         "cosmic-manager": "cosmic-manager",
         "denix": "denix",
         "disko": "disko",
+        "driftwm": "driftwm",
         "elephant": "elephant",
         "firefox-addons": "firefox-addons",
         "helium": "helium",

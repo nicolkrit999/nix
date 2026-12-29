@@ -248,6 +248,18 @@ let
       "kde-hotkeys-vs-shortcuts" = chk (collide == [ ]) "hotkeys colliding with plasma.shortcuts: ${lib.concatStringsSep ", " collide}";
     };
 
+  driftwmChecks = c:
+    waybarBindChecks "driftwm"
+      (key:
+        let v = (hmOf c).wayland.windowManager.driftwm.settings.keybindings.${if key == "toggle" then "mod+shift+w" else "mod+alt+w"} or ""; in
+        lib.optional (lib.hasPrefix "spawn " v) (lib.removePrefix "spawn " v));
+
+  driftwmVariants = lib.mapAttrs
+    (_: c:
+      let d = (hmOf c).wayland.windowManager.driftwm; in
+      { binds = d.settings.keybindings; inherit (d) checkConfig; })
+    (lib.filterAttrs (_: c: enabled c "driftwm") variants);
+
   cosmicShadowKeys = [ "super+escape" "shift+super+escape" "super+q" "super+f11" "super+t" ];
   cosmicBindChecks = all:
     let
@@ -287,6 +299,7 @@ let
   perVariant = _name: c:
     lib.optionalAttrs (enabled c "hyprland") (hyprChecks c)
     // lib.optionalAttrs (enabled c "mango") (mangoChecks c)
+    // lib.optionalAttrs (enabled c "driftwm") (driftwmChecks c)
     // lib.optionalAttrs (enabled c "niri") (niriChecks c)
     // lib.optionalAttrs (enabled c "gnome") (gnomeChecks c)
     // lib.optionalAttrs (enabled c "kde") (kdeChecks c)
@@ -335,6 +348,11 @@ let
 in
 {
   results = lib.filterAttrs (_: v: v != { }) (lib.mapAttrs perVariant variants);
+
+  driftwm = {
+    src = flake.inputs.driftwm.outPath;
+    variants = driftwmVariants;
+  };
 
   control = {
     "hypr-detects-order-and-case" = chk (dups (map hyprNorm [ "SUPER+SHIFT + C" "shift+super + c" "SUPER + C" ]) != [ ]) "hyprNorm misses a reordered/case-variant duplicate";

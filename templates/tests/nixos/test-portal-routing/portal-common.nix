@@ -46,6 +46,23 @@ let
       '')
       files);
 
+  # driftwm (flake input, compiled from source): the two portal-relevant files of its postInstall,
+  # taken from the package's own src.
+  cargoInstallFiles = files: p:
+    let
+      nix = builtins.readFile "${flake.inputs.driftwm}/nix/package.nix";
+      line = f: "install -Dm644 resources/${f} $out/share/${if lib.hasSuffix ".desktop" f then "wayland-sessions" else "xdg-desktop-portal"}/${f}";
+      missing = lib.filter (l: !(lib.hasInfix l nix)) (map line files);
+      hooks = lib.filter (h: lib.hasInfix "share" (p.${h} or "")) [ "postFixup" "preFixup" ];
+    in
+    assert lib.assertMsg (missing == [ ]) "stand-in ${p.name}: nix/package.nix no longer has: ${lib.concatStringsSep "; " missing}";
+    assert lib.assertMsg (hooks == [ ]) "stand-in ${p.name}: fixup hooks touch share/: ${toString hooks}";
+    pkgs.runCommandLocal "${p.name}-portal-standin" { } (lib.concatMapStrings
+      (f: ''
+        install -Dm644 ${flake.inputs.driftwm}/resources/${f} $out/share/${if lib.hasSuffix ".desktop" f then "wayland-sessions" else "xdg-desktop-portal"}/${f}
+      '')
+      files);
+
   # Ryoku sessions (flake input ryoku, nix/modules/ryoku.nix): the real session packages are
   # runCommands that reference the heavy Ryoku compositors. A stand-in keeps what the portal
   # simulation reads (providedSessions and the .desktop file with DesktopNames); the eval
@@ -87,6 +104,7 @@ let
 
   kinds = {
     xdg-desktop-portal-wlr = postFixupOnly [ "xdg-desktop-portal-wlr" ];
+    driftwm = cargoInstallFiles [ "driftwm.desktop" "driftwm-portals.conf" ];
     mango = mesonInstallData [
       { file = "mango.desktop"; dir = "desktop_install_dir"; }
       { file = "mango-portals.conf"; dir = "portal_install_dir"; }

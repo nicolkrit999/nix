@@ -11,7 +11,7 @@ let
   common = import ./portal-common.nix { inherit lib flake; inherit (nixos) pkgs; };
   cfgs = { base = null; } // lib.mapAttrs (n: _: n) baseCfg.specialisation;
   cfgOf = n: if n == "base" then baseCfg else baseCfg.specialisation.${n}.configuration;
-  wms = [ "hyprland" "niri" "mango" "kde" "gnome" "cosmic" ];
+  wms = [ "hyprland" "niri" "mango" "driftwm" "kde" "gnome" "cosmic" ];
 in
 lib.mapAttrs
   (n: _:

@@ -48,6 +48,7 @@ let
   spectacle = hm.programs.plasma.configFile.spectaclerc or { };
   spectacleVal = sec: key: (spectacle.${sec}.${key} or { value = null; }).value;
   niriSettings = hm.programs.niri.settings or { };
+  driftwmSettings = hm.wayland.windowManager.driftwm.settings;
   gnomePictures = if (hm.xdg.userDirs.enable or false) then hm.xdg.userDirs.pictures or null else null;
 
   src = name: expands: raw: { inherit name expands raw; };
@@ -69,6 +70,11 @@ let
         (mkdirIn (hm.wayland.windowManager.mango.autostart_sh or ""))
       ++ map (src "mango-screenshot script" true)
         (lib.concatMap scriptDir (lib.take 1 (lib.filter (has "mango-screenshot") mangoStrings)))))
+    (lib.optionals (en "driftwm")
+      (map (src "driftwm env XDG_SCREENSHOTS_DIR" false)
+        (lib.optional (driftwmSettings.env ? XDG_SCREENSHOTS_DIR) driftwmSettings.env.XDG_SCREENSHOTS_DIR)
+      ++ map (src "driftwm-screenshot script" true)
+        (lib.concatMap scriptDir (lib.take 1 (lib.filter (has "driftwm-screenshot") (lib.attrValues driftwmSettings.keybindings))))))
     (lib.optionals (en "niri")
       (map (src "niri environment XDG_SCREENSHOTS_DIR" false)
         (lib.optional (niriSettings.environment ? XDG_SCREENSHOTS_DIR) niriSettings.environment.XDG_SCREENSHOTS_DIR)
@@ -86,10 +92,11 @@ let
   expected = normalise c.myconfig.constants.screenshots;
   chk = cond: msg: if cond then "ok" else "FAIL: ${msg}";
 
-  wmWithSources = [ "hyprland" "mango" "niri" "gnome" "kde" "caelestia" "cosmic" ];
+  wmWithSources = [ "hyprland" "mango" "driftwm" "niri" "gnome" "kde" "caelestia" "cosmic" ];
   hasSource = n: {
     hyprland = lib.any (s: has "hyprland.lua" s.name) sources;
     mango = lib.any (s: has "mango" s.name) sources;
+    driftwm = lib.any (s: s.name == "driftwm-screenshot script") sources;
     niri = lib.any (s: has "niri" s.name) sources;
     gnome = lib.any (s: has "gnome" s.name) sources;
     kde = lib.any (s: has "kde" s.name) sources;

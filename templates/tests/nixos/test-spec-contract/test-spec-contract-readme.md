@@ -22,7 +22,7 @@ bash check-nixos-spec-contract.sh
 
 ## How it works
 
-`01-scenario-spec-contract.nix` builds a fake host (see `shared/host-spec-contract.nix`; it enables only what the specialisations override, plus the real modules whose options the ryoku force-off list names (impermanence, audio, qt, starship, swayosd, vicinae, walker, skwd-wall, waybar-mango/-niri, auto-cpufreq, tlp) and the krit layers of guest and secure-travel (`users/krit/nixos/specializations/*.nix`, which hold the personal force-offs such as `claude-code-wrappers`) and the modules that merely declare the options `school.nix` sets: sops-secrets, ext-dotfiles, zen-browser, sddm-astronaut/pixie/qylock (+ the shared exclusivity assertion), rclone-mount, yazi-keymap with a `shared/nixos-extra-x86_64/yazi-enable-stub.nix` that only declares `krit.programs.yazi.enable`) then exposes
+`01-scenario-spec-contract.nix` builds a fake host (see `shared/host-spec-contract.nix`; it enables only what the specialisations override, plus the real modules whose options the ryoku force-off list names (impermanence, audio, qt, starship, swayosd, vicinae, walker, skwd-wall, waybar-mango/-niri/-driftwm, the driftwm toplevel and main module, auto-cpufreq, tlp) and the krit layers of guest and secure-travel (`users/krit/nixos/specializations/*.nix`, which hold the personal force-offs such as `claude-code-wrappers`) and the modules that merely declare the options `school.nix` sets: sops-secrets, ext-dotfiles, zen-browser, sddm-astronaut/pixie/qylock (+ the shared exclusivity assertion), rclone-mount, yazi-keymap with a `shared/nixos-extra-x86_64/yazi-enable-stub.nix` that only declares `krit.programs.yazi.enable`) then exposes
 check results as strings (`"ok"` / `"FAIL: ..."`).
 
 `check-nixos-spec-contract.sh` calls `nix eval --raw --impure` for each attribute and reports pass/fail.
@@ -61,6 +61,8 @@ check results as strings (`"ok"` / `"FAIL: ..."`).
 | `services.swaync.enable` | `true` (twin whose base forces it off) |
 | hyprland / niri / mango `execOnce` | contain `swaync-client -dn` (absent in base) |
 | mango `execOnce` | no `zapfast`/`youtube` (base has both), non-empty |
+| driftwm `startupApps` / `startupCameras` | apps include `swaync-client -dn`, no `zapfast`/`youtube` (base has both), cameras empty (base has one) |
+| `programs.driftwm.enable` in guest, safe-mode, secure-travel, entertainment, home, school | `false` (the base host enables it) |
 
 ### safe-mode
 | Check | Expected |
@@ -99,7 +101,7 @@ check results as strings (`"ok"` / `"FAIL: ..."`).
 | `programs.zen.browser.enable` | `false` |
 | `constants.browser` | `"librewolf"` (base `"zen-beta"`) |
 | `programs.gnome.enable` | `true` |
-| `trayscale` in krit `home.packages` | present in secure-travel (the shared tailscale module only installs it under hyprland/niri/mango) |
+| `trayscale` in krit `home.packages` | present in secure-travel (the shared tailscale module only installs it under hyprland/niri/mango/driftwm) |
 | user service + timer `secure-travel-exitnode-warn` | exist, `OnActiveSec=45s`, `OnUnitActiveSec=2min` (absent in base) |
 | NM `dispatcherScripts` | empty (control: NetworkManager settings of the spec are evaluated) |
 
@@ -127,7 +129,7 @@ check results as strings (`"ok"` / `"FAIL: ..."`).
 ### ryoku
 | Check | Expected |
 |-------|----------|
-| `programs.*` force-off (17: cosmic, gnome, hyprland, kde, mango, niri, caelestia, noctalia, skwdWall, vicinae, walker, swayosd, waybar-hyprland, waybar-mango, waybar-niri, fastfetch, starship) | `false` in the spec; control: the twin base has every one `true` |
+| `programs.*` force-off (19: cosmic, driftwm, gnome, hyprland, kde, mango, niri, caelestia, noctalia, skwdWall, vicinae, walker, swayosd, waybar-driftwm, waybar-hyprland, waybar-mango, waybar-niri, fastfetch, starship) | `false` in the spec; control: the twin base has every one `true` |
 | `services.*` force-off (8: auto-cpufreq, coffee, hypridle, sddm-astronaut, sddm-pixie, sddm-qylock, swaync, tlp) | `false` in the spec; control: twin base `true` |
 | `qt`, `bluetooth` | `false` in the spec; control: twin base `true` (stylix is no longer forced off: the spec runs stylix-lite, see test-spec-ryoku) |
 | `constants.theme.catppuccin` | `false` (twin base `true`) |

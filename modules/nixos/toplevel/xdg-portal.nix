@@ -6,8 +6,8 @@
 }:
 let
   # UseIn is only a deprecated xdp 1.22 fallback; see the xdg-desktop-portal gotcha doc.
-  secretUseIn = "GNOME;KDE;COSMIC;Hyprland;niri;mango;sway;wlroots;X-Cinnamon;LXQt;XFCE;MATE";
-  wlrDesktops = "mango;sway;wlroots";
+  secretUseIn = "GNOME;KDE;COSMIC;Hyprland;niri;mango;driftwm;sway;wlroots;X-Cinnamon;LXQt;XFCE;MATE";
+  wlrDesktops = "mango;driftwm;sway;wlroots";
 
   patchPortalPkg = useIn: pkgsArg: pkg: pkg.overrideAttrs (old: {
     postFixup = (old.postFixup or "") + ''

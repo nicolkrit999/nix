@@ -32,6 +32,7 @@ let
     (src + "/modules/nixos/toplevel/hyprland.nix")
     (src + "/modules/nixos/toplevel/niri.nix")
     (src + "/modules/nixos/toplevel/mango.nix")
+    (src + "/modules/nixos/toplevel/driftwm.nix")
     (src + "/modules/nixos/toplevel/gnome.nix")
     (src + "/modules/nixos/toplevel/kde.nix")
     (src + "/modules/nixos/toplevel/cosmic.nix")
@@ -50,6 +51,9 @@ let
     # Mango DE modules (school/home specs reference mango.execOnce, mango.monitors)
     (src + "/modules/nixos/programs/de-wm/mango/mango-main.nix")
     (src + "/modules/nixos/programs/de-wm/mango/mango-binds.nix")
+
+    # Driftwm DE modules (deep-focus sets driftwm.startupApps/startupCameras)
+    (src + "/modules/nixos/programs/de-wm/driftwm/driftwm-main.nix")
 
     # Gnome DE modules (secure-travel forces gnome.enable = true)
     (src + "/modules/nixos/programs/de-wm/gnome/gnome-main.nix")
@@ -97,6 +101,7 @@ let
     (src + "/modules/nixos/programs/skwd-wall.nix")
     (src + "/modules/nixos/programs/waybar/mango/waybar-mango.nix")
     (src + "/modules/nixos/programs/waybar/niri/waybar-niri.nix")
+    (src + "/modules/nixos/programs/waybar/driftwm/waybar-driftwm.nix")
     (src + "/modules/nixos/services/power/auto-cpufreq.nix")
     (src + "/modules/nixos/services/power/tlp.nix")
 
@@ -175,7 +180,7 @@ let
   swayncOffBase = (host.extendModules { modules = [{ myconfig.services.swaync.enable = lib.mkOverride 60 false; }]; }).config;
 
   ryokuOffPaths =
-    map (n: [ "programs" n ]) [ "cosmic" "gnome" "hyprland" "kde" "mango" "niri" "caelestia" "noctalia" "skwdWall" "vicinae" "walker" "swayosd" "waybar-hyprland" "waybar-mango" "waybar-niri" "fastfetch" "starship" ]
+    map (n: [ "programs" n ]) [ "cosmic" "driftwm" "gnome" "hyprland" "kde" "mango" "niri" "caelestia" "noctalia" "skwdWall" "vicinae" "walker" "swayosd" "waybar-driftwm" "waybar-hyprland" "waybar-mango" "waybar-niri" "fastfetch" "starship" ]
     ++ map (n: [ "services" n ]) [ "auto-cpufreq" "coffee" "hypridle" "sddm-astronaut" "sddm-pixie" "sddm-qylock" "swaync" "tlp" ]
     ++ [ [ "qt" ] [ "bluetooth" ] ];
   ryokuAllOn = host.extendModules {
@@ -354,6 +359,31 @@ in
     if bad config == [ ] then "FAIL: base mango execOnce has no zapfast/youtube, check is vacuous"
     else if bad (spec "deep-focus") != [ ] then "FAIL: deep-focus mango still starts: ${builtins.toJSON (bad (spec "deep-focus"))}"
     else if lst (spec "deep-focus") == [ ] then "FAIL: deep-focus mango execOnce is empty"
+    else "ok";
+
+  # ── driftwm ──────────────────────────────────────────────────────────────────
+  check-guest-driftwm-disabled =
+    off "guest" (c: c.myconfig.programs.driftwm.enable) "driftwm.enable" false;
+  check-safemode-driftwm-disabled =
+    off "safemode" (c: c.myconfig.programs.driftwm.enable) "driftwm.enable" false;
+  check-securetravel-driftwm-disabled =
+    off "secure-travel" (c: c.myconfig.programs.driftwm.enable) "driftwm.enable" false;
+  check-entertainment-driftwm-disabled =
+    off "entertainment" (c: c.myconfig.programs.driftwm.enable) "driftwm.enable" false;
+  check-home-driftwm-disabled =
+    off "home" (c: c.myconfig.programs.driftwm.enable) "driftwm.enable" false;
+  check-school-driftwm-disabled =
+    off "school" (c: c.myconfig.programs.driftwm.enable) "driftwm.enable" false;
+  check-deepfocus-driftwm-staged =
+    let
+      cmds = c: map (a: a.command) c.myconfig.programs.driftwm.startupApps;
+      distracting = c: builtins.filter (e: lib.hasInfix "zapfast" e || lib.hasInfix "youtube" e) (cmds c);
+      focus = spec "deep-focus";
+    in
+    if distracting config == [ ] || config.myconfig.programs.driftwm.startupCameras == [ ] then "FAIL: base driftwm has no distracting app or camera, check is vacuous"
+    else if distracting focus != [ ] then "FAIL: deep-focus driftwm still starts: ${builtins.toJSON (distracting focus)}"
+    else if !(builtins.any (lib.hasInfix "swaync-client -dn") (cmds focus)) then "FAIL: deep-focus driftwm does not enable DND: ${builtins.toJSON (cmds focus)}"
+    else if focus.myconfig.programs.driftwm.startupCameras != [ ] then "FAIL: deep-focus driftwm keeps the base camera positions"
     else "ok";
 
   # ── safe-mode ────────────────────────────────────────────────────────────────

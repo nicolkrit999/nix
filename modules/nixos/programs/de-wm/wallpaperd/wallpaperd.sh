@@ -1,4 +1,4 @@
-# Usage: <wm>-wallpaperd --wm mango|hyprland|niri KEY=KIND:PATH ...
+# Usage: <wm>-wallpaperd --wm mango|hyprland|niri|driftwm KEY=KIND:PATH ...
 #   KEY  = connector name | desc:<make model serial> | '*' (fallback for outputs without an entry)
 #   KIND = video|image
 # hwdec=vaapi: skip mpv's nvdec probe, which prints "Cannot load libcuda.so.1"
@@ -11,7 +11,7 @@ if [[ ${1:-} == --wm ]]; then
   shift 2
 fi
 case $wm in
-  mango | hyprland | niri) ;;
+  mango | hyprland | niri | driftwm) ;;
   *)
     echo "wallpaperd: unknown --wm '$wm'" >&2
     exit 2
@@ -58,7 +58,7 @@ trap 'exit 0' INT TERM HUP
 list_outputs() {
   local fmt='def d: [(.make // ""), (.model // ""), (.serial // "")] | join(" ");'
   case $wm in
-    mango)
+    mango | driftwm)
       wlr-randr --json | jq -r "$fmt"'.[] | select(.enabled) | [.name, d] | @tsv'
       ;;
     hyprland)
@@ -75,6 +75,13 @@ events() {
   case $wm in
     mango)
       mmsg watch all-monitors
+      ;;
+    driftwm)
+      # no output event stream: tick while the compositor answers, reconcile acts only on a change
+      while wlr-randr >/dev/null 2>&1; do
+        echo
+        sleep 3
+      done
       ;;
     hyprland)
       socat -u "UNIX-CONNECT:${XDG_RUNTIME_DIR}/hypr/${HYPRLAND_INSTANCE_SIGNATURE}/.socket2.sock" - \

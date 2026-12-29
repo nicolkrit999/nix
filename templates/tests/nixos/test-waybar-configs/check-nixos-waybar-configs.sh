@@ -40,7 +40,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 echo ""
-echo -e "${BOLD}=== Waybar configs (hyprland / mango / niri on fixture hosts + mango without monitors) ===${NC}"
+echo -e "${BOLD}=== Waybar configs (hyprland / mango / niri / driftwm on fixture hosts + mango without monitors) ===${NC}"
 
 echo ""
 echo -e "${BOLD}structure and wiring${NC}"
@@ -149,6 +149,11 @@ get-volume) echo "Volume: 0.50$WB_MUTED" ;;
 *) echo "$*" >>"$WB_CALLS" ;;
 esac
 STUB
+  cat >"$WORK/pbin/driftwm" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" == "msg --json layout" ]] || exit 64
+echo '{"Ok":{"Layout":"Spanish"}}'
+STUB
   chmod +x "$WORK"/pbin/*
   run_panel() {
     local cmd
@@ -164,11 +169,61 @@ STUB
   expect "hyprland keyboardState without keyboardName reads the main keyboard" "Italian" "$(run_panel fixture-bare/hyprland/panel.keyboardState)"
   expect "niri keyboardState reads the current layout" "German" "$(run_panel fixture-full/niri/panel.keyboardState)"
   expect "mango keyboardState reads the current layout" "French" "$(run_panel fixture-full/mango/panel.keyboardState)"
-  for wm in hyprland mango niri; do
-        : >"$WORK/wpctl.calls"
+  expect "driftwm keyboardState reads the current layout" "Spanish" "$(run_panel fixture-full/driftwm/panel.keyboardState)"
+  for wm in hyprland mango niri driftwm; do
+    : >"$WORK/wpctl.calls"
     run_panel "fixture-full/$wm/panel.micToggle" >/dev/null
     expect "[$wm] micToggle toggles the default source" "set-mute @DEFAULT_AUDIO_SOURCE@ toggle" "$(cat "$WORK/wpctl.calls")"
   done
+fi
+
+echo ""
+echo -e "${BOLD}driftwm window title (driftwm stubbed, the generated jq filter)${NC}"
+if evaljson title "$WORK/title.json"; then
+  if filter=$(nix build --no-link --print-out-paths "$(jq -r .filterDrv "$WORK/title.json")^out" 2>"$WORK/err"); then
+    mkdir -p "$WORK/tbin"
+    cat >"$WORK/tbin/driftwm" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+"msg --json state") cat "$TW/state.json" ;;
+"msg --json focus") cat "$TW/focus.json" ;;
+*) exit 64 ;;
+esac
+STUB
+    chmod +x "$WORK/tbin/driftwm"
+    jq -r .exec "$WORK/title.json" |
+      sed -E "s#/nix/store/[^ ]+/bin/jq#jq#g; s#/nix/store/[^ ]+-driftwm-window-title\.jq#$filter#" >"$WORK/title.sh"
+    userhost=$(jq -r '.userHost | split("\"")[0]' "$WORK/title.json")
+    win() { jq -cn --argjson id "$1" --arg t "$2" --argjson f "$3" --argjson x "$4" --argjson y "${5:-0}" '{id:$id,app_id:"a",title:$t,position:[$x,$y],size:[400,300],is_focused:$f,is_widget:false}'; }
+    title_of() {
+      local output=$1 windows=$2 pinned=${3:-[]} focus=${4:-null}
+      jq -cn --argjson w "$windows" --argjson p "$pinned" '{Ok:{State:{windows:$w,pinned:$p,outputs:[
+        {name:"DP-1",camera:[0,0],zoom:1,size:[2560,1440],active:true},
+        {name:"DP-2",camera:[-5000,0],zoom:0.25,size:[1440,2560],active:false}]}}}' >"$WORK/state.json"
+      jq -cn --argjson f "$focus" '{Ok:{Focused:(if $f == null then null else {id:$f,app_id:"a"} end)}}' >"$WORK/focus.json"
+      TW=$WORK PATH="$WORK/tbin:$PATH" WAYBAR_OUTPUT_NAME=$output bash "$WORK/title.sh" 2>&1
+    }
+    texpect() { report "title: $1" "$([[ $3 == "$2" ]] && echo ok || echo "want '$2', got '$3'")"; }
+    near=$(win 1 'Near & <b>' true 100)
+    texpect "focused window in this monitor's view, markup escaped" 'Near &amp; &lt;b&gt;' "$(title_of DP-1 "[$near]")"
+    texpect "cut to 25 characters" 'abcdefghijklmnopqrstuvwxy' "$(title_of DP-1 "[$(win 1 abcdefghijklmnopqrstuvwxyz0123 true 0)]")"
+    texpect "unfocused window gives the fallback" "$userhost" "$(title_of DP-1 "[$(win 1 Near false 0)]")"
+    texpect "focused window just inside the right edge" Edge "$(title_of DP-1 "[$(win 1 Edge true 1479)]")"
+    texpect "focused window just past the right edge gives the fallback" "$userhost" "$(title_of DP-1 "[$(win 1 Edge true 1481)]")"
+    texpect "focused window above the view gives the fallback" "$userhost" "$(title_of DP-1 "[$(win 1 High true 0 871)]")"
+    texpect "the other monitor does not show a window outside its view" "$userhost" "$(title_of DP-2 "[$near]")"
+    texpect "a zoomed out monitor sees a far window" Far "$(title_of DP-2 "[$(win 1 Far true -2200)]")"
+    texpect "without an output name the active monitor is used" Near "$(title_of '' "[$(win 1 Near true 0)]")"
+    pin='[{"id":7,"output":"DP-1","title":"Pinned"}]'
+    texpect "focused pinned window on this monitor" Pinned "$(title_of DP-1 '[]' "$pin" 7)"
+    texpect "pinned window of another monitor gives the fallback" "$userhost" "$(title_of DP-2 '[]' "$pin" 7)"
+    texpect "pinned window without focus gives the fallback" "$userhost" "$(title_of DP-1 '[]' "$pin" null)"
+    printf 'exit 1\n' >"$WORK/tbin/driftwm"
+    texpect "driftwm not answering gives the fallback" "$userhost" "$(PATH="$WORK/tbin:$PATH" WAYBAR_OUTPUT_NAME=DP-1 bash "$WORK/title.sh" 2>&1)"
+    report "title: control: the fallback is not empty and names the fixture host" "$([[ -n $userhost && $userhost == *krit* ]] && echo ok || echo "fallback '$userhost'")"
+  else
+    report "realise the title filter" "$(tail -3 "$WORK/err" | tr '\n' ' ')"
+  fi
 fi
 
 echo ""

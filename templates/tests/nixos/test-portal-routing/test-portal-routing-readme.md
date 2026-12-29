@@ -33,15 +33,15 @@ the stylix theme), held up only by the evicting krit-nixos cachix; every evictio
 build and a 30/45 min timeout (runs 38135221346, 38275067935, 39159226790). Now:
 
 - **Real hosts are only evaluated** (`01-scenario-portal-routing.nix`): per base/specialisation the
-  portal case (`desktops` among hyprland/niri/mango/kde/gnome/cosmic/xfce/icewm, `hmPortal`, `ryoku`), the
+  portal case (`desktops` among hyprland/niri/mango/driftwm/kde/gnome/cosmic/xfce/icewm, `hmPortal`, `ryoku`), the
   system and HM `xdg.portal.config`, the names of `xdg.portal.extraPortals ++ configPackages` (system
   and HM), the session names (`providedSessions`), the xdp store path and the profile entries.
 - **One slim fake host per distinct case** (`02-fake-case.nix`, `fake-host/`): only
-  `xdg-portal.nix`, the six desktop toggles and the HM integration; stylix off, no user programs, no
+  `xdg-portal.nix`, the seven desktop toggles and the HM integration; stylix off, no user programs, no
   specialisations, no documentation. `fake-host/nixos-extra.nix` mirrors what real hosts get from
   modules it does not load (XFCE/IceWM from the guest/safemode specialisations, HM Hyprland, the
   gnome-keyring service). Today the real base/specs collapse into 7 cases (the ryoku case among them).
-- **The ryoku specialisation is a case of its own.** It turns all six `myconfig` desktop toggles off (so `desktops` is empty) and gets its desktops from the Ryoku flake module, so the case id is `ryoku` (`case.ryoku = programs.ryoku.enable`). The real Ryoku portal and session packages (Ryoku's pinned Hyprland, niri, portal, mango, the session runCommands that reference them) are compiled locally and are never built here. The fake host (`fake-host/nixos-extra.nix`) instead turns on nixpkgs `programs.hyprland` and `programs.niri` (cached, same portal names), adds the stock wlr portal, and installs stand-in session entries (`portal-common.nix` `ryokuSessions`: ryoku-hyprland and ryoku-niri only, the spec filters ryoku-mango out of `sessionData`, and the real-host session names are read from `sessionData.sessionNames`; trivial `runCommandLocal` packages with `providedSessions` and a `.desktop` carrying the upstream `DesktopNames`; an eval assertion fails when `nix/modules/ryoku.nix` of the flake input stops declaring those sessions and desktop names; `withUWSM` stays off like in the spec, so the nixpkgs module's `-no-uwsm` session wrapper provides only `hyprland`). Only trivial entries are built; the heavy Ryoku packages stay out. Without this case the empty desktop list would collapse into a fake host that reproduces nothing and the drift check would fail by design.
+- **The ryoku specialisation is a case of its own.** It turns all seven `myconfig` desktop toggles off (so `desktops` is empty) and gets its desktops from the Ryoku flake module, so the case id is `ryoku` (`case.ryoku = programs.ryoku.enable`). The real Ryoku portal and session packages (Ryoku's pinned Hyprland, niri, portal, mango, the session runCommands that reference them) are compiled locally and are never built here. The fake host (`fake-host/nixos-extra.nix`) instead turns on nixpkgs `programs.hyprland` and `programs.niri` (cached, same portal names), adds the stock wlr portal, and installs stand-in session entries (`portal-common.nix` `ryokuSessions`: ryoku-hyprland and ryoku-niri only, the spec filters ryoku-mango out of `sessionData`, and the real-host session names are read from `sessionData.sessionNames`; trivial `runCommandLocal` packages with `providedSessions` and a `.desktop` carrying the upstream `DesktopNames`; an eval assertion fails when `nix/modules/ryoku.nix` of the flake input stops declaring those sessions and desktop names; `withUWSM` stays off like in the spec, so the nixpkgs module's `-no-uwsm` session wrapper provides only `hyprland`). Only trivial entries are built; the heavy Ryoku packages stay out. Without this case the empty desktop list would collapse into a fake host that reproduces nothing and the drift check would fail by design.
 - **Drift check:** for every real spec the fake case must reproduce `xdg.portal.config` (system and
   HM), the portal package names, the session names and the xdp store path; otherwise the case's
   routing says nothing about the real host and the test fails.
@@ -54,7 +54,9 @@ build and a 30/45 min timeout (runs 38135221346, 38275067935, 39159226790). Now:
   `xdg-desktop-portal-wlr` (the repo overlay only appends a `UseIn` sed to `postFixup`: the eval
   asserts the package equals stock nixpkgs with the stock `postFixup` and that the extra part only
   touches `$out/share/xdg-desktop-portal`; the stand-in copies the cached stock portal data and runs
-  that extra part) and `mango` (flake input: the eval asserts `meson.build` still `install_data`s
+  that extra part), `driftwm` (flake input, compiled from source: the eval asserts `nix/package.nix`
+  still installs `driftwm.desktop` and `driftwm-portals.conf` to those dirs; the stand-in installs the two
+  files from the input source) and `mango` (flake input: the eval asserts `meson.build` still `install_data`s
   `assets/mango.desktop` and `assets/mango-portals.conf` to those dirs and no install hook touches
   `share/`; the stand-in installs the two files from `src`).
 - **Every other uncached entry must be trivial** (no `src`/`srcs`, no fixed-output hash, or
@@ -93,7 +95,7 @@ build and a 30/45 min timeout (runs 38135221346, 38275067935, 39159226790). Now:
 | real portal files present | cached real entries' portal files all exist in the fake case |
 | zero deprecated UseIn fallbacks | no `Choosing ... via the deprecated UseIn key` line in any desktop |
 | FileChooser | resolved to the expected installed backend (kde in KDE, gnome in GNOME, cosmic in COSMIC, gtk elsewhere) |
-| Screenshot / ScreenCast | hyprland, kde, gnome, cosmic, gnome (niri), wlr (mango) |
+| Screenshot / ScreenCast | hyprland, kde, gnome, cosmic, gnome (niri), wlr (mango, driftwm) |
 | Secret | gnome-keyring in every desktop |
 | no foreign backend | no backend of another desktop selected (kde outside KDE, hyprland/wlr/gnome/cosmic outside their desktop, kwallet never, plasmanotify only in KDE) |
 

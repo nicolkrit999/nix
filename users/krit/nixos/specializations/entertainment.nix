@@ -18,6 +18,7 @@ delib.module {
       myconfig = {
         programs = {
           kde.enable = lib.mkForce true;
+          driftwm.enable = lib.mkForce false;
           hyprland.enable = lib.mkForce false;
           niri.enable = lib.mkForce false;
           gnome.enable = lib.mkForce false;

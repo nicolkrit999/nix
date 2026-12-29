@@ -97,6 +97,18 @@ let
   smartLaunch =
     app: if builtins.elem app termApps then "${myTerminal} --class ${app} -e ${app}" else app;
 
+  # kitty remembers maximize; driftwm has no per-window rule to undo it
+  driftwmTerminal = myTerminal + lib.optionalString (myTerminal == "kitty")
+    " -o remember_window_size=no -o initial_window_width=1000 -o initial_window_height=650";
+
+  # driftwm startup entry: a terminal app gets its own class, so its window can be told apart
+  driftwmApp =
+    role: app:
+    if builtins.elem app termApps then
+      { command = "${driftwmTerminal} --class driftwm-startup-${role} -e ${app}"; appId = "^driftwm-startup-${role}$"; }
+    else
+      { command = app; };
+
   # 🌟 DESKTOP MAP & RESOLVE FUNCTION
   desktopMap = {
     "firefox" = "firefox.desktop";
@@ -609,6 +621,57 @@ delib.host {
           ];
         };
 
+        driftwm = {
+          enable = true;
+          outputs = [
+            { name = "DP-1"; mode = "3840x2160@240"; position = [ 1440 560 ]; scale = 1.5; }
+            { name = "DP-2"; mode = "3840x2160@144"; position = [ 0 0 ]; scale = 1.5; transform = "90"; }
+            { name = "HDMI-A-1"; mode = "1920x1080@60"; position = [ 4000 560 ]; scale = 1.0; }
+          ];
+          disabledOutputs = [ "HDMI-A-1" ]; # JetKVM
+          terminalCommand = driftwmTerminal;
+          extraSettings = {
+            focus_follows_mouse = true;
+            session.restore_windows = false;
+            input.trackpad.natural_scroll = false;
+            decorations.border_width = 2;
+          };
+          # Canvas areas, y up: DP-1 (2560x1440) around 0/0, DP-2 (1440x2560, portrait) around -2200/0
+          startupApps = [
+            (driftwmApp "editor" myEditor // { delay = 2; x = 637; y = 321; width = 1262; height = 678; })
+            (driftwmApp "fileManager" myFileManager // { x = 637; y = -369; width = 1262; height = 678; })
+            { command = myBrowser; x = -637; y = -24; width = 1262; height = 1368; }
+            {
+              command = "${driftwmTerminal} --class driftwm-startup-terminal";
+              appId = "^driftwm-startup-terminal$";
+              x = -2200;
+              y = -856;
+              width = 1416;
+              height = 821;
+            }
+            {
+              command = "${lib.getExe' pkgs.gtk3 "gtk-launch"} pwa-youtube";
+              appId = "^chrome-www\\.youtube\\.com__-Default$";
+              x = -2200;
+              y = -23;
+              width = 1416;
+              height = 821;
+            }
+            {
+              command = "flatpak run io.github.tobagin.karere";
+              appId = "^io\\.github\\.tobagin\\.karere$";
+              x = -2200;
+              y = 810;
+              width = 1416;
+              height = 821;
+            }
+          ];
+          startupCameras = [
+            { output = "DP-2"; x = -2200; y = 0; }
+            { output = "DP-1"; x = 0; y = 0; }
+          ];
+        };
+
         monitor-picker.enable = false;
 
         niri = {
@@ -684,6 +747,12 @@ delib.host {
           enable = false;
           waybarLayout = langLayout;
           cpuHotTemp = 88; # Ryzen 9 7950X3D throttles at 89 °C
+        };
+
+        waybar-driftwm = {
+          enable = true;
+          waybarLayout = langLayout;
+          cpuHotTemp = 88;
         };
 
         waybar-niri = {

@@ -19,6 +19,7 @@ delib.host {
       hyprland.enable = on "hyprland";
       niri.enable = on "niri";
       mango.enable = on "mango";
+      driftwm.enable = on "driftwm";
       kde.enable = on "kde";
       gnome.enable = on "gnome";
       cosmic.enable = on "cosmic";

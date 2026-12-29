@@ -118,6 +118,7 @@ delib.host {
       programs.waybar-hyprland.enable = false; # status bar, gated on hyprland but disabled explicitly anyway
       programs.waybar-niri.enable = false; # status bar, gated on niri (already off) but disabled explicitly anyway
       programs.waybar-mango.enable = false; # status bar, gated on mango (already off) but disabled explicitly anyway
+      programs.waybar-driftwm.enable = false; # status bar, gated on driftwm (already off) but disabled explicitly anyway
 
       qt.enable = false; # Qt/KDE theming packages (qt5ct, qt6ct, papirus-icon-theme, breeze, ...)
       mime.enable = false; # xdg.mimeApps/.desktop-entry noise - nothing ever reads these headless

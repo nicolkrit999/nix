@@ -47,7 +47,9 @@ delib.module {
         myconfig.programs.mango.enable
         && !noctaliaActiveOnMango;
 
-      swayosdNeeded = hyprlandNeedsSwayosd || niriNeedsSwayosd || mangoNeedsSwayosd;
+      driftwmNeedsSwayosd = myconfig.programs.driftwm.enable;
+
+      swayosdNeeded = hyprlandNeedsSwayosd || niriNeedsSwayosd || mangoNeedsSwayosd || driftwmNeedsSwayosd;
     in
     lib.mkIf swayosdNeeded {
       home.packages = [ pkgs.swayosd ];
@@ -60,7 +62,8 @@ delib.module {
           ConditionEnvironment =
             lib.optional hyprlandNeedsSwayosd "|XDG_CURRENT_DESKTOP=Hyprland"
             ++ lib.optional niriNeedsSwayosd "|XDG_CURRENT_DESKTOP=niri"
-            ++ lib.optional mangoNeedsSwayosd "|XDG_CURRENT_DESKTOP=mango";
+            ++ lib.optional mangoNeedsSwayosd "|XDG_CURRENT_DESKTOP=mango"
+            ++ lib.optional driftwmNeedsSwayosd "|XDG_CURRENT_DESKTOP=driftwm";
         };
         Service = {
           ExecStart = "${pkgs.swayosd}/bin/swayosd-server";

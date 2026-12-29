@@ -1,6 +1,6 @@
 # test-waybar-contrast
 
-Checks that the three waybars (`waybar-hyprland`, `waybar-niri`, `waybar-mango`, modules under
+Checks that the four waybars (`waybar-hyprland`, `waybar-niri`, `waybar-mango`, `waybar-driftwm`, modules under
 `modules/nixos/programs/waybar/`) stay readable on extreme base16 themes. The CSS and the bar config
 are generated from `config.lib.stylix.colors`, so a scheme whose slots do not fit the fixed
 "base05 on base01" assignment shows up here. The assumption: if these four extremes behave, every
@@ -31,7 +31,7 @@ white until they reach 3:1. A red result is a finding about the waybar styling. 
 ## How it works
 
 1. `01-scenario-waybar-contrast.nix` builds one from-scratch fixture host per scheme
-   (`template-host-minimal` plus hyprland, niri and mango on; waybars default on) that overrides `stylix.base16Scheme` and `stylix.polarity` (system and home-manager
+   (`template-host-minimal` plus hyprland, niri, mango and driftwm on; waybars default on) that overrides `stylix.base16Scheme` and `stylix.polarity` (system and home-manager
    side) with `mkForce` and an inline attrset (no IFD, no store reads). It emits the generated
    `style.css` and bar config text for each WM plus the palette.
 2. `contrast.py` does the CSS work in Python:
@@ -93,7 +93,7 @@ Edge scenario (fixture host):
 
 | Scenario | Expected |
 |----------|----------|
-| `synthetic-flat` (all 16 slots `#777777`, zero usable theme slots) | 0 FAIL on all three WMs, and every passing text element resolved to `#000000`/`#ffffff` (proves the fallback ran, not a vacuous pass) |
+| `synthetic-flat` (all 16 slots `#777777`, zero usable theme slots) | 0 FAIL on all four WMs, and every passing text element resolved to `#000000`/`#ffffff` (proves the fallback ran, not a vacuous pass) |
 
 Checker controls (synthetic CSS + bar config fed through `analyse()`, the same cascade/extraction path as the real scenarios, no real config involved):
 

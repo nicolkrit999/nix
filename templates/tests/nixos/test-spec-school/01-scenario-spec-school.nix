@@ -204,7 +204,7 @@ let
   schoolMountNames = lib.attrNames schoolFs;
   wantedMountNames = map (s: "${mountPoint}/${s.path}") spaces;
 
-  desktopWant = { hyprland = true; kde = true; niri = false; mango = false; cosmic = false; gnome = false; caelestia = false; noctalia = false; };
+  desktopWant = { hyprland = true; kde = true; niri = false; mango = false; driftwm = false; cosmic = false; gnome = false; caelestia = false; noctalia = false; };
   deOf = cfg: n: cfg.myconfig.programs.${n}.enable;
   deBadOf = cfg: lib.filter (n: deOf cfg n != desktopWant.${n}) (lib.attrNames desktopWant);
   deBad = deBadOf c;
@@ -290,7 +290,7 @@ let
 
     [ "hyprland autostart is non-empty, starts nvim and yazi in $HOME and names no /home or ~ path" (chk (hyprExec != [ ] && lib.all homeRelative hyprExec && anyHas "-d $HOME -e nvim" hyprExec && anyHas "-d $HOME -e yazi" hyprExec) "autostart: ${toString hyprExec}") ]
     [ "control: the home-relative probe rejects an absolute /home path and a ~ path" (chk (!(homeRelative "kitty -d /home/${userName}") && !(homeRelative "kitty -d ~/x") && homeRelative "kitty -d $HOME") "probe accepts absolute home paths") ]
-    [ "desktops: hyprland and kde on; niri, mango, cosmic, gnome, caelestia, noctalia off" (chk (deBad == [ ]) "wrong state for: ${toString deBad}") ]
+    [ "desktops: hyprland and kde on; niri, mango, driftwm, cosmic, gnome, caelestia, noctalia off" (chk (deBad == [ ]) "wrong state for: ${toString deBad}") ]
     [ "control: a mutant spec with niri switched on reads niri as wrong (the desktop probe bites)" (chk (deBadOf mNiri == [ "niri" ]) "mutant deBad: ${toString (deBadOf mNiri)}") ]
 
     [ "constants: browser zen-beta, editor nvim, fileManager yazi, shell bash" (chk (c.myconfig.constants.browser == "zen-beta" && c.myconfig.constants.editor == "nvim" && c.myconfig.constants.fileManager == "yazi" && c.myconfig.constants.shell == "bash") "browser ${c.myconfig.constants.browser}, editor ${c.myconfig.constants.editor}, fileManager ${c.myconfig.constants.fileManager}, shell ${c.myconfig.constants.shell}") ]

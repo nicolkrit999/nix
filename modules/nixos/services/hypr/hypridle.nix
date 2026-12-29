@@ -49,11 +49,12 @@ delib.module {
       '');
 
       wmEnabled = wm: myconfig.programs.${wm}.enable or false;
-      isWmEnabled = wmEnabled "hyprland" || wmEnabled "niri" || wmEnabled "mango";
+      isWmEnabled = wmEnabled "hyprland" || wmEnabled "niri" || wmEnabled "mango" || wmEnabled "driftwm";
       wmTargets =
         lib.optional (wmEnabled "hyprland") "hyprland-session.target"
         ++ lib.optional (wmEnabled "niri") "niri.service"
-        ++ lib.optional (wmEnabled "mango") "mango-session.target";
+        ++ lib.optional (wmEnabled "mango") "mango-session.target"
+        ++ lib.optional (wmEnabled "driftwm") "driftwm.service";
 
       # A script file, so pgrep -f cannot match the pattern in a parent `sh -c` command line.
       nixBusy = pkgs.writeShellScript "nix-busy" ''
@@ -91,11 +92,11 @@ delib.module {
         '';
       };
 
-      mangoDpms = pkgs.writeShellApplication {
-        name = "mango-dpms";
+      wlopmDpms = name: pkgs.writeShellApplication {
+        inherit name;
         runtimeInputs = [ pkgs.wlopm pkgs.gawk pkgs.coreutils ];
         text = ''
-          rec="''${XDG_RUNTIME_DIR:-/tmp}/mango-dpms-''${WAYLAND_DISPLAY:-wayland-0}"
+          rec="''${XDG_RUNTIME_DIR:-/tmp}/${name}-''${WAYLAND_DISPLAY:-wayland-0}"
           case ''${1:-} in
             off)
               { cat "$rec" 2>/dev/null || true; wlopm | awk '$2 == "on" { print $1 }'; } | sort -u > "$rec.new"
@@ -115,7 +116,12 @@ delib.module {
         '';
       };
 
-      dpms = state: "if pgrep -x '[.]?Hyprland(-wrapp)?' > /dev/null; then hyprctl dispatch 'hl.dsp.dpms({ action = \"${state}\" })'; elif pgrep -x niri > /dev/null; then niri msg action power-${state}-monitors; elif pgrep -x mango > /dev/null; then ${lib.getExe mangoDpms} ${state}; fi";
+      mangoDpms = wlopmDpms "mango-dpms";
+      driftwmDpms = wlopmDpms "driftwm-dpms";
+
+      dpms = state: "if pgrep -x '[.]?Hyprland(-wrapp)?' > /dev/null; then hyprctl dispatch 'hl.dsp.dpms({ action = \"${state}\" })'; elif pgrep -x niri > /dev/null; then niri msg action power-${state}-monitors; elif pgrep -x mango > /dev/null; then ${lib.getExe mangoDpms} ${state}; "
+        + lib.optionalString (wmEnabled "driftwm") "elif pgrep -x driftwm > /dev/null; then ${lib.getExe driftwmDpms} ${state}; "
+        + "fi";
       dpmsOff = dpms "off";
       dpmsOn = dpms "on";
     in

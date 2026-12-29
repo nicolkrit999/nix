@@ -3,7 +3,7 @@
 , ...
 }:
 let
-  sessions = [ "hyprland" "niri" "mango" "gnome" "kde" "cosmic" ];
+  sessions = [ "hyprland" "niri" "mango" "driftwm" "gnome" "kde" "cosmic" ];
   isSessionEnabled = myconfig: lib.any (s: myconfig.programs.${s}.enable or false) sessions;
 in
 delib.module {

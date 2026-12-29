@@ -81,7 +81,7 @@ delib.module {
       trayscaleNeeded =
         moduleSystem == "nixos"
         && (
-          myconfig.programs.hyprland.enable || myconfig.programs.niri.enable || myconfig.programs.mango.enable
+          myconfig.programs.hyprland.enable || myconfig.programs.niri.enable || myconfig.programs.mango.enable || (myconfig.programs.driftwm.enable or false)
         );
     in
     {
