@@ -123,6 +123,10 @@ delib.host {
       };
       services = {
         logitech.enable = true;
+        data-disk = {
+          enable = true;
+          uuid = "00000000-0000-0000-0000-000000000001";
+        };
         nas = {
           desktop-borg-backup.enable = true;
           laptop-borg-backup.enable = true;

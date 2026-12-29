@@ -21,6 +21,7 @@ let
     [ "services" "nas" "smb" ]
     [ "services" "nas" "sshfs" ]
     [ "services" "windows-mount" ]
+    [ "services" "data-disk" ]
   ];
   on = path: lib.setAttrByPath (path ++ [ "enable" ]) true;
   lsPort = 53317;

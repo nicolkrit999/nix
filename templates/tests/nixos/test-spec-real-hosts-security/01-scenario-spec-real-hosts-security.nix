@@ -39,6 +39,7 @@ let
     [ "services" "nas" "smb" ]
     [ "services" "nas" "sshfs" ]
     [ "services" "windows-mount" ]
+    [ "services" "data-disk" ]
   ];
   kritEnable = c: p: lib.attrByPath ([ "myconfig" "krit" ] ++ p ++ [ "enable" ]) false c;
   expectedSession = "xfce-wayland";

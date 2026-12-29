@@ -53,7 +53,7 @@ Each row exists once per host (`desktop-` / `laptop-` prefix).
 | secrets-declared | `sops.secrets` has `borg-passphrase` and `borg-private-key` |
 | repo-ends-with-hostname | repository is `ssh://...` and ends with `/<networking.hostName>` |
 | repo-label | label `nas-repo` |
-| sources-are-user-home-and-persist | `source_directories == [ "/home/<constants.user>" "/persist" ]` |
+| sources-are-user-home-and-persist | `source_directories` is exactly `/home/<constants.user>` and `/persist` (order ignored), plus `/mnt/data/games` and `/mnt/data/files` exactly when the host enables `krit.services.data-disk` |
 | persist-excludes | `/persist` is a source and the six excludes (`/persist/.snapshots`, `var/lib/{docker,containers,flatpak}`, `var/tmp`, `var/cache/fscache` under `/persist`) are all in `exclude_patterns` |
 | own-config-only | only this host's configuration key exists (`desktop-data` / `laptop-data`) |
 | timer-persistent | timer is `Persistent` |

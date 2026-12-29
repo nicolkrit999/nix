@@ -225,6 +225,12 @@ Three greeter themes, at most one enabled per host (`services.sddm-exclusive` fa
 
 One toggle (`krit.programs.gaming`) sets up PC gaming on NixOS: Steam with Proton-GE, Lutris, Heroic, Bottles, Prism Launcher, Wine with winetricks, GameMode, Gamescope, MangoHud/GOverlay, Xbox (`xone` and `xpadneo`, each switchable), DualSense/DualShock (motion-sensor devices hidden, hidraw access for the logged-in user) and Steam Controller support, umu-launcher, NTSync device access, split-lock mitigation off, DXVK HDR enabled, and per-vendor GPU extras chosen by the required per-host `gpu` option (`amd` with optional LACT, `nvidia`, `intel`). Re-downloadable game data and runners are left out of the NAS backup while Proton/Wine prefixes, saves, mods and launcher configs are kept. On btrfs hosts where snapper manages `/home` (overridable per host with `gamesSubvolume`), Steam's `steamapps/common` lives in its own nested subvolume, so snapshots of `/home` never pin deleted games while `compatdata` and `shadercache` stay snapshotted; an existing directory is migrated by reflink copy (not while Steam runs, and never through symlinks; the service runs as the user) and the subvolume is never deleted automatically (manual `btrfs subvolume delete`). The `elite-profiles` command backs up and edits the onboard profiles of an Xbox Elite Series 2 over a USB cable (button remaps, color, stick curve presets, vibration; trigger ranges are read only).
 
+## Second Data Disk for Games
+
+`krit.services.data-disk` (opt-in, takes the btrfs filesystem UUID) mounts a second disk at `/mnt/data/games` and `/mnt/data/files` (private to the user). Both mounts are `nofail`: without the disk the system still boots and the empty mount points are not user-writable, so nothing is silently written to the main disk. `~/Games`, the default of Heroic and Lutris, links to the disk; a Steam library there is added once by hand. Snapper and the NAS backup cover it like the home directory: Proton prefixes, saves and `files` are kept, while game installs live in nested subvolumes or are excluded. Off in the guest and school specializations.
+
+---
+
 ## Discord with Equicord (Nixcord)
 
 The official Discord client is installed and configured declaratively through the Nixcord flake (`programs.discord`, personal plugin set in `krit.programs.discord`). Equicord and its plugin settings come from the Nix configuration on all hosts, so the plugin list is the same everywhere; Vesktop stays a separate install.

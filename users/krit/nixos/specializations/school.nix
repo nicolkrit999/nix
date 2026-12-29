@@ -157,6 +157,7 @@ let
     [ "krit" "services" "nas" "sshfs" ]
     [ "krit" "services" "network-tools" ]
     [ "krit" "services" "windows-mount" ]
+    [ "krit" "services" "data-disk" ]
     [ "krit" "system" "ssh-config" ]
     [ "programs" "concord" ]
     [ "programs" "npm" ]

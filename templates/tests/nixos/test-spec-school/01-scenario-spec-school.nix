@@ -164,6 +164,7 @@ let
     [ "krit" "services" "nas" "smb" ]
     [ "krit" "services" "nas" "sshfs" ]
     [ "krit" "services" "windows-mount" ]
+    [ "krit" "services" "data-disk" ]
     [ "krit" "services" "flatpak-common" ]
     [ "krit" "services" "desktop" "local-packages" ]
     [ "krit" "services" "laptop" "local-packages" ]
@@ -270,7 +271,7 @@ let
     [ "control: the base declares the same claude-code-personal secrets, owned by the base user (the ownership probe bites)" (chk (lib.all (n: base.sops.secrets ? ${n} && base.sops.secrets.${n}.owner == baseUser) claudeSecretNames) "base lacks or does not own: ${toString (lib.filter (n: !(base.sops.secrets ? ${n}) || base.sops.secrets.${n}.owner != baseUser) claudeSecretNames)}") ]
     [ "no github_general_ssh_* or hevy_api_key secret in the spec, all present in the base (control)" (chk (lib.all (n: !(c.sops.secrets ? ${n}) && base.sops.secrets ? ${n}) [ "github_general_ssh_key" "github_general_ssh_pub" "hevy_api_key" ]) "personal secrets leak into the spec or the base lacks them (vacuous)") ]
 
-    [ "personal modules (clouds, NAS, borg, windows-mount, flatpak, local-packages, ssh-config, dotfiles-private, snapshots, home base, dolphin, gaming, proton-cli, pwas, network-tools, concord, npm, openlogi, prismlauncher, thunderbird, zapfast) are off in the spec" (chk (declaredPersonal != [ ] && stillOn c == [ ]) "still on in the spec: ${toString (map showPath (stillOn c))}") ]
+    [ "personal modules (clouds, NAS, borg, windows-mount, data-disk, flatpak, local-packages, ssh-config, dotfiles-private, snapshots, home base, dolphin, gaming, proton-cli, pwas, network-tools, concord, npm, openlogi, prismlauncher, thunderbird, zapfast) are off in the spec" (chk (declaredPersonal != [ ] && stillOn c == [ ]) "still on in the spec: ${toString (map showPath (stillOn c))}") ]
     [ "the spec's flatpak set is exactly Visu, Vish, DevToolbox and IntelliJ IDEA Ultimate and its AppImage set exactly rusty-teams, whatever the host profile enables" (chk (lib.sort (a: b: a < b) (map (p: p.appId or p) c.services.flatpak.packages) == [ "com.jetbrains.IntelliJ-IDEA-Ultimate" "io.github.iionel.Visu" "io.github.lluciocc.Vish" "me.iepure.devtoolbox" ] && map (a: a.pname) c.myconfig.programs.appimages.apps == [ "rusty-teams" ]) "spec flatpaks ${toString (map (p: p.appId or p) c.services.flatpak.packages)}, appimages ${toString (map (a: a.pname) c.myconfig.programs.appimages.apps)}") ]
     [ "control: the same personal modules are on in the base (the off-probe bites)" (chk (stillOn base != [ ]) "no probed module is on in the base, the off check is vacuous") ]
     [ "re-enabled in the spec (not switched off): claude-code-wrappers, claude-code-personal, krit and generic discord, claude-desktop, agent-reach, vikunja-desktop, spotifyAdblock, sidra" (chk (reEnabledOff c == [ ]) "not on in the spec: ${toString (map showPath (reEnabledOff c))}") ]

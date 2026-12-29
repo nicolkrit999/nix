@@ -76,7 +76,7 @@ let
           "repository '${repo.path}' does not end with /${cfg.networking.hostName}";
       "check-${key}-repo-label" = chk (repo.label == "nas-repo") "repository label is '${repo.label}'";
       "check-${key}-sources-are-user-home-and-persist" =
-        chk (c.source_directories == [ "/home/${cfg.myconfig.constants.user}" "/persist" ])
+        chk (lib.sort (a: b: a < b) c.source_directories == lib.sort (a: b: a < b) ([ "/home/${cfg.myconfig.constants.user}" "/persist" ] ++ lib.optionals cfg.myconfig.krit.services.data-disk.enable [ "/mnt/data/games" "/mnt/data/files" ]))
           "source_directories is ${quote c.source_directories}";
       "check-${key}-persist-excludes" =
         chk (lib.all (p: lib.elem p excludes) persistExcludes && lib.elem "/persist" c.source_directories)

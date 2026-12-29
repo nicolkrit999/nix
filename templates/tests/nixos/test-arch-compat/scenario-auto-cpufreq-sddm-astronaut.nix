@@ -204,6 +204,7 @@ let
     (src + "/users/krit/nixos/services/nas/opencloud.nix")
     (src + "/users/krit/nixos/services/nas/smb.nix")
     (src + "/users/krit/nixos/services/nas/ssh.nix")
+    (src + "/users/krit/nixos/services/data-disk.nix")
     (src + "/users/krit/nixos/specializations/entertainment.nix")
     (src + "/users/krit/nixos/specializations/home.nix")
     (src + "/users/krit/nixos/specializations/school.nix")

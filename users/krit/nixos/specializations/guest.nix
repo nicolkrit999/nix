@@ -22,6 +22,7 @@ let
         [ "services" "desktop" "flatpak" ]
         [ "services" "laptop" "flatpak" ]
         [ "services" "windows-mount" ]
+        [ "services" "data-disk" ]
       ]
     )
   );
