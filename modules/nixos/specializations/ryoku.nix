@@ -279,6 +279,7 @@ delib.module {
       kbVariant = firstEntry constants.keyboardVariant;
       kbOptions = "";
       naturalScroll = false;
+      accelProfile = "flat";
     };
 
     assertions = [
@@ -384,6 +385,7 @@ delib.module {
             xcfg = config.services.xserver;
             westonIni = (pkgs.formats.ini { }).generate "weston.ini" {
               libinput = {
+                accel-profile = "flat";
                 enable-tap = config.services.libinput.mouse.tapping;
                 left-handed = config.services.libinput.mouse.leftHanded;
               };

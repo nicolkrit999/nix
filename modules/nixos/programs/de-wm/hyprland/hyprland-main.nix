@@ -271,6 +271,11 @@ delib.module {
             _args = [ "hyprland.start" execOnceFn ];
           };
 
+          # input.accel_profile has no touchpad sub-key: the laptop touchpad is put back on libinput's adaptive here
+          device = [
+            { name = "ven_06cb:00-06cb:d01a-touchpad"; accel_profile = "adaptive"; }
+          ];
+
           config = {
             general = {
               gaps_in = myconfig.constants.hyprland.gap;
@@ -315,6 +320,7 @@ delib.module {
               kb_layout = myconfig.constants.keyboardLayout;
               kb_variant = myconfig.constants.keyboardVariant;
               kb_options = myconfig.constants.keyboardOptions;
+              accel_profile = "flat";
               touchpad.natural_scroll = false;
               touchpad.clickfinger_behavior = lib.mkDefault cfg.touchpadClickfingerBehavior;
             };

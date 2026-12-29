@@ -51,9 +51,11 @@ let
   guestLabwcRc = pkgs.runCommand "guest-labwc-rc.xml" { } ''
     sed -e 's|<policy>automatic</policy>|<policy>center</policy>|' \
       -e 's|<desktops number="4" />|<desktops number="1" />|' \
+      -e 's|</labwc_config>|<libinput><device category="non-touch"><accelProfile>flat</accelProfile></device></libinput>\n</labwc_config>|' \
       ${pkgs.xfce4-session}/share/xfce4/labwc/labwc-rc.xml > $out
     grep -q '<policy>center</policy>' $out
     grep -q '<desktops number="1" />' $out
+    grep -q '<accelProfile>flat</accelProfile>' $out
   '';
 
   guestWelcomeScript = pkgs.writeShellScriptBin "guest-welcome" ''

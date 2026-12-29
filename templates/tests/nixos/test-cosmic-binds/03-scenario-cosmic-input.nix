@@ -77,9 +77,14 @@ in
       if x.repeat_delay == 300 && x.repeat_rate == 40 then ok else "FAIL: xkb is ${builtins.toJSON x}";
     "input: numlock is BootOn" =
       if (compOf plain).keyboard_config.numlock_state == en "BootOn" then ok else "FAIL: numlock not BootOn";
-    "input: nothing set emits neither input_touchpad nor input_default" =
-      let c = compOf plain; in
-      if !(has c "input_touchpad") && !(has c "input_default") then ok else "FAIL: input keys emitted by default";
+    "input: nothing set emits no input_touchpad and a flat-only input_default" =
+      let c = compOf plain; m = c.input_default; in
+      failIf (
+        lib.optional (has c "input_touchpad") "input_touchpad emitted by default"
+        ++ lib.optional (m.acceleration.value.profile != opt (en "Flat")) "profile"
+        ++ lib.optional (m.acceleration.value.speed != 0.0) "speed"
+        ++ lib.optional (scrollNatural m != opt null) "natural scroll not None"
+      );
     "input: touchpad values land in input_touchpad" =
       let c = (compOf touch).input_touchpad; in
       failIf (
@@ -90,8 +95,8 @@ in
         ++ lib.optional (c.acceleration.value.speed != 0.5) "speed"
         ++ lib.optional (c.state != en "Enabled") "state"
       );
-    "input: touchpad options do not create input_default" =
-      if !(has (compOf touch) "input_default") then ok else "FAIL: input_default emitted for touchpad-only twin";
+    "input: touchpad options do not change input_default" =
+      if (compOf touch).input_default == (compOf plain).input_default then ok else "FAIL: touchpad options leaked into input_default";
     "input: mouse values land in input_default, with no tap config" =
       let c = (compOf mouse).input_default; in
       failIf (

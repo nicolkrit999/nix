@@ -48,6 +48,15 @@ delib.module {
       [Migration]
       MigrateTo3rdParty=false
     '';
+
+    # KWin (Plasma and the KWin SDDM greeter): flat mouse. The Touchpad group is required, without it touchpads
+    # would inherit the Pointer group; 2 is libinput's adaptive profile
+    environment.etc."xdg/kcminputrc".text = ''
+      [Libinput][Defaults][Pointer]
+      PointerAccelerationProfile=1
+      [Libinput][Defaults][Touchpad]
+      PointerAccelerationProfile=2
+    '';
   };
 
   home.ifEnabled = {

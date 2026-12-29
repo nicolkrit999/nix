@@ -633,11 +633,11 @@ let
         (!(hasMsg "must not be declared" (failingSet noSecretAssert)) && failingSet noUnknownAssert == [ ] && failingSet noLocAssert == [ ]);
 
     "input: kbLayout and kbVariant are the first entry of the constants lists, kbOptions is empty even with keyboardOptions set, naturalScroll false" =
-      eq "input" (inputOf kbTwin) { kbLayout = "de"; kbVariant = "nodeadkeys"; kbOptions = ""; naturalScroll = false; };
+      eq "input" (inputOf kbTwin) { kbLayout = "de"; kbVariant = "nodeadkeys"; kbOptions = ""; naturalScroll = false; accelProfile = "flat"; };
     "input: an empty keyboardVariant gives an empty kbVariant" =
-      eq "input" (inputOf kbEmpty) { kbLayout = "us"; kbVariant = ""; kbOptions = ""; naturalScroll = false; };
+      eq "input" (inputOf kbEmpty) { kbLayout = "us"; kbVariant = ""; kbOptions = ""; naturalScroll = false; accelProfile = "flat"; };
     "input: a leaf override (kbLayout, naturalScroll) wins and the other keys stay" =
-      eq "input" (inputOf kbOverride) { kbLayout = "fr"; kbVariant = "nodeadkeys"; kbOptions = ""; naturalScroll = true; };
+      eq "input" (inputOf kbOverride) { kbLayout = "fr"; kbVariant = "nodeadkeys"; kbOptions = ""; naturalScroll = true; accelProfile = "flat"; };
     "mutant: taking the whole layout string instead of the first entry is detected" =
       yes "mutant kbLayout ${builtins.toJSON (inputOf wholeLayoutTwin).kbLayout}" ((inputOf wholeLayoutTwin).kbLayout == "de,us" && (inputOf kbTwin).kbLayout == "de");
 

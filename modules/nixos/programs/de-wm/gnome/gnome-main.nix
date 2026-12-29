@@ -242,6 +242,8 @@ delib.module {
           button-layout = "appmenu:minimize,maximize,close";
         };
 
+        "org/gnome/desktop/peripherals/mouse".accel-profile = "flat";
+
         "org/gnome/desktop/peripherals/touchpad" = lib.mkIf (cfg.touchpadClickfingerBehavior != null) {
           click-method = if cfg.touchpadClickfingerBehavior then "fingers" else "areas";
         };

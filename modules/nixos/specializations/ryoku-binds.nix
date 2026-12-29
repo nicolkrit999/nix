@@ -25,9 +25,14 @@ delib.module {
         home-manager.users.${user}.xdg.configFile = {
           "hypr/user.lua" = {
             force = true;
-            text = render.hyprland (
-              hyprlandBinds { inherit constants shell; } ++ programs.hyprland.extraBinds
-            );
+            text = render.hyprland
+              (
+                hyprlandBinds { inherit constants shell; } ++ programs.hyprland.extraBinds
+              )
+            # Ryoku's accelProfile also covers touchpads: keep the laptop one on libinput's adaptive
+            + ''
+              hl.device({ name = "ven_06cb:00-06cb:d01a-touchpad", accel_profile = "adaptive" })
+            '';
           };
           "niri/user.kdl" = {
             force = true;

@@ -176,8 +176,8 @@ Covers `cosmic-input.nix` and the flat nullable `programs.cosmic` options `keybo
 | real hosts | desktop evaluates xkb from constants, numlock BootOn, touchpad tap on / natural scroll off / disable-while-typing on, mouse natural scroll off; laptop declares the same options (cosmic off there) |
 | repeat twin | declared delay and rate are used |
 | numlock | `keyboard_config.numlock_state` is the `BootOn` enum |
-| nothing set | neither `input_touchpad` nor `input_default` exists |
-| touchpad twin | tap enabled, natural scroll, disable-while-typing, `Flat` profile, speed 0.5 in `input_touchpad`; no `input_default` |
+| nothing set | no `input_touchpad`; `input_default` carries only the default `Flat` profile (speed 0, natural scroll None) |
+| touchpad twin | tap enabled, natural scroll, disable-while-typing, `Flat` profile, speed 0.5 in `input_touchpad`; `input_default` unchanged from the plain twin |
 | mouse twin | natural scroll false, `Adaptive`, speed -0.25 in `input_default`, tap config None; no `input_touchpad` |
 | unset fields | stay None (libinput default) |
 | control: cosmic off | no compositor config |

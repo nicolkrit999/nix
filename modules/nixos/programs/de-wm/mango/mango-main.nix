@@ -216,6 +216,7 @@ delib.module {
           trackpad_middle_button_emulation = 0;
           swipe_min_threshold = 1;
 
+          mouse_accel_profile = 1; # libinput enum: flat
           mouse_natural_scrolling = 0;
           mouse_left_handed = 0;
           mouse_middle_button_emulation = 0;
