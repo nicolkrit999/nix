@@ -27,6 +27,10 @@ let
       myconfig.programs.niri.enable = lib.mkForce true;
       myconfig.programs.mango.enable = lib.mkForce true;
       myconfig.programs.driftwm.enable = lib.mkForce true;
+      myconfig.programs.waybar-hyprland.enable = lib.mkForce true;
+      myconfig.programs.waybar-niri.enable = lib.mkForce true;
+      myconfig.programs.waybar-mango.enable = lib.mkForce true;
+      myconfig.programs.waybar-driftwm.enable = lib.mkForce true;
       stylix.base16Scheme = lib.mkForce s.palette;
       stylix.polarity = lib.mkForce s.polarity;
       home-manager.users.krit.stylix.base16Scheme = lib.mkForce s.palette;

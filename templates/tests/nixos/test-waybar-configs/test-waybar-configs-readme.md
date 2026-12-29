@@ -24,7 +24,7 @@ Runs in the `nixos-b` CI group (`test.conf`). Local warm runs of 2026-12-27: abo
 
 ## How it works
 
-`01-scenario-waybar-configs.nix` evaluates four from-scratch fixture hosts (`template-host-minimal` plus modules; independent of what the real hosts enable): `fixture-full` (hyprland, niri, mango and driftwm on with two mango monitors, swaync, coffee, airplane, bluetooth, a hyprland `keyboardName`), `fixture-bare` (swaync, coffee, airplane and bluetooth forced off, empty `keyboardName`, another hostname), `fixture-no-mango` (mango off) and `fixture-mango-no-monitors` (`mango.monitors = []`, bluetooth off with swaync on, so the two gates are told apart). For each variant it reads the generated `xdg.configFile."waybar-<wm>/{config,style.css,control-center.json,control-center.css}"` from home-manager and exposes per-check results as strings (`"ok"` / `"FAIL: ..."`). Expected values come from independent sources (host options, the home-manager stylix palette, `airplane.sh`, the state names and color slots parsed out of `control-center.py`), not from the Nix module code.
+`01-scenario-waybar-configs.nix` evaluates from-scratch fixture hosts (`template-host-minimal` plus modules; independent of what the real hosts enable; the four variants below enable all four waybars explicitly, since the template host turns some off): `fixture-full` (hyprland, niri, mango and driftwm on with two mango monitors, swaync, coffee, airplane, bluetooth, a hyprland `keyboardName`), `fixture-bare` (swaync, coffee, airplane and bluetooth forced off, empty `keyboardName`, another hostname), `fixture-no-mango` (mango off) and `fixture-mango-no-monitors` (`mango.monitors = []`, bluetooth off with swaync on, so the two gates are told apart). A fifth, `fixture-kde-only`, enables KDE with all four window managers off and all four waybars on, to check the "bar enabled, window manager off" warnings. For each of the four variants it reads the generated `xdg.configFile."waybar-<wm>/{config,style.css,control-center.json,control-center.css}"` from home-manager and exposes per-check results as strings (`"ok"` / `"FAIL: ..."`). Expected values come from independent sources (host options, the home-manager stylix palette, `airplane.sh`, the state names and color slots parsed out of `control-center.py`), not from the Nix module code.
 
 `check-nixos-waybar-configs.sh` runs `nix eval --json --impure` for the results, the scenario controls, the raw config texts and the extracted shell snippets. It then parses each JSON file with `jq`, runs `bash -n` on every bar `exec` / `on-click*` and panel command, and runs the panel's keyboard and mic commands against stubbed `hyprctl` / `niri` / `mmsg` / `wpctl`. The package checks (`packages` attribute) evaluate twelve more hosts. The mango-less fixture asserts that no Mango waybar config is generated.
 
@@ -75,6 +75,17 @@ Runs in the `nixos-b` CI group (`test.conf`). Local warm runs of 2026-12-27: abo
 | style.css has 16 palette defines | 16 `@define-color base0X #rrggbb;` lines equal to the home-manager stylix palette |
 | style.css has rules beyond the defines | file is not just the defines |
 | ExecStart points at the generated config and css | `-c %h/.config/waybar-<wm>/config -s .../style.css` |
+
+### Warnings for a bar whose window manager is off
+| Check | Expected |
+|-------|----------|
+| only bars whose window manager is off warn (the four variants) | no `waybar-*` warning in home-manager `warnings` with the window manager on; only the `waybar-mango` one in the mango-less variant |
+| fixture has KDE only and all four waybars enabled | KDE on; hyprland, niri, mango, driftwm off; four `waybar-<wm>.enable` on |
+| exactly the four waybar warnings | `waybar-<wm> is enabled but <title> is not: ...`, one per bar and nothing else starting with `waybar-` |
+| all four reach the system warnings | the same four in `config.warnings`, behind the home-manager user prefix |
+| system toplevel still evaluates | `system.build.toplevel.drvPath` does not throw |
+| no waybar user service | no `waybar*` unit |
+| no waybar config file | no `waybar*` entry in `xdg.configFile` |
 
 ### Packages of each waybar enabled alone
 For each of hyprland, niri, mango and driftwm: only that compositor is on, once with bluetooth and once with swaync. Each host has a twin with that `waybar-<wm>.enable = false`; a package counts only if `home.packages` holds it more often than in the twin.

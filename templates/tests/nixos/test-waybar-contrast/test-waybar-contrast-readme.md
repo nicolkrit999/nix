@@ -31,7 +31,7 @@ white until they reach 3:1. A red result is a finding about the waybar styling. 
 ## How it works
 
 1. `01-scenario-waybar-contrast.nix` builds one from-scratch fixture host per scheme
-   (`template-host-minimal` plus hyprland, niri, mango and driftwm on; waybars default on) that overrides `stylix.base16Scheme` and `stylix.polarity` (system and home-manager
+   (`template-host-minimal` plus hyprland, niri, mango and driftwm and their waybars on) that overrides `stylix.base16Scheme` and `stylix.polarity` (system and home-manager
    side) with `mkForce` and an inline attrset (no IFD, no store reads). It emits the generated
    `style.css` and bar config text for each WM plus the palette.
 2. `contrast.py` does the CSS work in Python:

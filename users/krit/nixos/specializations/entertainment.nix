@@ -24,6 +24,10 @@ delib.module {
           gnome.enable = lib.mkForce false;
           cosmic.enable = lib.mkForce false;
           mango.enable = lib.mkForce false;
+          waybar-driftwm.enable = lib.mkForce false;
+          waybar-hyprland.enable = lib.mkForce false;
+          waybar-mango.enable = lib.mkForce false;
+          waybar-niri.enable = lib.mkForce false;
         };
       };
       services.xserver.desktopManager.xfce.enable = lib.mkForce false;

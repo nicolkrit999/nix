@@ -581,6 +581,9 @@ let
         let dir = "waybar-${name}";
         in
         {
+          warnings = lib.optional (!enable)
+            "waybar-${name} is enabled but ${title} is not: you may want to set programs.waybar-${name}.enable = false.";
+
           # Everything the bar and its panel run, so any one of the waybars works on its own.
           home.packages = [ pkgs.nerd-fonts.jetbrains-mono ] ++ lib.optionals enable (
             [

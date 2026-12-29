@@ -32,6 +32,11 @@ delib.host {
 
         homeStateVersion = "26.05";
       };
+
+      # Drop a line when you enable that compositor and want its bar.
+      programs.waybar-driftwm.enable = false;
+      programs.waybar-mango.enable = false;
+      programs.waybar-niri.enable = false;
     };
 
   # ---------------------------------------------------------------

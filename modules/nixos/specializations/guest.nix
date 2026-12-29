@@ -190,6 +190,10 @@ delib.module {
             nix-ld.enable = lib.mkForce false;
             noctalia.enable = lib.mkForce false;
             uxplay.enable = lib.mkForce false;
+            waybar-driftwm.enable = lib.mkForce false;
+            waybar-hyprland.enable = lib.mkForce false;
+            waybar-mango.enable = lib.mkForce false;
+            waybar-niri.enable = lib.mkForce false;
           };
           services = {
             coffee.enable = lib.mkForce false;

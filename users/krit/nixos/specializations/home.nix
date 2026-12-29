@@ -69,6 +69,8 @@ delib.module {
         programs = {
           driftwm.enable = lib.mkForce false;
           mango.enable = lib.mkForce false;
+          waybar-driftwm.enable = lib.mkForce false;
+          waybar-mango.enable = lib.mkForce false;
           hyprland = {
             monitors = lib.mkForce [
               { output = "eDP-1"; mode = "3200x2000@120"; position = "4000x560"; scale = 1.6; }

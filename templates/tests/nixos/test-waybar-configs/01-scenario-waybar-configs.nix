@@ -7,7 +7,14 @@ let
   hmOf = c: c.home-manager.users.${c.myconfig.constants.user};
   mk = lib.mkForce;
 
+  barsOn = {
+    myconfig.programs.waybar-hyprland.enable = mk true;
+    myconfig.programs.waybar-niri.enable = mk true;
+    myconfig.programs.waybar-mango.enable = mk true;
+    myconfig.programs.waybar-driftwm.enable = mk true;
+  };
   wmsOn = {
+    imports = [ barsOn ];
     myconfig.programs.hyprland.enable = mk true;
     myconfig.programs.niri.enable = mk true;
     myconfig.programs.mango.enable = mk true;
@@ -44,6 +51,17 @@ let
   bare = fx.mkNixos [ wmsOn widgetsOff options { myconfig.programs.waybar-hyprland.keyboardName = lib.mkOverride 10 ""; myconfig.constants.hostname = lib.mkOverride 10 "another-host"; } ];
   noMango = fx.mkNixos [ wmsOn options { myconfig.programs.mango.enable = lib.mkOverride 10 false; } ];
   noMonitors = fx.mkNixos [ wmsOn widgetsOn options { myconfig.programs.mango.monitors = lib.mkOverride 10 [ ]; myconfig.bluetooth.enable = lib.mkOverride 10 false; } ];
+
+  kdeOnly = fx.mkNixos [
+    barsOn
+    {
+      myconfig.programs.kde.enable = mk true;
+      myconfig.programs.hyprland.enable = mk false;
+      myconfig.programs.niri.enable = mk false;
+      myconfig.programs.mango.enable = mk false;
+      myconfig.programs.driftwm.enable = mk false;
+    }
+  ];
 
   variants = {
     fixture-full = full.config;
@@ -305,15 +323,45 @@ let
       "drift: control-center.css identical across hyprland/niri/mango/driftwm" = drift (wm: _: textOf c (ccCssKey wm));
     };
 
+  offWarning = wm: title: "waybar-${wm} is enabled but ${title} is not: you may want to set programs.waybar-${wm}.enable = false.";
+  barWarnings = c: sorted (lib.filter (lib.hasPrefix "waybar-") (hmOf c).warnings);
+  warningChecks = c:
+    let want = lib.optional (!c.myconfig.programs.mango.enable) (offWarning "mango" "Mango");
+    in {
+      "warnings: only bars whose window manager is off warn" = chk (barWarnings c == want) "got ${builtins.toJSON (barWarnings c)}, want ${builtins.toJSON want}";
+    };
+
+  kdeOnlyChecks =
+    let
+      c = kdeOnly.config;
+      want = sorted [
+        (offWarning "hyprland" "Hyprland")
+        (offWarning "niri" "Niri")
+        (offWarning "mango" "Mango")
+        (offWarning "driftwm" "driftwm")
+      ];
+      system = lib.filter (has "waybar-") c.warnings;
+      services = lib.filter (lib.hasPrefix "waybar") (builtins.attrNames (hmOf c).systemd.user.services);
+      files = lib.filter (lib.hasPrefix "waybar") (builtins.attrNames (hmOf c).xdg.configFile);
+    in
+    {
+      "fixture has KDE only and all four waybars enabled" = chk (c.myconfig.programs.kde.enable && lib.all (wm: !c.myconfig.programs.${wm}.enable && c.myconfig.programs."waybar-${wm}".enable) wms) "fixture not as described";
+      "exactly the four waybar warnings" = chk (barWarnings c == want) "got ${builtins.toJSON (barWarnings c)}";
+      "all four reach the system warnings" = chk (lib.length system == 4 && lib.all (w: lib.any (lib.hasSuffix w) system) want) "got ${builtins.toJSON system}";
+      "system toplevel still evaluates" = chk (builtins.tryEval (builtins.seq c.system.build.toplevel.drvPath true)).success "toplevel throws";
+      "no waybar user service" = chk (services == [ ]) "services: ${toString services}";
+      "no waybar config file" = chk (files == [ ]) "files: ${toString files}";
+    };
+
   perVariant = _name: c:
     let
       hasMango = c.myconfig.programs.mango.enable;
       mangoMons = c.myconfig.programs.mango.monitors;
     in
-    hyprlandChecks c // niriChecks c // driftwmChecks c
+    hyprlandChecks c // niriChecks c // driftwmChecks c // warningChecks c
     // (if hasMango then mangoChecks c mangoMons // driftChecks c else { "mango: waybar absent when mango disabled" = chk (textOf c (cfgKey "mango") == null) "mango waybar config generated without mango"; });
 
-  results = lib.mapAttrs perVariant variants;
+  results = lib.mapAttrs perVariant variants // { fixture-kde-only = kdeOnlyChecks; };
 
   alwaysPkgs = [ "btop" "networkmanager" "networkmanagerapplet" "pavucontrol" "wireplumber" "xdg-utils" ];
   bluetoothPkgs = [ "blueman" "bluez" ];

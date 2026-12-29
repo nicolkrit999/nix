@@ -108,6 +108,10 @@ delib.module {
           mango.enable = lib.mkForce false;
           niri.enable = lib.mkForce false;
           noctalia.enable = lib.mkForce false;
+          waybar-driftwm.enable = lib.mkForce false;
+          waybar-hyprland.enable = lib.mkForce false;
+          waybar-mango.enable = lib.mkForce false;
+          waybar-niri.enable = lib.mkForce false;
 
           # Disable attack surface programs
           agent-reach.enable = lib.mkForce false;
