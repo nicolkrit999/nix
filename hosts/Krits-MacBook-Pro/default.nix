@@ -158,7 +158,11 @@ delib.host {
           ranger.enable = false;
           shell-aliases.enable = true;
           claude-code-personal.enable = true;
-          claude-code-wrappers.enable = true;
+          claude-code-wrappers = {
+            enable = true;
+            # CI-only host: python313 packages have no aarch64-darwin cache, so torch, onnxruntime and gdal would compile
+            pythonEnv = false;
+          };
           alacritty.enable = false;
 
           kitty.enable = true;

@@ -267,13 +267,13 @@ let
     '';
   };
 
-  mkSharedPackages = workspaces: [
+  mkSharedPackages = cfg: [
     agentFloor
     caiOpenrouterScript
-    (mkCaiScript workspaces)
+    (mkCaiScript cfg.connectorWorkspaces)
     caiSubScript
     ccaiScript
-    pythonWithPackages
+  ] ++ lib.optional cfg.pythonEnv pythonWithPackages ++ [
     officeNodeUpdate
   ] ++ commonCliTools;
 in
@@ -283,6 +283,7 @@ delib.module {
   options = delib.moduleOptions {
     enable = delib.boolOption false;
     openrouterAliases = delib.boolOption (moduleSystem != "home");
+    pythonEnv = delib.description (delib.boolOption true) "Install the Python environment used by the Claude office, PDF and research skills.";
     connectorWorkspaces = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = lib.optional pkgs.stdenv.hostPlatform.isDarwin "school-workspace";
@@ -328,7 +329,7 @@ delib.module {
   };
 
   nixos.ifEnabled = { cfg, ... }: {
-    environment.systemPackages = mkSharedPackages cfg.connectorWorkspaces ++ [
+    environment.systemPackages = mkSharedPackages cfg ++ [
       pkgs.libreoffice
     ];
     # Metric-compatible Office fonts so soffice renders Calibri/Cambria/Arial docs correctly.
@@ -336,7 +337,7 @@ delib.module {
   };
 
   darwin.ifEnabled = { cfg, ... }: {
-    environment.systemPackages = mkSharedPackages cfg.connectorWorkspaces;
+    environment.systemPackages = mkSharedPackages cfg;
     # Note: libreoffice not available on aarch64-darwin - install via Homebrew Cask if needed
   };
 }
