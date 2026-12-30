@@ -504,13 +504,13 @@ delib.module {
 
         myconfig.home.hiddenHomes = lib.mkForce (lib.unique (lib.filter (n: n != schoolUserName) (outerHiddenHomes ++ [ baseUserName ])));
 
-        # TEMPORARY: pandoc-crossref 0.3.21 is jailbroken onto pandoc 3.11 and its golden
+        # TEMPORARY: pandoc-crossref 0.3.21 is marked broken, jailbroken onto pandoc 3.11 and its golden
         # test-integrative suite fails on writer output; remove when nixpkgs ships a pandoc-crossref matching its pandoc.
         nixpkgs.overlays = [
           (_: prev: {
             haskellPackages = prev.haskellPackages.override (old: {
               overrides = lib.composeExtensions (old.overrides or (_: _: { })) (_: hprev: {
-                pandoc-crossref = prev.haskell.lib.compose.dontCheck hprev.pandoc-crossref;
+                pandoc-crossref = prev.haskell.lib.compose.markUnbroken (prev.haskell.lib.compose.dontCheck hprev.pandoc-crossref);
               });
             });
           })

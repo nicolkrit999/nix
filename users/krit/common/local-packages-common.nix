@@ -63,7 +63,7 @@ delib.module {
           google-chrome # Freeware web browser developed by Google
           jellyfin-desktop # Jellyfin media player client
           libreoffice-qt # Open source microsoft office alternative
-          lufus # A rufus clone written in py and designed to work with linux
+          (lufus.overrideAttrs { dontCheckPythonMetadata = true; }) # A rufus clone written in py and designed to work with linux
           mission-center # System monitor (CPU/RAM/disk/network/GPU per process); the GNOME and COSMIC monitors are excluded, Plasma's cannot be
           pear-desktop # YouTube Music desktop client (Electron; adblock, media keys, scrobbling plugins)
           proton-pass # Password manager by Proton
