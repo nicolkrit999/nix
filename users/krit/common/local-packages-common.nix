@@ -68,6 +68,7 @@ delib.module {
           pear-desktop # YouTube Music desktop client (Electron; adblock, media keys, scrobbling plugins)
           proton-pass # Password manager by Proton
           proton-pass-cli # Command-line interface for managing your Proton Pass vaults, items, and secrets
+          qdirstat # Disk usage analyzer: folders sorted by size, with a treemap
           saber # Cross-platform open-source app built for handwriting
           shortwave # Find and listen to internet radio stations
           tor-browser # Privacy-focused web browser

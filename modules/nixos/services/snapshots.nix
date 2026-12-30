@@ -68,6 +68,7 @@ delib.module {
 
       environment.systemPackages = with pkgs; [
         btrfs-assistant
+        btdu # Which files and snapshots use the space on btrfs (needs root)
       ];
 
       system.activationScripts.createSnapperDirs = {
