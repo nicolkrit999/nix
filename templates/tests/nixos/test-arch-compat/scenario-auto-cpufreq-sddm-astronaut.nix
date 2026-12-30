@@ -66,6 +66,7 @@ let
     (src + "/modules/nixos/programs/waybar/niri/waybar-niri.nix")
     (src + "/modules/nixos/programs/waybar/mango/waybar-mango.nix")
     (src + "/modules/nixos/programs/waybar/driftwm/waybar-driftwm.nix")
+    (src + "/modules/nixos/programs/waybar/waybar-performance.nix")
 
     # Common programs
     (src + "/modules/common/programs/shells/bash.nix")
