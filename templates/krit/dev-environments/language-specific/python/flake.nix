@@ -108,10 +108,11 @@
                 check_done
               '';
 
-              packages = with python.pkgs; [
+              # Temporary workaround: pip for Python 3.12/3.15 is broken on nixpkgs 0a961f2b.
+              # Remove the version filter (list pip normally) once nixpkgs fixes it.
+              packages = pkgs.lib.optional (!(builtins.elem versionRaw [ "312" "315" ])) python.pkgs.pip ++ (with python.pkgs; [
                 python # The Python interpreter itself
                 # 1. PYTHON PACKAGES & HOOKS
-                pip # Package installer for Python
                 matplotlib # Plotting library
                 pytest # Test framework
                 setuptools # Library for packaging Python projects
@@ -122,7 +123,7 @@
                 pkgs.pyright # Static type checker (Written in TS, top-level pkg)
                 pkgs.ruff # Linter, formatter and import sorter in one
                 #pkgs.jetbrains.pycharm-oss
-              ];
+              ]);
             };
         in
         {

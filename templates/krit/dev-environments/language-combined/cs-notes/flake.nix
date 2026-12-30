@@ -40,7 +40,9 @@
               tectonic
 
               pandoc # md <-> pdf/typst/docx conversion
-              haskellPackages.pandoc-crossref # figure/equation/section cross-refs for pandoc
+              # Temporary workaround: nixpkgs 0a961f2b marks pandoc-crossref broken (tests fail).
+              # Remove the wrappers once nixpkgs fixes the package.
+              (haskell.lib.compose.markUnbroken (haskell.lib.compose.dontCheck haskellPackages.pandoc-crossref)) # figure/equation/section cross-refs for pandoc
 
               # ============================================================
               # Diagrams & plots (discrete math, automata, trees, CS arch)

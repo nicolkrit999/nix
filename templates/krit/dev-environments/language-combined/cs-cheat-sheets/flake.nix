@@ -47,7 +47,9 @@
               tectonic
 
               pandoc # md <-> pdf/typst conversion
-              haskellPackages.pandoc-crossref # cross-refs for pandoc
+              # Temporary workaround: nixpkgs 0a961f2b marks pandoc-crossref broken (tests fail).
+              # Remove the wrappers once nixpkgs fixes the package.
+              (haskell.lib.compose.markUnbroken (haskell.lib.compose.dontCheck haskellPackages.pandoc-crossref)) # cross-refs for pandoc
 
               # ============================================================
               # PDF measurement — THE core of page-cap fitting
