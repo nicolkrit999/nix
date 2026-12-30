@@ -1,1 +1,2 @@
 - [Darwin tests on Linux](reference_darwin_tests_run_on_linux.md) - darwin-* tests are not skipped here; eval-only pass, not a darwin build
+- [Desktop verify dir shared](reference_desktop_nix_verify_dir_shared.md) - ~/.cache/nix-verify on desktop can be overwritten by another session; use unique dirs
