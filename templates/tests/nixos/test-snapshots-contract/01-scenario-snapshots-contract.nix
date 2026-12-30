@@ -34,11 +34,12 @@ let
   verdict = bad: if bad == [ ] then ok else "FAIL: " + lib.concatStringsSep "; " bad;
   line = label: bad: "${label}\t${verdict bad}\n";
 
-  checksFor = tag: c: expectKeys: expectSubvol: expectSnapDir:
+  checksFor = tag: c: rootKey: expectSubvol: expectSnapDir:
     let
       cfgs = c.config.services.snapper.configs;
       keys = lib.sort (a: b: a < b) (lib.attrNames cfgs);
-      rootKey = lib.head (lib.filter (k: k != "home") (lib.attrNames cfgs) ++ [ "<none>" ]);
+      expectKeys = lib.sort (a: b: a < b) ([ "home" rootKey ]
+        ++ lib.optionals c.config.myconfig.krit.services.data-disk.enable [ "files" "games" "heroic-prefixes" ]);
       user = c.config.myconfig.constants.user;
       limits = [ "HOURLY" "DAILY" "WEEKLY" "MONTHLY" "YEARLY" ];
       badLimits = lib.concatMap
@@ -76,9 +77,9 @@ let
 in
 {
   report =
-    checksFor "base" sys [ "home" "persist" ] "/persist" "/persist/.snapshots"
+    checksFor "base" sys "persist" "/persist" "/persist/.snapshots"
     + line "base: btrfs assertion passes" (map (a: a.message) (snapperFailing sys))
-    + checksFor "impermanence-off" variant [ "home" "root" ] "/" "/.snapshots"
+    + checksFor "impermanence-off" variant "root" "/" "/.snapshots"
     + line "control: btrfs assertion fires when /home is declared ext4" (lib.optional (lib.length (snapperFailing nonBtrfs) != 1) "expected exactly one failing services.snapshots assertion, got ${toString (lib.length (snapperFailing nonBtrfs))}");
 
   scripts = builtins.toJSON (lib.genAttrs (lib.filter (n: n != "_snap-create") scriptNames) (n: textOrEmpty sys n));

@@ -24,6 +24,8 @@ bash check-nixos-snapshots-contract.sh
 
 `01-scenario-snapshots-contract.nix` reads the real `nixosConfigurations.<HOST>` (`HOST` env var) and runs the same checks twice: on the base config (impermanence on, as on both hosts) and on an `extendModules` variant with `myconfig.services.impermanence.enable = mkForce false`. The variant is the control: with the root config named `root` the script-literal check must pass, proving the check can only fail on a real name mismatch. `report` is one `label<TAB>result` line per check (`ok` or `FAIL: <detail>`).
 
+The root-side config is selected by its expected name (`persist` or `root`). The properties of the data-disk configs themselves are covered by `test-data-disk`.
+
 Script text is read from the `text` attribute of the HM `home.packages` derivations (no build). Literals `snapper -c <lit>`, `CFG="<lit>"` and `_snap-create <lit>` are extracted by regex and compared with the keys of `services.snapper.configs`. The `scripts` attribute exports the script texts as JSON; the shell writes them out and runs `bash -n` on each.
 
 ## Checks
@@ -32,7 +34,7 @@ Per host, for both the base config and the impermanence-off variant:
 
 | Check | Expected |
 |-------|----------|
-| config keys | base: `home` and `persist`; variant: `home` and `root` |
+| config keys | exactly `home` and `persist` (base) or `home` and `root` (variant), plus `files`, `games` and `heroic-prefixes` only where `myconfig.krit.services.data-disk.enable` is true |
 | root-side SUBVOLUME | base: `/persist`; variant: `/` |
 | ALLOW_USERS | `[ myconfig.constants.user ]` on `home` only; the root-side (`persist`/`root`) config has the default empty `ALLOW_USERS` |
 | activation script | named `createSnapperDirs`; `createSnapperHome` no longer defined |
