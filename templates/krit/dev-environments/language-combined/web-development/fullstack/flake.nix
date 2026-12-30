@@ -2,7 +2,7 @@
   description = "Mega-Flake: Fullstack Environment (Node, Python, Java, Go, PHP, Ruby, C#, SQL)";
 
   inputs = {
-    # Using Unstable to ensure access to latest JDK 25 and frameworks
+    # nixos-unstable, for recent JDKs and frameworks
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
   };
 
@@ -34,7 +34,7 @@
 
             packages = with pkgs; [
 
-              nodejs_latest # Includes 'node' and 'npm'
+              nodejs # Includes 'node' and 'npm'
               corepack # Includes 'pnpm' and 'yarn'
               typescript
               prettier # JS/TS/CSS/HTML/JSON formatter
@@ -42,9 +42,9 @@
               typescript-language-server # TypeScript/JavaScript language server
 
               # ---------------------------------------------------------
-              # 🐍 Python 3.13 (with Django)
+              # 🐍 Python 3.14 (with Django)
               # ---------------------------------------------------------
-              (python313.withPackages (ps: [
+              (python314.withPackages (ps: [
                 ps.pip
                 ps.django # Django Framework included directly
                 ps.black # Formatter
@@ -52,13 +52,13 @@
               ruff # Python linter / language server
 
               # ---------------------------------------------------------
-              # ☕ Java 25 / Kotlin / Spring Boot
+              # ☕ JDK 25 (LTS) / Kotlin / Spring Boot
               # ---------------------------------------------------------
-              jdk25 # Java 25
+              jdk25 # JDK 25 (LTS)
               kotlin
               spring-boot-cli # Spring Boot CLI
               maven # Build tool
-              gradle # Build tool
+              gradle_9 # Build tool (Gradle 8 cannot compile Kotlin DSL scripts on JDK 25)
 
               # ---------------------------------------------------------
               # 🐘 PHP

@@ -1,6 +1,6 @@
 # Pin inventory (authoritative)
 
-Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unless the file already uses another form for a non-version asset. Batch ids: A..N.
+Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unless the file already uses another form for a non-version asset. Batch ids: A..O (O only when the user asks for dev environments).
 
 ## INCLUDED (routine, bump to latest)
 
@@ -59,6 +59,44 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 
 ### REPORT-ONLY
 - `flake.nix` lanzaboote input tag (currently v1.2.0): say if a newer tag exists, never edit (Secure Boot live on both hosts).
+
+## O - dev environments (only when the user asks)
+
+Root: `templates/krit/dev-environments/`. Not part of a plain "bump pins". Test:
+`common-dev-env-templates` (`templates/tests/common/test-dev-env-templates/`): lists
+every template, its expected packages and nixpkgs URL, the python shell versions,
+the go minor and the java JDK; its readme repeats them.
+All templates have one `default` shell unless noted, and take nixpkgs from
+`https://flakehub.com/f/NixOS/nixpkgs/0.1` unless noted. "Unversioned" means the
+version comes from nixpkgs through the lock (or the registry rev, without a lock):
+nothing to edit.
+
+| Template | Version selectors | Tracked lock | Coupled spots and notes |
+|---|---|---|---|
+| `language-specific/python` | shells `default` = `"315"`, `py314`, `py313`, `py312` | yes | test pairs, expected packages and pip check; pip filter for 312/315 (workaround, memory `project_devenv_python_pip_filter_workaround`) |
+| `language-specific/java` | `javaVersion = 27` (drives `jdk`, maven, `gradle_9`, lombok) | yes | test `jdk27.home`; `gradle_9` must support running on that JDK; `nodejs`, IDEA unversioned |
+| `language-specific/go` | `goVersion = 27` (`go_1_<n>`) | no | test expects `1.27.*` |
+| `language-specific/jupyter` | `python314`, `python314Packages` | yes | `pyproject.toml` `python = "^3.14"` |
+| `language-specific/c-cpp` | none (`clion`, compilers unversioned) | yes | conan `pythonRelaxDeps` (workaround, memory `project_devenv_conan_dateutil_relax_workaround`) |
+| `language-specific/haskell` | none | no | - |
+| `language-specific/latex` | none (`texliveFull`) | yes | - |
+| `language-specific/nix` | none | yes | `nix-tests` input follows nixpkgs (tested) |
+| `language-specific/node` | none (`nodejs` = nixpkgs default, not `nodejs_latest`) | yes | - |
+| `language-specific/php` | none | no | - |
+| `language-specific/r` | none | no | - |
+| `language-specific/rust` | fenix `stable` toolchain (`flakehub` fenix `0.1`) | yes | fenix follows nixpkgs (tested); `cargo-watch` unversioned |
+| `language-specific/shell` | none | yes | - |
+| `language-specific/swift` | none | no | - |
+| `language-specific/typst` | none | yes | typstwriter `pythonRelaxBuildSystem` (workaround, memory `project_devenv_typstwriter_flit_relax_workaround`) |
+| `language-combined/cs-notes` | `python314` | yes | pandoc-crossref workaround (memory `project_devenv_pandoc_crossref_broken_workaround`) |
+| `language-combined/cs-cheat-sheets` | `python314` | yes | same workaround |
+| `language-combined/sql` | `python314` | yes | python env must stay first in `packages` (tested); databases unversioned |
+| `language-combined/web-development/fullstack` | `jdk25` labelled "JDK 25 (LTS)", `gradle_9`, `python314`, `mysql84` | yes | `gradle_9` must support running on that JDK (plain `gradle` is 8.x, whose Kotlin DSL fails on JDK 25): verify with a small `build.gradle.kts` build; nixpkgs from `github:nixos/nixpkgs/nixos-unstable` (tested); comment headers carry the versions; `nodejs` unversioned |
+
+`web-development/backend` and `frontend` are empty placeholders (`.gitkeep`).
+The `python3xx` sets in jupyter and language-combined move to a newer minor only if
+the whole shell evaluates and its python packages are in cache.nixos.org for
+`x86_64-linux`.
 
 ## EXCLUDED (never touch here)
 

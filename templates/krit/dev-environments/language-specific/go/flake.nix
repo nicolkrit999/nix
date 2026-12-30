@@ -7,7 +7,7 @@
     { ... }@inputs:
 
     let
-      goVersion = 26; # Change this to update the whole stack
+      goVersion = 27; # Change this to update the whole stack
 
       supportedSystems = [
         "x86_64-linux"
@@ -42,7 +42,7 @@
               # https://github.com/golang/tools/tree/master/gopls
               gopls
 
-              # goimports, godoc, etc.
+              # goimports, etc.
               gotools
 
               # https://github.com/golangci/golangci-lint

@@ -36,8 +36,8 @@
               typstyle # Typst formatter
               tinymist # Typst language server
 
-              # Tectonic ships full LaTeX and fetches ONLY the packages each
-              # document uses (cached) — so ALL the cheat-sheet layout packages
+              # Tectonic fetches only the LaTeX packages each document uses
+              # (cached) — so ALL the cheat-sheet layout packages
               # come down automatically on first use, no multi-GB texlive scheme:
               #   multicol/paracol (columns) · geometry (tiny margins) ·
               #   tabularx/booktabs/array/makecell (dense tables) ·
@@ -46,7 +46,7 @@
               #   highlights) · enumitem (compact lists) · microtype (tighter fill).
               tectonic
 
-              pandoc # md <-> pdf/typst conversion
+              pandoc # md/typst conversion, PDF output only (cannot read PDF)
               # Temporary workaround: nixpkgs 0a961f2b marks pandoc-crossref broken (tests fail).
               # Remove the wrappers once nixpkgs fixes the package.
               (haskell.lib.compose.markUnbroken (haskell.lib.compose.dontCheck haskellPackages.pandoc-crossref)) # cross-refs for pandoc
@@ -82,7 +82,7 @@
               # drives LaTeX `minted` syntax-highlighted code listings (common
               # on programming cheat sheets).
               # ============================================================
-              (python313.withPackages (ps: [
+              (python314.withPackages (ps: [
                 ps.numpy
                 ps.scipy
                 ps.sympy # symbolic math (linear algebra, calculus)

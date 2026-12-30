@@ -19,8 +19,7 @@
           f {
             pkgs = import inputs.nixpkgs {
               inherit system;
-              config.allowUnfree = true; # jetbrains.clion
-              config.permittedInsecurePackages = [ "clion-2026.2.4.1" ];
+              config.allowUnfree = true; # clion
             };
           }
         );
@@ -42,11 +41,14 @@
                     clang-tools
                     cmake
                     codespell
-                    conan
+                    # Temporary workaround: conan 2.32.0 declares python-dateutil<3, nixpkgs has 4.0.0
+                    (conan.overridePythonAttrs (old: {
+                      pythonRelaxDeps = old.pythonRelaxDeps ++ [ "python-dateutil" ];
+                    }))
                     cppcheck
                     doxygen
                     gtest
-                    jetbrains.clion # C/C++ IDE
+                    clion # C/C++ IDE
                     lcov
                     ninja
                     vcpkg

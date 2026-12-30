@@ -71,7 +71,7 @@ declare -A EXPECT_PKGS=(
   [language-specific/nix]="nixd nixfmt statix nix-tests deadnix"
   [language-specific/node]="eslint nodejs pnpm prettier typescript typescript-language-server"
   [language-specific/php]="php-with-extensions composer phpactor phpstan"
-  [language-specific/python]="python3 pip numpy venv-shell-hook pyright ruff pytest"
+  [language-specific/python]="python3 numpy venv-shell-hook pyright ruff pytest"
   [language-specific/r]="R pandoc-cli texlive"
   [language-specific/rust]="rust-mixed openssl pkg-config-wrapper cargo-deny cargo-nextest cargo-watch rust-analyzer"
   [language-specific/shell]="ShellCheck shfmt bash-language-server bats"
@@ -212,12 +212,17 @@ record "lint flags an indented heredoc terminator" "$detail"
 echo -e "\n${BOLD}python${NC}"
 pj="$(json_of language-specific/python)"
 if [[ -f "$pj" ]]; then
-  for pair in default:3.14 py-stable:3.13 py-lts:3.12 py-alpha:3.15; do
+  for pair in default:3.15 py314:3.14 py313:3.13 py312:3.12; do
     shell="${pair%%:*}" want="${pair##*:}"
     got="$(jq -r --arg sh "$shell" '.["x86_64-linux"][$sh].postShellHook.v // "" | capture("rebuild for version (?<v>[^\\s]+)").v // ""' "$pj")"
     detail=""
     [[ "$got" == "$want"* && -n "$got" ]] || detail="version in hook is '$got', expected prefix $want"
     record "devShells.$shell targets python $want" "$detail"
+  done
+  for shell in py314 py313; do
+    detail=""
+    jq -e --arg sh "$shell" '.["x86_64-linux"][$sh].pkgs.v | index("pip")' "$pj" > /dev/null || detail="pip missing"
+    record "devShells.$shell ships pip" "$detail"
   done
   detail="$(jq -r '.["x86_64-linux"] | keys | map(select(test("311"))) | join(",")' "$pj")"
   record "no py311 shell" "${detail:+unexpected shell: $detail}"
@@ -264,8 +269,8 @@ if [[ -f "$gj" ]]; then
   for sys in "${SUPPORTED[@]}"; do
     got="$(jq -r --arg s "$sys" '.[$s].default.goVersion.v | join(",")' "$gj")"
     detail=""
-    [[ "$got" == 1.26.* ]] || detail="go version is '$got', expected 1.26.*"
-    record "go on $sys is 1.26" "$detail"
+    [[ "$got" == 1.27.* ]] || detail="go version is '$got', expected 1.27.*"
+    record "go on $sys is 1.27" "$detail"
   done
 else
   record "go template" "template eval error"
@@ -275,11 +280,11 @@ echo -e "\n${BOLD}java${NC}"
 jj="$(json_of language-specific/java)"
 if [[ -f "$jj" ]]; then
   for sys in x86_64-linux aarch64-darwin; do
-    want="$(nix eval --raw --no-write-lock-file "$NIXPKGS#legacyPackages.$sys.jdk25.home" 2>/dev/null)"
+    want="$(nix eval --raw --no-write-lock-file "$NIXPKGS#legacyPackages.$sys.jdk27.home" 2>/dev/null)"
     got="$(jq -r --arg s "$sys" '.[$s].default.javaHome.v' "$jj")"
     detail=""
-    [[ -n "$want" && "$got" == "$want" ]] || detail="JAVA_HOME '$got' != jdk25.home '$want'"
-    record "JAVA_HOME == jdk25.home on $sys" "$detail"
+    [[ -n "$want" && "$got" == "$want" ]] || detail="JAVA_HOME '$got' != jdk27.home '$want'"
+    record "JAVA_HOME == jdk27.home on $sys" "$detail"
     opts="$(jq -r --arg s "$sys" '.[$s].default.javaToolOptions.v' "$jj")"
     lombok="$(jq -r --arg s "$sys" '.[$s].default.lombokOut.v[0] // ""' "$jj")"
     detail=""

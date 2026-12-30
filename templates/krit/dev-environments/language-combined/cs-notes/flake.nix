@@ -32,14 +32,14 @@
               # ============================================================
               typst # Typst compiler (lightweight; default for math/CS notes)
               typstyle # Typst formatter
-              tinymist # Typst linter
+              tinymist # Typst language server
 
-              # Tectonic ships full LaTeX but fetches ONLY the packages each
-              # document uses (cached), so there is no multi-GB texlive scheme.
+              # Tectonic fetches only the LaTeX packages each document uses
+              # (cached), so there is no multi-GB texlive scheme.
               # Also usable as a pandoc PDF engine (--pdf-engine=tectonic).
               tectonic
 
-              pandoc # md <-> pdf/typst/docx conversion
+              pandoc # md/typst/docx conversion, PDF output only (cannot read PDF)
               # Temporary workaround: nixpkgs 0a961f2b marks pandoc-crossref broken (tests fail).
               # Remove the wrappers once nixpkgs fixes the package.
               (haskell.lib.compose.markUnbroken (haskell.lib.compose.dontCheck haskellPackages.pandoc-crossref)) # figure/equation/section cross-refs for pandoc
@@ -77,7 +77,7 @@
               # theory, probability & statistics. `pygments` drives LaTeX
               # `minted` syntax-highlighted code listings.
               # ============================================================
-              (python313.withPackages (ps: [
+              (python314.withPackages (ps: [
                 ps.numpy
                 ps.scipy
                 ps.sympy # symbolic math (linear algebra, calculus)

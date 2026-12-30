@@ -1,5 +1,5 @@
 {
-  description = "A Nix-flake-based Jupyter development environment";
+  description = "A Nix-flake-based Jupyter kernel environment for nvjup";
 
   inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
 
@@ -102,10 +102,10 @@
                 librsvg # rsvg-convert for nvjup
                 nbstripout
                 poetry
-                python313
+                python314
                 ruff
               ]
-              ++ (with python313Packages; [
+              ++ (with python314Packages; [
                 ipykernel
                 pip
                 venvShellHook

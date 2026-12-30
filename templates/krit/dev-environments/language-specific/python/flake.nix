@@ -25,7 +25,7 @@
       devShells = forEachSupportedSystem (
         { pkgs }:
         let
-          # 1. We define a reusable function that takes a version string (e.g., "311")
+          # 1. We define a reusable function that takes a version string (e.g., "314")
           mkPythonShell =
             versionRaw:
             let
@@ -108,7 +108,7 @@
                 check_done
               '';
 
-              # Temporary workaround: pip for Python 3.12/3.15 is broken on nixpkgs 0a961f2b.
+              # Temporary workaround: pip for Python 3.12/3.15 does not evaluate on nixpkgs 0a961f2b.
               # Remove the version filter (list pip normally) once nixpkgs fixes it.
               packages = pkgs.lib.optional (!(builtins.elem versionRaw [ "312" "315" ])) python.pkgs.pip ++ (with python.pkgs; [
                 python # The Python interpreter itself
@@ -127,18 +127,10 @@
             };
         in
         {
-          # Option 1: latest stable release
-          default = mkPythonShell "314";
-
-          # Option 2: previous stable
-          py-stable = mkPythonShell "313";
-
-          # Option 3: python 3.12 (LTS)
-          py-lts = mkPythonShell "312";
-
-          # Option 4: pre-release (3.15 alpha). Opt-in only: nixpkgs' build tooling
-          # (flit-core/build) currently fails to build on it (argparse HelpFormatter 'color' kwarg).
-          py-alpha = mkPythonShell "315";
+          default = mkPythonShell "315";
+          py314 = mkPythonShell "314";
+          py313 = mkPythonShell "313";
+          py312 = mkPythonShell "312";
         }
 
       );

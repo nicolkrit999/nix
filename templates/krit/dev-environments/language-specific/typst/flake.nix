@@ -31,7 +31,10 @@
             packages = with pkgs; [
               typst
               typstyle
-              typstwriter
+              # Temporary workaround: typstwriter 0.3 declares flit_core<4, nixpkgs has 4.2.0
+              (typstwriter.overridePythonAttrs {
+                pythonRelaxBuildSystem = [ "flit_core" ];
+              })
               tinymist
               prettypst
               utpm

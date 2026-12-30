@@ -34,7 +34,7 @@
           # wins. litecli/pgcli/sqlite-web/sqlite-utils each drag in nixpkgs' bare
           # python3, so this env MUST stay first in `packages` or plain `python3`
           # silently resolves to an interpreter without pandas & friends.
-          pythonEnv = pkgs.python313.withPackages (ps: [
+          pythonEnv = pkgs.python314.withPackages (ps: [
             ps.pip
             ps.pandas
             ps.openpyxl

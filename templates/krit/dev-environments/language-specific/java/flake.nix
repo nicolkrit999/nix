@@ -7,7 +7,7 @@
     { ... }@inputs:
 
     let
-      javaVersion = 25;
+      javaVersion = 27;
 
       supportedSystems = [
         "x86_64-linux"
@@ -37,7 +37,7 @@
         {
           inherit jdk;
           maven = prev.maven.override { jdk_headless = jdk; };
-          # JDK 25 needs Gradle 9+ (default gradle is 8.x)
+          # Gradle 9 on the selected JDK
           gradle = prev.gradle_9.override { java = jdk; };
           lombok = prev.lombok.override { inherit jdk; };
         };
@@ -134,7 +134,7 @@
               ncurses
               patchelf
               zlib
-              nodejs_latest
+              nodejs
               visualvm
 
               # LSP & IDE Support
