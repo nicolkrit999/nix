@@ -627,8 +627,10 @@ delib.host {
             { name = "DP-1"; mode = "3840x2160@240"; position = [ 1440 560 ]; scale = 1.5; }
             { name = "DP-2"; mode = "3840x2160@144"; position = [ 0 0 ]; scale = 1.5; transform = "90"; }
             { name = "HDMI-A-1"; mode = "1920x1080@60"; position = [ 4000 560 ]; scale = 1.0; }
+            { name = "DP-3"; }
           ];
-          disabledOutputs = [ "HDMI-A-1" ]; # JetKVM
+          # JetKVM and the sensor panel (driftwm ignores non-desktop)
+          disabledOutputs = [ "HDMI-A-1" "DP-3" ];
           terminalCommand = driftwmTerminal;
           extraSettings = {
             focus_follows_mouse = true;
@@ -726,7 +728,6 @@ delib.host {
         waybar-hyprland = {
           enable = true;
           waybarLayout = langLayout;
-          cpuHotTemp = 88; # Ryzen 9 7950X3D throttles at 89 °C
           keyboardName = "mode-designs-m256w-h";
           waybarWorkspaceIcons = {
             "1" = "";
@@ -746,19 +747,21 @@ delib.host {
         waybar-mango = {
           enable = false;
           waybarLayout = langLayout;
-          cpuHotTemp = 88; # Ryzen 9 7950X3D throttles at 89 °C
         };
+
+        waybar-performance.disks = [
+          { label = "System"; path = "/nix"; temperature = true; } # Lexar NM790
+          { label = "Games"; path = "/mnt/data/games"; temperature = true; } # Corsair MP600 CORE XT
+        ];
 
         waybar-driftwm = {
           enable = true;
           waybarLayout = langLayout;
-          cpuHotTemp = 88;
         };
 
         waybar-niri = {
           enable = false;
           waybarLayout = langLayout;
-          cpuHotTemp = 88; # Ryzen 9 7950X3D throttles at 89 °C
         };
 
         # ---------------------------------------------------------------
@@ -928,6 +931,16 @@ delib.host {
           users = [ myconfig.constants.user ];
         };
         resolved.enable = true;
+        sensor-panel = {
+          enable = true;
+          connector = "DP-3";
+          mainConnectors = [ "DP-1" "DP-2" ];
+          cpuTempSensor = "k10temp/Tctl";
+          cpuTempLimit = 89; # Ryzen 9 7950X3D Tjmax
+          cpuLiquidSensor = "nct6687/SMBus 1"; # CPU loop
+          gpuPciAddress = "0000:03:00.0";
+          gpuLiquidSensor = "nct6687/SMBus 0"; # GPU loop
+        };
         swaync.enable = true;
         tailscale.enable = true;
         tailscale.preferredExitNode = "at-vie-wg-001.mullvad.ts.net";

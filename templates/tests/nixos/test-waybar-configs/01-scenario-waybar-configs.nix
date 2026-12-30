@@ -145,9 +145,11 @@ let
   hostRefs = text: lib.filter (w: has w text) hostWords;
   perfOf = c: wm: (lib.head (barsOf c wm))."custom/performance" or { };
   perfHot = e:
-    let m = builtins.match "/nix/store/[a-z0-9]+-python3-[^ /]+/bin/python3 -I /nix/store/[a-z0-9]+-performance\\.py --cpu-hot ([0-9]+)" (builtins.unsafeDiscardStringContext e);
+    let m = builtins.match "/nix/store/[a-z0-9]+-python3-[^ /]+/bin/python3 -I /nix/store/[a-z0-9]+-waybar-performance/performance\\.py --cpu-hot ([0-9]+) .*" (builtins.unsafeDiscardStringContext e);
     in if m == null then null else lib.toInt (lib.head m);
   hotOpt = c: wm: c.myconfig.programs."waybar-${wm}".cpuHotTemp;
+  panelHost = fx.mkNixos [ wmsOn options { myconfig.services.sensor-panel = { enable = true; connector = "DP-3"; cpuTempLimit = 83; cpuTempSensor = "k10temp/Tctl"; gpuPciAddress = "0000:03:00.0"; cpuLiquidSensor = "nct6687/SMBus 1"; gpuLiquidSensor = "nct6687/SMBus 0"; }; } ];
+  diskHost = fx.mkNixos [ wmsOn options { myconfig.programs.waybar-performance.disks = [{ label = "Games"; path = "/mnt/data/games"; temperature = true; }]; } ];
   ownTemps = { hyprland = 71; mango = 72; niri = 73; driftwm = 74; };
   ownTempHost = fx.mkNixos [ wmsOn options { myconfig.programs = lib.mapAttrs' (wm: t: lib.nameValuePair "waybar-${wm}" { cpuHotTemp = mk t; }) ownTemps; } ];
   perfClick = terminal: e: lib.hasPrefix "${terminal} -e /nix/store/" e && lib.hasSuffix "/bin/btop" e;
@@ -201,7 +203,7 @@ let
       "${wm}: pulseaudio right click toggles the default sink mute with the store wpctl, scroll step is 5" = chk (lib.all (b: audioControls (b.pulseaudio or { })) bars) "on-click-right ${bar0.pulseaudio.on-click-right or "none"}, scroll-step ${toString (bar0.pulseaudio.scroll-step or "none")}";
       "${wm}: custom/performance is a polled json module" = chk (perf.return-type or "" == "json" && perf.format or "" == "{icon}" && (perf.interval or 0) > 0 && perf.interval <= 10) "return-type ${perf.return-type or "none"}, interval ${toString (perf.interval or "none")}";
       "${wm}: custom/performance format-icons cover exactly the levels performance.py returns" = chk (sorted (builtins.attrNames (perf.format-icons or { })) == sorted perfLevels && perfLevels != [ ]) "icons ${toString (builtins.attrNames (perf.format-icons or { }))}, levels ${toString perfLevels}";
-      "${wm}: custom/performance icons differ per level" = chk (lib.length (lib.unique perfIcons) == 3) "icons not distinct";
+      "${wm}: custom/performance icons differ per level" = chk (lib.length (lib.unique perfIcons) == 2) "icons not distinct";
       "${wm}: custom/performance runs the packaged performance.py with this waybar's cpuHotTemp" = chk (perfHot (perf.exec or "") == hotOpt c wm) "exec ${perf.exec or "none"}, option ${toString (hotOpt c wm)}";
       "${wm}: custom/performance click opens btop in the configured terminal" = chk (perfClick c.myconfig.constants.terminal.name (builtins.unsafeDiscardStringContext (perf.on-click or ""))) "on-click ${perf.on-click or "none"}";
       "${wm}: custom/coffee defined iff coffee enabled" = chk (coffeePresent == coffeeOn c && (!coffeePresent || bar0 ? "custom/coffee")) "coffee module ${toString coffeePresent} vs coffee ${toString (coffeeOn c)}";
@@ -447,6 +449,9 @@ let
       ) "matcher too loose";
     "host reference detector bites" = chk (hostRefs "if socket.gethostname() == 'x':" != [ ] && hostRefs "exec = lib.optional isLaptop" == [ "isLaptop" ]) "detector missed a host conditional";
     "cpuHotTemp defaults to 90 on every waybar and reaches its exec" = chk (lib.all (wm: hotOpt full.config wm == 90 && perfHot ((perfOf full.config wm).exec or "") == 90) wms) "got ${toString (map (hotOpt full.config) wms)}";
+    "with the sensor panel every waybar passes the panel's limit and sensors, not cpuHotTemp" = chk (lib.all (wm: let e = (perfOf panelHost.config wm).exec or ""; in has "--cpu-limit=83" e && has "--cpu-sensor=k10temp/Tctl" e && has "--gpu-pci=0000:03:00.0" e && has "--cpu-liquid=nct6687/SMBus 1" e && has "--gpu-liquid=nct6687/SMBus 0" e && !(has "--cpu-hot" e)) wms) "execs: ${lib.concatMapStringsSep "; " (wm: (perfOf panelHost.config wm).exec or "none") wms}";
+    "configured disks reach every waybar, none by default" = chk (lib.all (wm: has "--disks=[{\"label\":\"Games\",\"path\":\"/mnt/data/games\",\"temperature\":true}]" ((perfOf diskHost.config wm).exec or "") && !(has "--disks" ((perfOf full.config wm).exec or ""))) wms) "execs: ${lib.concatMapStringsSep "; " (wm: (perfOf diskHost.config wm).exec or "none") wms}";
+    "every waybar passes the tooltip colours" = chk (lib.all (wm: let e = (perfOf full.config wm).exec or ""; in lib.all (n: has "--color-${n}=#" e) [ "ok" "warn" "hot" "busy" "bg" ]) wms) "execs: ${lib.concatMapStringsSep "; " (wm: (perfOf full.config wm).exec or "none") wms}";
     "each waybar passes its own cpuHotTemp, not another one's" = chk (lib.all (wm: perfHot ((perfOf ownTempHost.config wm).exec or "") == ownTemps.${wm}) wms) "execs: ${lib.concatMapStringsSep "; " (wm: (perfOf ownTempHost.config wm).exec or "none") wms}";
     "performance exec and click matchers reject other commands" = chk (perfHot "python3 performance.py --cpu-hot 90" == null && perfHot "/nix/store/a-python3-3/bin/python3 /nix/store/b-performance.py" == null && !(perfClick "kitty" "foot -e /nix/store/a/bin/btop") && !(perfClick "kitty" "kitty -e /nix/store/a/bin/htop")) "matcher too loose";
     "monitor name parser strips anchors" = chk (monitorNames sample == [ "DP-9" "eDP-1" ]) "got ${toString (monitorNames sample)}";

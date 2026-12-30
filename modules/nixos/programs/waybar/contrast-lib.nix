@@ -396,16 +396,42 @@ let
         interval = 5;
       };
 
-      # cpuHotTemp differs per chip, so each waybar passes its own option.
+      # With the sensor panel its limit and sensors apply, so both show the same; else each waybar's cpuHotTemp.
+      sensorPanel = myconfig.services.sensor-panel or { enable = false; };
+      performanceLimits = cpuHotTemp:
+        if sensorPanel.enable then
+          lib.cli.toCommandLineShellGNU { }
+            {
+              cpu-limit = sensorPanel.cpuTempLimit;
+              cpu-sensor = sensorPanel.cpuTempSensor;
+              gpu-pci = sensorPanel.gpuPciAddress;
+              cpu-liquid = sensorPanel.cpuLiquidSensor;
+              gpu-liquid = sensorPanel.gpuLiquidSensor;
+            }
+        else "--cpu-hot ${toString cpuHotTemp}";
+      # raw theme colours; metrics.py shades them exactly as it does for the sensor panel
+      performanceColors = lib.cli.toCommandLineShellGNU { } {
+        color-ok = c.base0B;
+        color-warn = c.base09;
+        color-hot = c.base08;
+        color-busy = c.base0E;
+        color-bg = c.base00;
+      };
+      performanceDisks =
+        let disks = myconfig.programs.waybar-performance.disks;
+        in lib.optionalString (disks != [ ]) " ${lib.escapeShellArg "--disks=${builtins.toJSON disks}"}";
+      performanceScript = pkgs.linkFarm "waybar-performance" {
+        "performance.py" = ./performance.py;
+        "metrics.py" = ../../services/sensor-panel/metrics.py;
+      };
       performanceModule = cpuHotTemp: {
         format = "{icon}";
         return-type = "json";
         format-icons = {
           normal = "<span color='${t.fg.pill}'>󰓅</span>";
-          warm = "<span color='${t.accent c.base09}'>󰓅</span>";
           hot = "<span color='${t.accent c.base08}'>󰓅</span>";
         };
-        exec = "${pkgs.python3}/bin/python3 -I ${./performance.py} --cpu-hot ${toString cpuHotTemp}";
+        exec = "${pkgs.python3}/bin/python3 -I ${performanceScript}/performance.py ${performanceLimits cpuHotTemp} ${performanceColors}${performanceDisks}";
         interval = 5;
         on-click = "${myconfig.constants.terminal.name} -e ${lib.getExe pkgs.btop}";
       };

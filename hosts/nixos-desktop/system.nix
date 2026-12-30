@@ -37,6 +37,16 @@ delib.host {
         }
       )
 
+      # Safe mode's `xrandr --auto` would use the sensor panel as a monitor
+      (
+        { config, lib, ... }:
+        {
+          specialisation = lib.mkIf config.myconfig.specializations.safe-mode.enable {
+            safemode.configuration.boot.kernelParams = [ "video=DP-3:d" ];
+          };
+        }
+      )
+
       # Wire sops secrets to services
       ../../templates/krit/sops/service-wiring.nix
     ];
@@ -52,10 +62,19 @@ delib.host {
     boot = {
       binfmt.emulatedSystems = [ "aarch64-linux" ];
       initrd.kernelModules = [ "amdgpu" ];
-      # DP-3 = the in-case sensor panel (1024x600, powered off, Windows-only use).
-      kernelParams = [ "video=DP-3:d" ];
+      kernelModules = [ "nct6683" ]; # liquid loop temperature sensors
     };
     hardware.graphics.enable = true;
+
+    # DP-3 = in-case sensor panel: EDID patched to non-desktop (sensor-panel-edid/make-edid.py)
+    hardware.display = {
+      edid.packages = [
+        (pkgs.runCommand "sensor-panel-edid" { } ''
+          install -Dm444 ${./sensor-panel-edid/edid-nondesktop.bin} $out/lib/firmware/edid/sensor-panel.bin
+        '')
+      ];
+      outputs."DP-3".edid = "sensor-panel.bin";
+    };
 
     environment.systemPackages = [ pkgs.lm_sensors ];
   };

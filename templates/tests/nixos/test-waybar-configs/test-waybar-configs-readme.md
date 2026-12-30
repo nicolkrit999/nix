@@ -32,7 +32,7 @@ Runs in the `nixos-b` CI group (`test.conf`). Local warm runs of 2026-12-27: abo
 
 `check-nixos-waybar-control-center.sh` runs `control_center_checks.py` on `modules/nixos/programs/waybar/control-center.py` (`CC_SRC` overrides the path). `status` runs as a subprocess with `gi` blocked (so it needs no GTK and no display), a fake sysfs in `CC_POWER_SUPPLY_DIR` and a fake airplane binary; `health`, `battery`, `time_left`, `time_to_full`, `battery_tip`, `airplane_status`, `mic_tip`, `bluetooth_tip`, `bar_state`, `layout_label`, `smooth_outline` and `parallel_outline` are called directly. For the `CC_GEOMETRY_DUMP` / `CC_RENDER` hooks and the panel's behaviour, `panel()` runs on a stubbed `gi` (a `MagicMock`, GTK is never imported) and its `place` / `dump` / `do_activate` / `build` / `show_bluetooth` methods are called by hand with `subprocess.Popen` patched: no window exists, no command is started and `toggle` is never run.
 
-`check-nixos-waybar-performance.sh` runs `performance_checks.py` on `modules/nixos/programs/waybar/performance.py` (`PERF_SRC` overrides the path). Each case builds a fake `/proc` and `/sys` (`PERF_ROOT`; `cardN/device` is a symlink, as in sysfs) and runs the script with a `PATH` that holds nothing or only a fake `nvidia-smi`, so the machine's hardware is never read. A small harness replaces `time.sleep` / `time.monotonic` (the sample is instant, and the fake counters change "during" it), answers `os.statvfs` for `PERF_DISK` only and logs which files are read. Two last cases run the script unpatched.
+`check-nixos-waybar-performance.sh` runs `performance_checks.py` on `modules/nixos/programs/waybar/performance.py` (`PERF_SRC` overrides the path). It also loads `modules/nixos/services/sensor-panel/sensor-panel.py` (`PANEL_SRC`, with PIL and pywayland stubbed) and checks that both give the same temperature rounding, CPU usage, sampling window and warning levels. Each case builds a fake `/proc` and `/sys` (`PERF_ROOT`; `cardN/device` is a symlink, as in sysfs) and runs the script with a `PATH` that holds nothing or only a fake `nvidia-smi`, so the machine's hardware is never read. A small harness replaces `time.sleep` / `time.monotonic` (the sample is instant, and the fake counters change "during" it), answers `os.statvfs` for `PERF_DISK` only and logs which files are read. Two last cases run the script unpatched.
 
 ## Checks
 
@@ -47,8 +47,11 @@ Runs in the `nixos-b` CI group (`test.conf`). Local warm runs of 2026-12-27: abo
 | pulseaudio right click and scroll | `on-click-right` is the store-path `wireplumber` `wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle` (compared as text, never run); `scroll-step` is 5 |
 | custom/performance is a polled json module | `return-type` `json`, `format` `{icon}`, `0 < interval <= 10` |
 | custom/performance format-icons cover exactly the levels performance.py returns | keys == the levels parsed from `level()` |
-| custom/performance icons differ per level | three distinct strings |
+| custom/performance icons differ per level | two distinct strings (default, red) |
 | custom/performance runs the packaged performance.py with this waybar's cpuHotTemp | store-path `python3` on the store copy of `performance.py`, then `--cpu-hot <programs.waybar-<wm>.cpuHotTemp>` |
+| with the sensor panel every waybar passes the panel's limit and sensors, not cpuHotTemp | `--cpu-limit`, `--cpu-sensor`, `--gpu-pci` from `services.sensor-panel`, no `--cpu-hot` |
+| configured disks reach every waybar, none by default | `--disks=<JSON>` from `programs.waybar-performance.disks` |
+| every waybar passes the tooltip colours | `--color-ok`, `-warn`, `-hot`, `-busy`, `-bg` in the exec |
 | custom/performance click opens btop in the configured terminal | `<constants.terminal.name> -e <store>/bin/btop` |
 | custom/coffee defined iff coffee enabled | presence matches `myconfig.services.coffee.enable` |
 | custom/coffee refreshes on signal 8 | `signal == 8` (the scripts send `RTMIN+8`), `return-type == "json"`, exec tests `coffee.service` |
@@ -271,14 +274,17 @@ Every generated `custom/coffee.exec` is run with its `systemctl` store path swap
 | fake `nvidia-smi`: figures, `[N/A]`, failure | fill GPU and VRAM; that value drops alone; nothing added |
 | nvidia card against a smaller / larger sysfs card | the larger one |
 | suspended NVIDIA card | `nvidia-smi` not run; the other GPU shows |
-| CPU and GPU at 79, 80, 89, 90 °C, no `--cpu-hot` | `normal`, `warm`, `warm`, `hot` |
-| `--cpu-hot` 72 and 99: CPU at limit -11, -10, -1, limit | `normal`, `warm`, `warm`, `hot` |
-| the same limits: GPU at 79, 80, 89, 90 °C | still `normal`, `warm`, `warm`, `hot` |
-| warm CPU beside a hot GPU | `hot` |
+| CPU and GPU at 80, 89, 90 °C, no `--cpu-hot` | `normal`, `normal`, `hot` |
+| `--cpu-hot` 72 and 99: CPU at limit -1, limit; GPU at 89, 90 °C | the CPU follows the limit, the GPU keeps 90 |
+| swap just below and at 95 %, full VRAM, RAM or disk, coolant at 45 and 46 °C; full CPU or GPU usage | the icon is `hot` while any tooltip value is red, else `normal`; usage never turns it |
 | 9.94, 9.96, 10 GiB used; a 9.96 GiB total | `9.9`, `10`, `10`; `10` |
 | full CPU, GPU, memory and disk; hot non-CPU sensor | `normal` |
 | `coretemp`, `zenpower`, `cpu_thermal`; `x86_pkg_temp` zone | read as the CPU temperature |
-| xe and i915 idle residency of 100, 500, 0, 900 ms in a 500 ms sample | 80, 0, 100, 0 % load |
+| xe and i915 idle residency of 200, 1000, 0, 1800 ms in a 1000 ms sample | 80, 0, 100, 0 % load |
+| with `--cpu-limit`: CPU, GPU edge and junction around 95 % of their limits, a lower `temp*_crit`, no `temp*_crit`, a larger second card | the panel's limits and fallbacks (100 / 110), a `Junction` row, the pinned card and sensor |
+| liquid sensors configured, not configured, unreadable, one of two | a `Liquid` row in the CPU / GPU section; otherwise the tooltip is unchanged; red above 45 °C |
+| `--color-*` around the temperature, liquid, usage and share limits | temperatures green/orange/red; usage plain, marked from 85 %; memory and disk plain, orange from 85 %, red from 95 %; labels plain |
+| sections and rows with all, some or none of the sensors (laptop-like: no liquid, junction, RAM or disk sensor); configured disks (plain and mapped device, unmounted); RAM and disk temperature limits | headers only for sections with rows; one aligned row per mounted disk; RAM 55 / 70 °C, disk 85 / 95 % of `temp1_max`, both can turn the icon red |
 | busy percentage and idle residency both present | the busy percentage |
 | unpatched run on an empty root | exactly one JSON line, no data |
 | unpatched run with `PERF_DISK` set | a Disk row |

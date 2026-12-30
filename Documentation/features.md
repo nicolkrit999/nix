@@ -231,6 +231,14 @@ One toggle (`krit.programs.gaming`) sets up PC gaming on NixOS: Steam with Proto
 
 ---
 
+## In-Case Sensor Panel
+
+`services.sensor-panel` (off by default) turns a small screen mounted inside the PC case into a static CPU/GPU dashboard: temperatures, coolant temperatures, usage and a per-thread load grid, in the host's base16 colours. The panel is never a usable monitor, so no window, cursor or wallpaper can end up on it: its EDID is patched to mark it non-desktop and the dashboard draws on it through a DRM lease. It runs under Hyprland, Niri and Mango (not KDE or driftwm) and goes black when the main monitors power off.
+
+Each host has to supply its own patched EDID for its panel (see `hosts/nixos-desktop/sensor-panel-edid/`) and name its own sensors.
+
+---
+
 ## Discord with Equicord (Nixcord)
 
 The official Discord client is installed and configured declaratively through the Nixcord flake (`programs.discord`, personal plugin set in `krit.programs.discord`). Equicord and its plugin settings come from the Nix configuration on all hosts, so the plugin list is the same everywhere; Vesktop stays a separate install.

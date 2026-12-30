@@ -7,10 +7,13 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "modules/nixos/services/sensor-panel"))
+import metrics as METRICS
+
 TEXT_MIN = 4.5
 ICON_MIN = 3.0
 CENTER_STATES = ("normal", "airplane", "low", "critical")
-PERF_STATES = ("normal", "warm", "hot")
+PERF_STATES = ("normal", "hot")
 ICON_MODULES = ("custom/control-center", "custom/performance")
 WHITE = (1.0, 1.0, 1.0)
 BLACK = (0.0, 0.0, 0.0)
@@ -389,9 +392,24 @@ def module_rows(css, name, cfg, slots):
                     for sp in spans_in(s):
                         if "fg" in sp:
                             rows.append(judged(f"{el} tooltip-span({k})", "span", parse_color(sp["fg"]), tl, ICON_MIN, slots))
+        if name == "custom/performance" and "performance.py" in str(cfg.get("exec", "")):
+            rows += value_rows(css, el, cfg["exec"], slots)
         if name == "custom/tags" and "awk" in str(cfg.get("exec", "")):
             rows += tag_rows(css, el, cfg["exec"], layers, slots)
     return rows
+
+
+def value_rows(css, el, command, slots):
+    """The status-coloured numbers of the performance tooltip, shaded by the script's own metrics.py."""
+    found = dict(re.findall(r"--color-(ok|warn|hot|busy)=(#[0-9a-fA-F]{6})", command))
+    background = re.search(r"--color-bg=(#[0-9a-fA-F]{6})", command)
+    if len(found) < 4 or not background:
+        return [("FAIL", f"{el} tooltip-value") + ("colours not passed",) * 6]
+    shades = METRICS.status_colours(*(METRICS.rgb(found[n]) for n in ("ok", "warn", "hot", "busy")),
+                                    METRICS.rgb(background.group(1)))
+    layers = css.bg_layers(tooltip_chain())
+    return [judged(f"{el} tooltip-value({state})", "text", parse_color("#%02x%02x%02x" % shade), layers, TEXT_MIN, slots)
+            for state, shade in shades.items()]
 
 
 def tooltip_chain():

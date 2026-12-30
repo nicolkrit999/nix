@@ -1,0 +1,21 @@
+Do not revoke a lease the kernel never granted: create() failing left backend unset
+and ~CDRMLease dereferenced it in terminate().
+
+--- a/src/backend/drm/DRM.cpp
++++ b/src/backend/drm/DRM.cpp
+@@ -3569,6 +3569,7 @@
+     std::vector<uint32_t> objects;
+ 
+     auto                  lease = SP<CDRMLease>(new CDRMLease);
++    lease->active               = false; // nothing to revoke until the kernel grants it
+ 
+     for (auto const& o : outputs) {
+         auto drmo = ((CDRMOutput*)o.get())->self.lock();
+@@ -3603,6 +3604,7 @@
+         o->lease = lease;
+     }
+ 
++    lease->active  = true;
+     lease->leaseFD = leaseFD;
+     lease->backend = backend;
+ 
