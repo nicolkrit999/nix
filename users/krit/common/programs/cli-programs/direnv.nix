@@ -19,11 +19,20 @@ delib.module {
       };
 
       programs.direnv.stdlib = ''
+        # One cache folder per shell: nix-direnv deletes every other flake
+        # profile in its layout dir, so two `use_*` lines in one .envrc would
+        # otherwise rebuild both on every load
+        _use_dev_flake() { # <flake ref> <cache name>
+          local base
+          base="$(direnv_layout_dir)"
+          local direnv_layout_dir="$base/envs/''${2//[\/#]/-}"
+          use flake "$1"
+        }
         use_dev_env() {
-          use flake ${devEnvBase}/language-specific/$1
+          _use_dev_flake "${devEnvBase}/language-specific/$1" "$1"
         }
         use_combined_env() {
-          use flake ${devEnvBase}/language-combined/$1
+          _use_dev_flake "${devEnvBase}/language-combined/$1" "combined-$1"
         }
       '';
     };

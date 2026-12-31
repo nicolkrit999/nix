@@ -1,6 +1,6 @@
 # test-dev-env-templates
 
-Eval-time contract test for the 19 dev-environment template flakes under `templates/krit/dev-environments/`, evaluated against the repo's locked nixpkgs.
+Eval-time contract test for the 19 dev-environment template flakes under `templates/krit/dev-environments/`, evaluated against the repo's locked nixpkgs. It also runs the `use_dev_env` / `use_combined_env` direnv helpers of `krit.programs.direnv`, which load these templates.
 
 ## Run
 
@@ -25,6 +25,8 @@ Runs in CI on Linux and macOS (`test.conf`: `platforms = linux,darwin`). macOS r
 `01-scenario-dev-env-templates.nix` is a function applied (`--apply`) to a template's `devShells`. For every system and shell it returns a summary: whether `drvPath` instantiates, package names, first package (name, version, python env contents), `shellHook`/`postShellHook`, `JAVA_HOME`, `JAVA_TOOL_OPTIONS`, `RUST_SRC_PATH`, go versions and the lombok store path. Everything is wrapped in `tryEval` so one broken shell is reported as a failed check instead of aborting the run.
 
 `check-common-dev-env-templates.sh` evaluates each template once with `nix eval --override-input nixpkgs github:NixOS/nixpkgs/<rev of the root `nixpkgs` input in flake.lock> --no-write-lock-file` (no FlakeHub fetch of nixpkgs, no lock file written) and asserts with `jq`. Hooks are written to a file and checked with `bash -n` plus an explicit heredoc-terminator scan; two controls prove the lint rejects an indented `EOF` and accepts a column-0 one. Every `[pkg] present` check can fail: a missing name is reported per system. The registry check fails if a flake appears on disk that the table does not list.
+
+`02-scenario-direnv-helpers.nix` imports the `krit.programs.direnv` module file directly with a stub `delib` (no flake or host eval) and returns the generated direnv stdlib for `nixos` and `darwin`. The check script sources it in a `bash` with `use` and `direnv_layout_dir` stubbed (no nix call, no build), calls the helpers and records the flake ref and layout dir of each call. nix-direnv deletes every other flake profile in its layout dir, so each shell needs its own.
 
 All 19 templates are covered. Each has one `default` shell checked for packages, except java, which is checked for `default` and `jdk25`. `web-development/fullstack` is expected to use `github:nixos/nixpkgs/nixos-unstable`, all others the FlakeHub `NixOS/nixpkgs/0.1` url. Every template must provide exactly x86_64-linux, aarch64-linux and aarch64-darwin.
 
@@ -62,3 +64,17 @@ All 19 templates are covered. Each has one `default` shell checked for packages,
 | java `jdk25` (x86_64-linux, aarch64-darwin) | `JAVA_HOME == jdk25.home`; same `JAVA_TOOL_OPTIONS` rule. The version is fixed on purpose (nvim-java's jdtls accepts JDK 21-25) |
 | java `CLASSPATH`, `default` and `jdk25` (x86_64-linux, aarch64-darwin) | the hook's `export CLASSPATH=` line, run for real, exports `.` when unset or empty and `.:<existing entries>` otherwise |
 | rust | `RUST_SRC_PATH` ends in `/lib/rustlib/src/rust/library` |
+
+### direnv helpers
+
+Each of the first four rows runs for `nixos` and `darwin`, with the default layout dir and with a user-set one. The calls are `use_dev_env go`, `java`, `java#jdk25`, `use_combined_env web-development/fullstack`, `sql`, and `go` again.
+
+| Check | Expected |
+|-------|----------|
+| flake refs | `use flake <home>/<flakeDir>/templates/krit/dev-environments/language-specific/<arg>` or `language-combined/<arg>`; home is `/home` on nixos, `/Users` on darwin |
+| one layout dir per shell | five shells get five different dirs, each a single folder under `<layout>/envs/` (no `/` or `#` left); `<layout>` is the user-set dir when there is one |
+| same shell, same dir | the two `go` calls get the same dir |
+| direnv_layout_dir unchanged | after every call the variable is as before (unset, or the user's value) |
+| helper paths and probed names exist | the probed templates have a `flake.nix` on disk and the stdlib points into both `dev-environments` subfolders |
+| control: shared layout dir | helpers that call `use flake` directly (one dir for all) are flagged |
+| control: leaked layout dir | a stdlib without `local` on `direnv_layout_dir` is flagged |

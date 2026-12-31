@@ -356,6 +356,95 @@ detail=""
 jq -e '.nodes."nix-tests".inputs.nixpkgs | type == "array"' "$TPL/language-specific/nix/flake.lock" > /dev/null 2>&1 || detail="nix-tests does not follow the template's nixpkgs in flake.lock"
 record "nix template: nix-tests input follows nixpkgs (lock)" "$detail"
 
+echo -e "\n${BOLD}direnv helpers (krit.programs.direnv stdlib)${NC}"
+cat > "$WORK/probe.sh" <<'PROBE'
+set -eu
+direnv_layout_dir() { echo "${direnv_layout_dir:-$PWD/.direnv}"; }
+use() { printf 'use|%s %s|%s\n' "$1" "$2" "$(direnv_layout_dir)"; }
+[ -z "$PRESET" ] || direnv_layout_dir="$PRESET"
+source "$1"
+for call in "use_dev_env go" "use_dev_env java" "use_dev_env java#jdk25" \
+  "use_combined_env web-development/fullstack" "use_combined_env sql" "use_dev_env go"; do
+  $call
+  printf 'after|%s\n' "${direnv_layout_dir-unset}"
+done
+PROBE
+
+# probe_helpers <stdlib file> <preset layout dir or ""> <flake dir>: sets P_REFS P_DIRS P_STABLE P_KEPT
+probe_helpers() {
+  local out base want got n bad d kept
+  P_REFS="" P_DIRS="" P_STABLE="" P_KEPT=""
+  if ! out="$(cd "$WORK" && PRESET="$2" bash "$WORK/probe.sh" "$1" 2>&1)"; then
+    P_REFS="helpers failed: $(echo "$out" | tail -2 | tr '\n' ' ')"
+    P_DIRS="$P_REFS" P_STABLE="$P_REFS" P_KEPT="$P_REFS"
+    return
+  fi
+  base="${2:-$(cd "$WORK" && pwd)/.direnv}"
+  want="$(printf "flake $3/templates/krit/dev-environments/%s\n" language-specific/go language-specific/java \
+    'language-specific/java#jdk25' language-combined/web-development/fullstack language-combined/sql language-specific/go)"
+  got="$(echo "$out" | awk -F'|' '$1 == "use" { print $2 }')"
+  [[ "$got" == "$want" ]] || P_REFS="got: $(echo "$got" | tr '\n' ' ')"
+  n=0 bad=""
+  while IFS= read -r d; do
+    n=$((n + 1))
+    case "$d" in
+      "$base"/envs/*)
+        case "${d#"$base"/envs/}" in "" | */* | *'#'*) bad="$bad $d" ;; esac ;;
+      *) bad="$bad $d" ;;
+    esac
+  done < <(echo "$out" | awk -F'|' '$1 == "use" { print $3 }')
+  got="$(echo "$out" | awk -F'|' '$1 == "use" { print $3 }' | head -5 | sort -u | wc -l | tr -d ' ')"
+  [[ "$n" == 6 && -z "$bad" ]] || P_DIRS="not one folder under $base/envs ($n calls):$bad"
+  [[ "$got" == 5 ]] || P_DIRS="$P_DIRS only $got distinct layout dirs for 5 shells"
+  got="$(echo "$out" | awk -F'|' '$1 == "use" { print $3 }' | sed -n '1p;6p' | sort -u | wc -l | tr -d ' ')"
+  [[ "$n" == 6 && "$got" == 1 ]] || P_STABLE="the same shell got different layout dirs on two calls"
+  kept="${2:-unset}"
+  got="$(echo "$out" | awk -F'|' -v k="$kept" '$1 == "after" && $2 != k { print $2 }' | tr '\n' ' ')"
+  [[ -z "$got" ]] || P_KEPT="direnv_layout_dir changed from '$kept' to: $got"
+}
+
+if helpers="$(nix eval --json --file "$DIR/02-scenario-direnv-helpers.nix" 2> "$WORK/helpers.err")"; then
+  for plat in nixos:/home/fixtureuser/fixture-flake darwin:/Users/fixtureuser/fixture-flake; do
+    sys="${plat%%:*}" flakedir="${plat#*:}"
+    echo "$helpers" | jq -r --arg s "$sys" '.[$s]' > "$WORK/stdlib-$sys.sh"
+    for preset in "" "$WORK/custom layout"; do
+      mode=default
+      [[ -z "$preset" ]] || mode=user-set
+      probe_helpers "$WORK/stdlib-$sys.sh" "$preset" "$flakedir"
+      record "$sys, $mode layout: flake refs" "$P_REFS"
+      record "$sys, $mode layout: one layout dir per shell under it" "$P_DIRS"
+      record "$sys, $mode layout: same shell, same dir" "$P_STABLE"
+      record "$sys, $mode layout: direnv_layout_dir unchanged after" "$P_KEPT"
+    done
+  done
+
+  detail=""
+  for ref in language-specific/go language-specific/java language-combined/web-development/fullstack language-combined/sql; do
+    [[ -f "$TPL/$ref/flake.nix" ]] || detail="$detail $ref"
+  done
+  for sub in language-specific language-combined; do
+    grep -q "/templates/krit/dev-environments/$sub/" "$WORK/stdlib-nixos.sh" || detail="$detail no-$sub-path"
+  done
+  record "helper paths and probed names exist in the templates tree" "$detail"
+
+  shared="$WORK/stdlib-shared.sh"
+  base='/home/fixtureuser/fixture-flake/templates/krit/dev-environments'
+  printf 'use_dev_env() { use flake %s/language-specific/$1; }\nuse_combined_env() { use flake %s/language-combined/$1; }\n' "$base" "$base" > "$shared"
+  probe_helpers "$shared" "" /home/fixtureuser/fixture-flake
+  detail=""
+  [[ -z "$P_REFS" && "$P_DIRS" == *"only 1 distinct"* ]] || detail="shared layout dir not flagged (refs='$P_REFS' dirs='$P_DIRS')"
+  record "control: helpers sharing one layout dir are flagged" "$detail"
+
+  leaky="$WORK/stdlib-leaky.sh"
+  sed 's/local direnv_layout_dir=/direnv_layout_dir=/' "$WORK/stdlib-nixos.sh" > "$leaky"
+  probe_helpers "$leaky" "" /home/fixtureuser/fixture-flake
+  detail=""
+  [[ -n "$P_KEPT" ]] || detail="a non-local direnv_layout_dir was not flagged"
+  record "control: a leaked layout dir is flagged" "$detail"
+else
+  record "direnv stdlib evaluation" "$(grep -E 'error' "$WORK/helpers.err" | head -3 | tr '\n' ' ')"
+fi
+
 echo ""
 if [[ $FAIL -eq 0 ]]; then
   echo -e "${GREEN}${BOLD}All $PASS checks passed.${NC}"
