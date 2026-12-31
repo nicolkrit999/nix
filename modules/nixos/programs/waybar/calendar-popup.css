@@ -1,0 +1,98 @@
+/* Waybar calendar popup. The panel surface is painted by calendar-popup.py with control-center.py's
+   smooth corners. Every colour comes from the stylix palette. */
+
+/* Not fully transparent: an unmapped surface catches neither the pointer nor clicks. */
+window.catcher {
+  background: alpha(@base00, 0.01);
+}
+
+* {
+  font-family: "JetBrainsMono Nerd Font Propo";
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 0;
+  min-height: 0;
+  color: @fg_pill;
+}
+
+.panel {
+  padding: 12px;
+}
+
+button {
+  margin: 0;
+  padding: 4px 8px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  outline: none;
+  text-shadow: none;
+  box-shadow: none;
+}
+
+button:hover {
+  border-color: alpha(@base05, 0.5);
+}
+
+.tab,
+.cell {
+  background: @base01;
+  border-color: alpha(@base05, 0.16);
+}
+
+.tab.active,
+.tab.active label,
+.cell.selected,
+.cell.selected > label {
+  background: @base02;
+  color: @fg_hover;
+}
+
+.arrow {
+  padding: 2px 10px;
+}
+
+.arrow label {
+  font-size: 18px;
+}
+
+.title,
+.year label {
+  font-weight: 700;
+}
+
+.cell {
+  padding: 4px 2px;
+}
+
+.cell.current {
+  border-color: @base0D;
+}
+
+.dim,
+.weeknum {
+  color: @fg_heading;
+  font-size: 11px;
+}
+
+.day {
+  border-radius: 999px;
+}
+
+.day.outside {
+  opacity: 0.4;
+}
+
+.day.mini,
+label.mini {
+  font-size: 9px;
+}
+
+/* Last, so it wins over every other label colour. */
+.day.today,
+.cell.selected .day.today {
+  background: @base0D;
+  color: @fg_today;
+  font-weight: 700;
+  opacity: 1;
+}

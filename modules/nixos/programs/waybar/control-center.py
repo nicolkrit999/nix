@@ -239,7 +239,7 @@ def panel(cfg, css_path):
     gi.require_version("Gtk4LayerShell", "1.0")
     gi.require_version("Gsk", "4.0")
     gi.require_version("Graphene", "1.0")
-    from gi.repository import Gdk, GLib, Graphene, Gsk, Gtk, Pango
+    from gi.repository import Gdk, Gio, GLib, Graphene, Gsk, Gtk, Pango
     from gi.repository import Gtk4LayerShell as Shell
 
     del os.environ["GDK_DEBUG"]  # the apps started from the panel keep their portals
@@ -346,6 +346,9 @@ def panel(cfg, css_path):
             Gtk.Application.do_startup(self)
             # Stay running with no window, so the next click opens at once.
             self.hold()
+            close = Gio.SimpleAction.new("close", None)
+            close.connect("activate", lambda *_: self.dismiss())
+            self.add_action(close)
             provider = Gtk.CssProvider()
             provider.load_from_path(css_path)
             # Above the user's gtk.css, so the desktop theme cannot resize the tiles.
@@ -359,9 +362,6 @@ def panel(cfg, css_path):
                 return
             self.host, self.had_focus, self.tiles = None, False, {}
             display = Gdk.Display.get_default()
-            # Only one of the two panels at a time.
-            if cfg.get("closeNotifications"):
-                spawn(cfg["closeNotifications"])
             self.box = self.build()
             monitors = display.get_monitors()
             # One transparent click catcher per monitor. The panel goes to the one under the pointer.
@@ -394,8 +394,8 @@ def panel(cfg, css_path):
             Shell.set_layer(window, Shell.Layer.TOP)
             for edge in (Shell.Edge.TOP, Shell.Edge.BOTTOM, Shell.Edge.LEFT, Shell.Edge.RIGHT):
                 Shell.set_anchor(window, edge, True)
-            # -1: cover the bar too, so the margins below are measured from the screen edge.
-            Shell.set_exclusive_zone(window, -1)
+            # 0: stay below the bar, so one click on it reaches the other modules.
+            Shell.set_exclusive_zone(window, 0)
             window.set_child(Gtk.Overlay(child=Gtk.Box()))
 
             motion = Gtk.EventControllerMotion()
@@ -482,7 +482,7 @@ def panel(cfg, css_path):
             if cfg.get("airplane"):
                 button = self.control_tile(controls, "airplane", "Airplane", lambda: self.confirm("airplane", self.toggle_airplane))
                 right = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
-                right.connect("pressed", lambda *_: self.leave(f"{cfg['airplane']} pick"))
+                right.connect("pressed", lambda *_: self.leave(cfg["airplaneMenu"]))
                 button.add_controller(right)
             button = self.control_tile(controls, "bluetooth", "Bluetooth",
                                        lambda: cfg.get("bluetoothOpen") and self.leave(cfg["bluetoothOpen"]))

@@ -115,6 +115,109 @@ let
   hexKeys = [ "00" "01" "02" "03" "04" "05" "06" "07" "08" "09" "0A" "0B" "0C" "0D" "0E" "0F" ];
 
   swayncOn = c: c.myconfig.services.swaync.enable or false;
+  noCtx = builtins.unsafeDiscardStringContext;
+  panels = import ../../../../modules/nixos/programs/waybar/panel-lib.nix { inherit (full) pkgs; };
+  wp = noCtx (lib.getExe panels.opener);
+  storeExe = p: noCtx (lib.getExe p);
+  closing = cmd: "${wp} close; ${cmd}";
+  viaWindow = name: launcher: cmd: "${wp} toggle ${name} ${launcher}${wp} run ${name} ${cmd}";
+  calBinOf = cmd: let m = builtins.match ".* toggle calendar (/nix/store/[a-z0-9]+-waybar-calendar/bin/waybar-calendar) toggle .*" cmd; in if m == null then "<no calendar binary>" else lib.head m;
+  isClickKey = k: builtins.match "(on-click|on-double-click|on-triple-click).*|menu|menu-file|menu-actions|actions" k != null;
+  clicksOf = bar: lib.listToAttrs (lib.concatLists (lib.mapAttrsToList
+    (m: v: lib.optionals (builtins.isAttrs v) (map (k: { name = "${m} ${k}"; value = v.${k}; }) (lib.filter isClickKey (builtins.attrNames v))))
+    bar));
+  clickDiff = want: got: lib.filter (k: (want.${k} or null) != (got.${k} or null)) (lib.unique (builtins.attrNames want ++ builtins.attrNames got));
+  wantClicks = c: wm: bar:
+    let
+      pkgs = full.pkgs;
+      center = bar."custom/control-center" or { };
+      ccBin = ccBinOf (noCtx (center.exec or ""));
+      calBin = calBinOf (noCtx (bar.clock.on-click-right or ""));
+      term = c.myconfig.constants.terminal.name;
+    in
+    {
+      "pulseaudio on-click" = viaWindow "volume" "" (storeExe pkgs.pavucontrol);
+      "pulseaudio on-click-right" = closing "${noCtx (lib.getExe' pkgs.wireplumber "wpctl")} set-mute @DEFAULT_AUDIO_SINK@ toggle";
+      "custom/wifi on-click" = viaWindow "network" "" "${noCtx "${pkgs.networkmanagerapplet}"}/bin/nm-connection-editor";
+      "custom/performance on-click" = viaWindow "performance" "${term} -e " (storeExe pkgs.btop);
+      "custom/control-center on-click" = "${wp} toggle control-center ${toString ccBin} toggle ${ccArgs wm} --style \"$HOME/.config/waybar-${wm}/control-center.css\"";
+      "clock on-click" = "${wp} close";
+      "clock on-click-right" = "${wp} toggle calendar ${calBin} toggle ${calArgs wm}";
+      "custom/coffee on-click" = closing (toggleCmd c);
+      "custom/notification on-click" = "${wp} toggle notifications";
+      "custom/notification on-click-right" = "${wp} close notifications; swaync-client -d -sw";
+    }
+    // {
+      hyprland = { "hyprland/window on-click" = "${wp} close"; };
+      niri = { "niri/workspaces on-click" = "activate"; "custom/window on-click" = "${wp} close"; };
+      driftwm = { "custom/window on-click" = "${wp} close"; };
+      mango = {
+        "custom/window on-click" = "${wp} close";
+        "custom/layout on-click-right" = closing "mmsg dispatch setlayout,scroller";
+        "custom/layout on-click" = closing "cur=$(mmsg get all-monitors 2>/dev/null | ${noCtx "${pkgs.jq}"}/bin/jq -r '.monitors[] | select(.active == true) | .layout_symbol'); if [ \"$cur\" = \"S\" ]; then mmsg dispatch setlayout,tile; else mmsg dispatch setlayout,scroller; fi";
+      };
+    }.${wm};
+
+  panelScript = builtins.readFile ../../../../modules/nixos/programs/waybar/panel.sh;
+  panelList =
+    let l = lib.filter (lib.hasPrefix "panels=\"") (lib.splitString "\n" panelScript);
+    in lib.optionals (l != [ ]) (lib.splitString " " (lib.removeSuffix "\"" (lib.removePrefix "panels=\"" (lib.head l))));
+  toggledIn = captures "waybar-panel\"? \"?toggle\"? \"?([a-z-]+)";
+
+  wmBindsOf = c:
+    let hm = hmOf c; in {
+      hyprland = map (b: (builtins.elemAt b._args 1).expr or "") (lib.filter (b: builtins.head b._args == "SUPER + N") hm.wayland.windowManager.hyprland.settings.bind);
+      niri = lib.optional (hm.programs.niri.settings.binds ? "Mod+N") (builtins.toJSON hm.programs.niri.settings.binds."Mod+N".action.spawn);
+      mango = lib.filter (lib.hasPrefix "SUPER,N,") hm.wayland.windowManager.mango.settings.bind;
+      driftwm = lib.optional (hm.wayland.windowManager.driftwm.settings.keybindings ? "mod+n") hm.wayland.windowManager.driftwm.settings.keybindings."mod+n";
+    };
+  wantBinds = {
+    hyprland = [ "hl.dsp.exec_cmd(\"waybar-panel toggle notifications\")" ];
+    niri = [ (builtins.toJSON [ "waybar-panel" "toggle" "notifications" ]) ];
+    mango = [ "SUPER,N,spawn,waybar-panel toggle notifications" ];
+    driftwm = [ "spawn waybar-panel toggle notifications" ];
+  };
+
+  isPatchedSwaync = p: lib.hasInfix "set_exclusive_zone (this, 0)" (p.postPatch or "") && p.outPath != full.pkgs.swaynotificationcenter.outPath;
+  swayncIn = c: lib.filter (p: lib.getName p == lib.getName full.pkgs.swaynotificationcenter) (hmOf c).home.packages;
+  openerIn = c: lib.any (p: (p.outPath or null) == panels.opener.outPath) (hmOf c).home.packages;
+
+  panelChecks = c: wm: bars:
+    let
+      cc = ccOf c wm;
+      bad = lib.concatMap (b: clickDiff (wantClicks c wm b) (clicksOf b)) bars;
+      popupTop = (calOf c wm).top or 0;
+      bar0 = lib.head bars;
+      svc = (hmOf c).services.swaync;
+    in
+    {
+      "${wm}: panel: every click command of every bar is exactly the expected one through waybar-panel" = chk (bad == [ ]) "differing clicks: ${toString (lib.unique bad)}; got ${builtins.toJSON (lib.filterAttrs (k: _: lib.elem k bad) (clicksOf bar0))}";
+      "${wm}: panel: waybar-panel is installed with the bar" = chk (openerIn c) "not in home.packages";
+      "${wm}: panel: control-center.json bluetoothOpen and airplaneMenu open through waybar-panel, null when disabled" = chk
+        (cc ? bluetoothOpen && cc ? airplaneMenu
+        && cc.bluetoothOpen == (if c.myconfig.bluetooth.enable then viaWindow "bluetooth" "" "blueman-manager" else null)
+        && cc.airplaneMenu == (if airplaneOn c then viaWindow "airplane-menu" "" "${airplaneBin c} pick" else null))
+        "bluetoothOpen ${toString (cc.bluetoothOpen or "null")}, airplaneMenu ${toString (cc.airplaneMenu or "null")}";
+      "${wm}: panel: the popups leave closing other panels to waybar-panel" = chk (!(cc ? closeNotifications) && !(calOf c wm ? closeNotifications)) "closeNotifications still in a popup json";
+      "${wm}: panel: both popups have the same top gap, measured from under the bar" = chk (popupTop > 0 && popupTop < bar0.height && (cc.top or null) == popupTop) "calendar ${toString popupTop}, control center ${toString (cc.top or "none")}, bar height ${toString bar0.height}";
+    }
+    // lib.optionalAttrs (swayncOn c) {
+      "${wm}: panel: swaync runs the patched package and no other swaync is in home.packages" = chk (svc.package.outPath == panels.swaync.outPath && isPatchedSwaync svc.package && swayncIn c != [ ] && lib.all (p: p.outPath == svc.package.outPath) (swayncIn c)) "package ${svc.package.name}, home.packages ${toString (map (p: noCtx p.outPath) (swayncIn c))}";
+    };
+
+  openerChecks =
+    let
+      text = panels.opener.text or "";
+      want = [ "coreutils" "procps" "systemd" "util-linux" ];
+      names = toggledIn (lib.concatMapStrings (wm: (textOf full.config (cfgKey wm)) + (textOf full.config (ccJsonKey wm))) wms)
+        ++ toggledIn (builtins.toJSON (wmBindsOf full.config));
+      binds = wmBindsOf full.config;
+    in
+    {
+      "waybar-panel is panel.sh with errexit, nounset, pipefail and its tools on PATH" = chk (has panelScript text && has "set -o errexit" text && has "set -o nounset" text && has "set -o pipefail" text && lib.all (n: has "${noCtx (lib.getBin full.pkgs.${n}).outPath}/bin" (noCtx text)) want) "unexpected script text";
+      "panel names the bar and shortcuts toggle are exactly the ones panel.sh closes" = chk (panelList != [ ] && sorted (lib.unique names) == sorted panelList) "used ${toString (sorted (lib.unique names))}, panel.sh ${toString panelList}";
+    }
+    // lib.listToAttrs (map (wm: { name = "${wm}: notifications shortcut runs waybar-panel toggle notifications"; value = chk (binds.${wm} == wantBinds.${wm}) "got ${builtins.toJSON binds.${wm}}"; }) wms);
   coffeeOn = c: c.myconfig.services.coffee.enable or false;
   toggleCmd = c: "${builtins.unsafeDiscardStringContext c.myconfig.services.coffee.togglePackage.outPath}/bin/coffee-toggle";
   toggleInstalled = c: lib.any (p: (p.outPath or null) == c.myconfig.services.coffee.togglePackage.outPath) (hmOf c).home.packages;
@@ -151,8 +254,8 @@ let
   panelHost = fx.mkNixos [ wmsOn options { myconfig.services.sensor-panel = { enable = true; connector = "DP-3"; cpuTempLimit = 83; cpuTempSensor = "k10temp/Tctl"; gpuPciAddress = "0000:03:00.0"; cpuLiquidSensor = "nct6687/SMBus 1"; gpuLiquidSensor = "nct6687/SMBus 0"; }; } ];
   diskHost = fx.mkNixos [ wmsOn options { myconfig.programs.waybar-performance.disks = [{ label = "Games"; path = "/mnt/data/games"; temperature = true; }]; } ];
   ownTemps = { hyprland = 71; mango = 72; niri = 73; driftwm = 74; };
-  ownTempHost = fx.mkNixos [ wmsOn options { myconfig.programs = lib.mapAttrs' (wm: t: lib.nameValuePair "waybar-${wm}" { cpuHotTemp = mk t; }) ownTemps; } ];
-  perfClick = terminal: e: lib.hasPrefix "${terminal} -e /nix/store/" e && lib.hasSuffix "/bin/btop" e;
+  ownTempHost = fx.mkNixos [ wmsOn options { myconfig.programs = lib.mapAttrs' (wm: t: lib.nameValuePair "waybar-${wm}" { cpuHotTemp = mk t; }) ownTemps; myconfig.constants.terminal.name = lib.mkOverride 10 "test-terminal"; } ];
+  perfClick = terminal: e: builtins.match "(${wpRe}) toggle performance ${terminal} -e (${wpRe}) run performance /nix/store/[a-z0-9]+-btop[^ /]*/bin/btop" e != null;
   expectedRight = c:
     [ "pulseaudio" "custom/wifi" ]
     ++ lib.optional (coffeeOn c) "custom/coffee"
@@ -169,8 +272,51 @@ let
   audioTip = a:
     let t = a.tooltip-format or "";
     in has "{desc}" t && has "{volume}%" t && lib.hasSuffix audioHints t && lib.hasSuffix "/bin/pavucontrol" (a.on-click or "");
-  sinkMute = a: builtins.match "/nix/store/[a-z0-9]+-wireplumber-[^ /]+/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" (a.on-click-right or "") != null;
+  wpRe = "/nix/store/[a-z0-9]+-waybar-panel/bin/waybar-panel";
+  sinkMute = a: builtins.match "${wpRe} close; /nix/store/[a-z0-9]+-wireplumber-[^ /]+/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" (a.on-click-right or "") != null;
   audioControls = a: sinkMute a && (a.scroll-step or null) == 5;
+
+  calSrc = builtins.readFile ../../../../modules/nixos/programs/waybar/calendar-popup.py;
+  calColors = captures "rgba\\(\"([a-z]+)\"" calSrc;
+  calArgs = wm: "--config \"$HOME/.config/waybar-${wm}/calendar.json\" --style \"$HOME/.config/waybar-${wm}/calendar.css\"";
+  calClick = wm: cmd:
+    let m = builtins.match "${wpRe} toggle calendar /nix/store/[a-z0-9]+-waybar-calendar/bin/waybar-calendar toggle (.*)" cmd;
+    in m == [ (calArgs wm) ];
+  isCalStop = line: builtins.match "/nix/store/[a-z0-9]+-procps-[^ /]+/bin/pkill -u \"[$]USER\" -f 'waybar-calendar[(]-wrapped[)][?] toggle' [|][|] true" line != null;
+  isCcStop = line: builtins.match ".*/bin/pkill .*'waybar-control-center[(]-wrapped[)][?] toggle'.*" line != null;
+  onChangeLines = c: key: lib.filter (l: l != "") (lib.splitString "\n" (builtins.unsafeDiscardStringContext ((hmOf c).xdg.configFile.${key}.onChange or "")));
+  clockUntouched = c: clock:
+    let span = "<span color='#[0-9a-fA-F]{6}'>[^<]*</span> ";
+    in builtins.match "${span}[{]:%d %b [|] %I:%M %p[}]" (clock.format or "") != null
+      && builtins.match "${span}[{]:%I:%M %p[}]" (clock.format-alt or "") != null
+      && (clock.locale or null) == c.myconfig.constants.mainLocale
+      && !(clock ? format-alt-click) && builtins.match "${wpRe} close" (clock.on-click or "") != null;
+  clockQuiet = clock: (clock.tooltip or true) == false && !(clock ? tooltip-format) && !(clock ? calendar);
+  calJsonKey = wm: "waybar-${wm}/calendar.json";
+  calCssKey = wm: "waybar-${wm}/calendar.css";
+  calOf = c: wm: let t = textOf c (calJsonKey wm); in if t == null then { } else builtins.fromJSON t;
+
+  calendarChecks = c: wm: bars:
+    let
+      bar0 = lib.head bars;
+      clock = bar0.clock or { };
+      cal = calOf c wm;
+      css = textOf c (calCssKey wm);
+      palette = (hmOf c).lib.stylix.colors.withHashtag;
+      undefined = lib.subtractLists (cssDefs css) (cssRefs css);
+      lines = onChangeLines c;
+    in
+    {
+      "${wm}: calendar: clock has no tooltip, tooltip-format or calendar block" = chk (lib.all (b: clockQuiet (b.clock or { })) bars) "clock ${builtins.toJSON clock}";
+      "${wm}: calendar: clock format, format-alt and locale are unchanged, left click keeps waybar's toggle and only closes panels" = chk (lib.all (b: clockUntouched c (b.clock or { })) bars) "clock ${builtins.toJSON clock}";
+      "${wm}: calendar: right click toggles the calendar panel with waybar-calendar and this bar's json and css" = chk (lib.all (b: calClick wm (b.clock.on-click-right or "")) bars) "on-click-right ${clock.on-click-right or "none"}";
+      "${wm}: calendar: calendar.json and calendar.css are generated" = chk (cal != { } && css != null && has ".day.today" css) "missing calendar json/css";
+      "${wm}: calendar: calendar.css references only defined colors, fg_today among them" = chk (css != null && undefined == [ ] && lib.elem "fg_today" (cssRefs css) && lib.elem "fg_today" (cssDefs css)) "undefined: ${toString (if css == null then [ ] else undefined)}";
+      "${wm}: calendar: json passes the bar locale and a glibc locale command" = chk ((cal.locale or null) == c.myconfig.constants.mainLocale && builtins.match "/nix/store/[a-z0-9]+-glibc-[^ /]+/bin/locale" (cal.localeCommand or "") != null) "locale ${toString (cal.locale or "none")}, localeCommand ${cal.localeCommand or "none"}";
+      "${wm}: calendar: colors.panel and colors.line are the palette base00 and base05, all the popup paints" = chk ((cal.colors or { }) == { panel = palette.base00; line = palette.base05; } && calColors != [ ] && lib.subtractLists (builtins.attrNames (cal.colors or { })) calColors == [ ]) "colors ${builtins.toJSON (cal.colors or null)}, asked ${toString calColors}";
+      "${wm}: calendar: a changed bar config drops both resident popups" = chk (lib.count isCalStop (lines (cfgKey wm)) == 1 && lib.count isCcStop (lines (cfgKey wm)) == 1) "onChange ${toString (lines (cfgKey wm))}";
+      "${wm}: calendar: changed calendar.json or calendar.css drops the resident popup" = chk (lib.all (k: let l = lines k; in lib.length l == 1 && isCalStop (lib.head l)) [ (calJsonKey wm) (calCssKey wm) ]) "onChange ${toString (lines (calJsonKey wm) ++ lines (calCssKey wm))}";
+    };
 
   barCommon = c: wm: bars:
     let
@@ -187,14 +333,14 @@ let
       cc = ccOf c wm;
       ccCss = textOf c (ccCssKey wm);
       ccBin = ccBinOf (builtins.unsafeDiscardStringContext (center.exec or ""));
-      otherSignals = lib.concatMap (m: lib.optional (builtins.isAttrs bar0.${m} && bar0.${m} ? signal) bar0.${m}.signal) (lib.filter (m: m != "custom/control-center") (modulesOf bar0));
+      otherSignals = lib.concatMap (m: lib.optional (bar0 ? ${m} && builtins.isAttrs bar0.${m} && bar0.${m} ? signal) bar0.${m}.signal) (lib.filter (m: m != "custom/control-center") (modulesOf bar0));
       icons = sorted (builtins.attrNames (center.format-icons or { }));
       bareSpan = v: builtins.match "<span color='#[0-9a-fA-F]{6}'>[^< ]+</span>" v != null;
       undefinedRefs = lib.subtractLists (cssDefs ccCss) (cssRefs ccCss);
       perf = bar0."custom/performance" or { };
       perfIcons = builtins.attrValues (perf.format-icons or { });
     in
-    {
+    calendarChecks c wm bars // panelChecks c wm bars // {
       "${wm}: config is non-empty JSON" = chk (bars != [ ] && lib.all (b: b ? layer && b ? modules-right) bars) "no bar with layer/modules-right";
       "${wm}: every listed module is defined" = allOk (lib.concatMap undefinedModules bars) "undefined modules";
       "${wm}: custom/notification iff swaync enabled" = chk (notifPresent == swayncOn c && (!notifPresent || bar0 ? "custom/notification")) "notification module ${toString notifPresent} vs swaync ${toString (swayncOn c)}";
@@ -205,26 +351,24 @@ let
       "${wm}: custom/performance format-icons cover exactly the levels performance.py returns" = chk (sorted (builtins.attrNames (perf.format-icons or { })) == sorted perfLevels && perfLevels != [ ]) "icons ${toString (builtins.attrNames (perf.format-icons or { }))}, levels ${toString perfLevels}";
       "${wm}: custom/performance icons differ per level" = chk (lib.length (lib.unique perfIcons) == 2) "icons not distinct";
       "${wm}: custom/performance runs the packaged performance.py with this waybar's cpuHotTemp" = chk (perfHot (perf.exec or "") == hotOpt c wm) "exec ${perf.exec or "none"}, option ${toString (hotOpt c wm)}";
-      "${wm}: custom/performance click opens btop in the configured terminal" = chk (perfClick c.myconfig.constants.terminal.name (builtins.unsafeDiscardStringContext (perf.on-click or ""))) "on-click ${perf.on-click or "none"}";
+      "${wm}: custom/performance click toggles btop in the configured terminal as the performance panel" = chk (perfClick c.myconfig.constants.terminal.name (builtins.unsafeDiscardStringContext (perf.on-click or ""))) "on-click ${perf.on-click or "none"}";
       "${wm}: custom/coffee defined iff coffee enabled" = chk (coffeePresent == coffeeOn c && (!coffeePresent || bar0 ? "custom/coffee")) "coffee module ${toString coffeePresent} vs coffee ${toString (coffeeOn c)}";
       "${wm}: custom/coffee refreshes on signal 8 and tests coffee.service" = chk (!coffeePresent || (coffee.signal or null == 8 && coffee.return-type or "" == "json" && has "is-active --quiet coffee.service" (coffee.exec or ""))) "signal ${toString (coffee.signal or "none")}, return-type ${coffee.return-type or "none"}";
-      "${wm}: custom/coffee left-click runs the installed coffee-toggle by store path, no right-click" = chk (!coffeePresent || (coffee.on-click or "" == toggleCmd c && toggleInstalled c && !(coffee ? on-click-right) && !(coffee ? on-click-middle))) "on-click ${coffee.on-click or "none"} vs ${toggleCmd c}, installed ${toString (toggleInstalled c)}";
+      "${wm}: custom/coffee left-click closes panels, then runs the installed coffee-toggle by store path, no right-click" = chk (!coffeePresent || (coffee.on-click or "" == closing (toggleCmd c) && toggleInstalled c && !(coffee ? on-click-right) && !(coffee ? on-click-middle))) "on-click ${coffee.on-click or "none"} vs ${toggleCmd c}, installed ${toString (toggleInstalled c)}";
       "${wm}: custom/coffee is always shown (off prints class off with a glyph) and re-polls every <= 10 s" = chk (!coffeePresent || (offShown (coffee.exec or "") && (coffee.interval or 0) > 0 && coffee.interval <= 10)) "interval ${toString (coffee.interval or "none")}, off branch shown ${toString (offShown (coffee.exec or ""))}";
       "${wm}: control-center signal equals the airplane script's RTMIN signal and is unique" = chk (center.signal or null == scriptSignal airplaneSrc && scriptSignal airplaneSrc != null && !(lib.elem center.signal otherSignals)) "signal ${toString (center.signal or "none")}, script ${toString (scriptSignal airplaneSrc)}, others ${toString otherSignals}";
       "${wm}: control-center is a polled json module" = chk (center.return-type or "" == "json" && (center.interval or 0) > 0) "return-type ${center.return-type or "none"}, interval ${toString (center.interval or "none")}";
       "${wm}: control-center shows the icon then the status text, with no padding of its own and never hidden" = chk (center.format or "" == "{icon}{text}" && icons != [ ] && lib.all bareSpan (builtins.attrValues (center.format-icons or { })) && !(center.hide-empty-text or false)) "format ${center.format or "none"}, hide-empty-text ${lib.boolToString (center.hide-empty-text or false)}, icons ${builtins.toJSON (center.format-icons or { })}";
       "${wm}: control-center format-icons cover exactly the states bar_state returns" = chk (icons == sorted (barStates ccSrc) && icons != [ ]) "icons ${toString icons}, states ${toString (barStates ccSrc)}";
-      "${wm}: control-center on-click activates the running panel, else starts it with this bar's json and css" = chk (ccBin != null && has "busctl --user call dev.krit.WaybarControlCenter " (center.on-click or "") && lib.hasSuffix "|| ${ccBin} toggle ${ccArgs wm} --style \"$HOME/.config/waybar-${wm}/control-center.css\"" (center.on-click or "") && center.exec == "${ccBin} status ${ccArgs wm}") "exec ${center.exec or "none"}, on-click ${center.on-click or "none"}";
+      "${wm}: control-center on-click toggles the control-center panel with this bar's json and css" = chk (ccBin != null && center.on-click or "" == "${wp} toggle control-center ${toString ccBin} toggle ${ccArgs wm} --style \"$HOME/.config/waybar-${wm}/control-center.css\"" && center.exec == "${toString ccBin} status ${ccArgs wm}") "exec ${center.exec or "none"}, on-click ${center.on-click or "none"}";
       "${wm}: control-center.json and control-center.css are generated" = chk (cc != { } && ccCss != null && has ".panel" ccCss) "missing panel json/css";
       "${wm}: control-center.css references only defined colors" = chk (ccCss != null && undefinedRefs == [ ] && cssRefs ccCss != [ ]) "undefined: ${toString undefinedRefs}";
       "${wm}: control-center.json has every color the panel asks for" = chk (lib.subtractLists (builtins.attrNames (cc.colors or { })) (panelColors ccSrc) == [ ] && panelColors ccSrc != [ ]) "missing: ${toString (lib.subtractLists (builtins.attrNames (cc.colors or { })) (panelColors ccSrc))}";
-      "${wm}: panel opens below the bar, inside its right margin" = chk ((cc.top or 0) > bar0.margin-top + bar0.height && (cc.right or 0) >= bar0.margin-right) "top ${toString (cc.top or "none")}, right ${toString (cc.right or "none")}";
+      "${wm}: panel stays inside the bar's right margin" = chk ((cc.right or 0) >= bar0.margin-right) "right ${toString (cc.right or "none")}";
       "${wm}: power commands are systemctl suspend, reboot, poweroff" = chk (wrongPower cc == [ ]) "wrong: ${lib.concatMapStringsSep ", " (v: "${v}=${cc.${v} or "<none>"}") (wrongPower cc)}";
       "${wm}: no other panel command touches power" = chk (strayPower cc == [ ]) "power verbs in: ${toString (strayPower cc)}";
       "${wm}: panel airplane bin is the installed airplane, null when disabled" = chk (cc ? airplane && (if airplaneOn c then cc.airplane == airplaneBin c && airplaneInstalled c else cc.airplane == null)) "airplane ${toString (cc.airplane or "null")}, enabled ${toString (airplaneOn c)}";
-      "${wm}: panel bluetoothOpen is blueman-manager iff bluetooth enabled" = chk (cc ? bluetoothOpen && cc.bluetoothOpen == (if c.myconfig.bluetooth.enable then "blueman-manager" else null)) "bluetoothOpen ${toString (cc.bluetoothOpen or "null")}, enabled ${toString c.myconfig.bluetooth.enable}";
       "${wm}: panel bluetoothToggle is a command iff bluetooth enabled, else null" = chk (cc ? bluetoothToggle && (if c.myconfig.bluetooth.enable then builtins.isString cc.bluetoothToggle && cc.bluetoothToggle != "" else cc.bluetoothToggle == null)) "bluetoothToggle ${toString (cc.bluetoothToggle or "null")}, enabled ${toString c.myconfig.bluetooth.enable}";
-      "${wm}: panel closeNotifications closes the swaync panel iff swaync enabled, else null" = chk (cc ? closeNotifications && cc.closeNotifications == (if swayncOn c then "swaync-client -cp -sw" else null)) "closeNotifications ${toString (cc.closeNotifications or "null")}, enabled ${toString (swayncOn c)}";
       "${wm}: panel weather and weatherOpen query the configured location" = chk (has "wttr.in/${lib.escapeURL c.myconfig.constants.weather}?" (cc.weather or "") && has "wttr.in/${lib.escapeURL c.myconfig.constants.weather}'" (cc.weatherOpen or "")) "weather ${cc.weather or "none"}, open ${cc.weatherOpen or "none"}";
       "${wm}: panel layouts are the format-* entries of waybarLayout" = chk ((cc.layouts or null) == lib.filterAttrs (n: _: lib.hasPrefix "format-" n) c.myconfig.programs."waybar-${wm}".waybarLayout && cc.layouts != { }) "layouts ${builtins.toJSON (cc.layouts or null)}";
       "${wm}: style.css styles #custom-control-center and its low / critical classes" = chk (has "#custom-control-center" css && has "#custom-control-center.low" css && has "#custom-control-center.critical" css) "missing rule in style.css";
@@ -307,7 +451,7 @@ let
       "driftwm: unit bound to driftwm.service" = chk (svc.Install.WantedBy == [ "driftwm.service" ] && svc.Unit.PartOf == [ "driftwm.service" ] && svc.Unit.After == [ "driftwm.service" ]) "WantedBy ${toString svc.Install.WantedBy}";
     };
 
-  sharedModules = [ "custom/wifi" "custom/performance" "custom/coffee" "custom/notification" "pulseaudio" "clock" ];
+  sharedModules = [ "custom/wifi" "custom/performance" "custom/coffee" "custom/notification" "pulseaudio" ];
   unifyWm = wm: v: builtins.fromJSON (builtins.replaceStrings [ "waybar-${wm}/" ] [ "waybar-WM/" ] (builtins.toJSON v));
   driftChecks = c:
     let
@@ -320,6 +464,9 @@ let
       (map
         (m: { name = "drift: ${m} identical across hyprland/niri/mango/driftwm"; value = drift (_: bar: bar.${m} or null); })
         sharedModules) // {
+      "drift: clock differs only by the config path" = drift (wm: bar: unifyWm wm (bar.clock or null));
+      "drift: calendar.json identical across hyprland/niri/mango/driftwm" = drift (wm: _: calOf c wm);
+      "drift: calendar.css identical across hyprland/niri/mango/driftwm" = drift (wm: _: textOf c (calCssKey wm));
       "drift: custom/control-center differs only by the config path" = drift (wm: bar: unifyWm wm (bar."custom/control-center" or null));
       "drift: control-center.json differs only in the keyboard keys" = drift (wm: _: removeAttrs (ccOf c wm) [ "keyboardState" "keyboardNext" "layouts" ]);
       "drift: control-center.css identical across hyprland/niri/mango/driftwm" = drift (wm: _: textOf c (ccCssKey wm));
@@ -363,11 +510,12 @@ let
     hyprlandChecks c // niriChecks c // driftwmChecks c // warningChecks c
     // (if hasMango then mangoChecks c mangoMons // driftChecks c else { "mango: waybar absent when mango disabled" = chk (textOf c (cfgKey "mango") == null) "mango waybar config generated without mango"; });
 
-  results = lib.mapAttrs perVariant variants // { fixture-kde-only = kdeOnlyChecks; };
+  results = lib.mapAttrs perVariant variants // { fixture-kde-only = kdeOnlyChecks; waybar-panel = openerChecks; };
 
-  alwaysPkgs = [ "btop" "networkmanager" "networkmanagerapplet" "pavucontrol" "wireplumber" "xdg-utils" ];
+  alwaysPkgs = [ "waybar-panel" "btop" "networkmanager" "networkmanagerapplet" "pavucontrol" "wireplumber" "xdg-utils" ];
   bluetoothPkgs = [ "blueman" "bluez" ];
-  swayncPkgs = [ "swaynotificationcenter" ];
+  swayncPkg = "swaynotificationcenter";
+  swayncPkgs = [ swayncPkg ];
 
   aloneHost = wm: bluetooth: swaync: waybar: fx.mkNixos [{
     myconfig.programs = lib.genAttrs wms (w: { enable = mk (w == wm); }) // { "waybar-${wm}".enable = mk waybar; };
@@ -376,7 +524,7 @@ let
     myconfig.services.coffee.enable = mk false;
     myconfig.services.airplane.enable = mk false;
   }];
-  countIn = host: name: lib.count (p: (p.outPath or null) == host.pkgs.${name}.outPath) (hmOf host.config).home.packages;
+  countIn = host: name: lib.count (p: (p.outPath or null) == (if name == swayncPkg then panels.swaync else if name == "waybar-panel" then panels.opener else host.pkgs.${name}).outPath) (hmOf host.config).home.packages;
 
   # Counted against the same host without this waybar, so packages other modules install do not pass the check.
   aloneChecks = wm: bluetooth: swaync:
@@ -392,6 +540,10 @@ let
       "${label}: fixture runs only this waybar, the off twin none" = chk (lib.all (w: on.config.myconfig.programs.${w}.enable == (w == wm) && (textOf on.config (cfgKey w) != null) == (w == wm) && textOf off.config (cfgKey w) == null) wms) "fixture not isolated";
       "${label}: the waybar installs everything it runs in home.packages" = allOk (lib.filter (n: added n < 1) wanted) "not installed by the waybar";
       "${label}: the waybar installs nothing for a disabled feature" = allOk (lib.filter (n: added n != 0) unwanted) "installed although disabled";
+    }
+    // lib.optionalAttrs swaync {
+      "${label}: with the bar off swaync still installs waybar-panel for the shortcut" = chk (openerIn off.config) "waybar-panel not installed";
+      "${label}: only the patched swaync is in home.packages" = chk (swayncIn on.config != [ ] && lib.all (p: p.outPath == panels.swaync.outPath) (swayncIn on.config)) "home.packages ${toString (map (p: noCtx p.outPath) (swayncIn on.config))}";
     };
 
   packages = lib.foldl' (a: v: a // v) { } (lib.concatMap (wm: [ (aloneChecks wm true false) (aloneChecks wm false true) ]) wms);
@@ -401,7 +553,7 @@ let
       lib.foldl' (a: wm: let b = barsOf c wm; in if b == null then a else a // snippetsOf "${name}/${wm}" b) { } wms)
     variants);
 
-  panelKeys = [ "keyboardState" "keyboardNext" "weather" "weatherOpen" "micToggle" "bluetoothOpen" "bluetoothToggle" "closeNotifications" "suspend" "reboot" "poweroff" ];
+  panelKeys = [ "keyboardState" "keyboardNext" "weather" "weatherOpen" "micToggle" "bluetoothOpen" "airplaneMenu" "bluetoothToggle" "suspend" "reboot" "poweroff" ];
   panelSnippets = lib.foldl' (acc: v: acc // v) { } (lib.mapAttrsToList
     (name: c: lib.listToAttrs (lib.concatMap
       (wm: lib.concatMap (k: let v = (ccOf c wm).${k} or null; in lib.optional (builtins.isString v) { name = "${name}/${wm}/panel.${k}"; value = v; }) panelKeys)
@@ -411,7 +563,7 @@ let
   jsonTexts = lib.foldl' (acc: v: acc // v) { } (lib.mapAttrsToList
     (name: c: lib.listToAttrs (lib.concatMap
       (wm: lib.concatMap (f: let t = textOf c f.key; in lib.optional (t != null) { name = "${name}/${wm}${f.suffix}"; value = t; })
-        [{ key = cfgKey wm; suffix = ""; } { key = ccJsonKey wm; suffix = "/panel"; }])
+        [{ key = cfgKey wm; suffix = ""; } { key = ccJsonKey wm; suffix = "/panel"; } { key = calJsonKey wm; suffix = "/calendar"; }])
       wms))
     variants);
 
@@ -422,8 +574,33 @@ let
     userHost = builtins.head (lib.drop 1 (lib.splitString "echo \"" (builtins.unsafeDiscardStringContext titleExec)));
   };
 
+  calendarDrvs = lib.genAttrs wms (wm: lib.head (lib.filter (lib.hasSuffix "-waybar-calendar.drv") (builtins.attrNames (builtins.getContext (hmOf full.config).xdg.configFile.${cfgKey wm}.text))));
+
   sample = [ "name:^DP-9$,width:1,height:1,refresh:60,x:0,y:0,scale:1" "name:eDP-1,width:1" ];
   control = {
+    "calendar matchers reject another bar, a plain start, a bare stop and a tooltip clock" = chk
+      (
+        let
+          bar = "/nix/store/a-waybar-panel/bin/waybar-panel";
+          good = "${bar} toggle calendar /nix/store/b-waybar-calendar/bin/waybar-calendar toggle ${calArgs "niri"}";
+          clock = { format = "<span color='#aabbcc'>x</span> {:%d %b | %I:%M %p}"; format-alt = "<span color='#aabbcc'>x</span> {:%I:%M %p}"; locale = full.config.myconfig.constants.mainLocale; tooltip = false; on-click = "${bar} close"; };
+        in
+        calClick "niri" good && !(calClick "mango" good) && !(calClick "niri" "waybar-calendar toggle ${calArgs "niri"}")
+        && !(isCalStop "pkill waybar")
+        && clockQuiet clock && !(clockQuiet (removeAttrs clock [ "tooltip" ])) && !(clockQuiet (clock // { tooltip-format = "x"; })) && !(clockQuiet (clock // { calendar = { }; }))
+        && clockUntouched full.config clock && !(clockUntouched full.config (clock // { on-click = "x"; })) && !(clockUntouched full.config (removeAttrs clock [ "on-click" ])) && !(clockUntouched full.config (clock // { format-alt-click = "click-right"; })) && !(clockUntouched full.config (clock // { format-alt = "{:%H:%M}"; })) && !(clockUntouched full.config (clock // { locale = "xx"; }))
+      ) "matcher too loose";
+    "panel checks cover both swaync states" = chk (swayncOn full.config && !(swayncOn bare.config)) "swaync gate not covered";
+    "click collector catches a bypassing command, another key and a missing one" = chk
+      (
+        let got = clicksOf { "custom/x" = { on-click = "pavucontrol"; on-click-middle = "y"; on-scroll-up = "z"; format = "f"; }; layer = "top"; };
+        in got == { "custom/x on-click" = "pavucontrol"; "custom/x on-click-middle" = "y"; }
+          && clickDiff { "custom/x on-click" = "${wp} close"; "clock on-click" = "a"; } got == [ "clock on-click" "custom/x on-click" "custom/x on-click-middle" ]
+          && clickDiff got got == [ ]
+      ) "collector too loose";
+    "panel name parser reads bar commands, json and niri argv, and panel.sh's list" = chk (toggledIn "a/waybar-panel toggle volume x; waybar-panel\" \"toggle\" \"notifications\"; waybar-panel close; waybar-panel toggle airplane-menu y" == [ "volume" "notifications" "airplane-menu" ] && lib.length panelList == 8) "got ${toString panelList}";
+    "patched-swaync detector rejects the stock package" = chk (!(isPatchedSwaync full.pkgs.swaynotificationcenter)) "stock swaync counted as patched";
+    "the terminal fixture differs from the default terminal" = chk (ownTempHost.config.myconfig.constants.terminal.name != full.config.myconfig.constants.terminal.name && lib.all (wm: perfClick "test-terminal" (noCtx ((perfOf ownTempHost.config wm).on-click or ""))) wms) "click ignores constants.terminal.name";
     "custom/performance is the same module under another hostname" = chk (full.config.myconfig.constants.hostname != bare.config.myconfig.constants.hostname && lib.all (wm: perfOf full.config wm == perfOf bare.config wm && perfOf full.config wm != { }) wms) "module depends on the hostname, or the fixtures share one";
     "performance.py and its definition name no host or machine type" = chk (perfNix != "" && has "performance.py" perfNix && hostRefs perfSrc == [ ] && hostRefs perfNix == [ ]) "found: ${toString (hostRefs perfSrc ++ hostRefs perfNix)}";
     "pulseaudio tooltip matcher rejects missing, stale or reordered hints" = chk
@@ -439,10 +616,11 @@ let
       (
         let
           wpctl = "/nix/store/abc-wireplumber-1/bin/wpctl";
-          good = { on-click-right = "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle"; scroll-step = 5; };
+          close = "/nix/store/abc-waybar-panel/bin/waybar-panel close; ";
+          good = { on-click-right = "${close}${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle"; scroll-step = 5; };
         in
         audioControls good
-        && lib.all (cmd: !(audioControls (good // { on-click-right = cmd; }))) [ "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" "${wpctl} set-mute @DEFAULT_AUDIO_SOURCE@ toggle" "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ 1" ]
+        && lib.all (cmd: !(audioControls (good // { on-click-right = cmd; }))) [ "${close}wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle" "${close}${wpctl} set-mute @DEFAULT_AUDIO_SOURCE@ toggle" "${close}${wpctl} set-mute @DEFAULT_AUDIO_SINK@ 1" ]
         && !(audioControls (good // { scroll-step = 1; }))
         && !(audioControls (removeAttrs good [ "scroll-step" ]))
         && !(audioControls (removeAttrs good [ "on-click-right" ]))
@@ -453,7 +631,7 @@ let
     "configured disks reach every waybar, none by default" = chk (lib.all (wm: has "--disks=[{\"label\":\"Games\",\"path\":\"/mnt/data/games\",\"temperature\":true}]" ((perfOf diskHost.config wm).exec or "") && !(has "--disks" ((perfOf full.config wm).exec or ""))) wms) "execs: ${lib.concatMapStringsSep "; " (wm: (perfOf diskHost.config wm).exec or "none") wms}";
     "every waybar passes the tooltip colours" = chk (lib.all (wm: let e = (perfOf full.config wm).exec or ""; in lib.all (n: has "--color-${n}=#" e) [ "ok" "warn" "hot" "busy" "bg" ]) wms) "execs: ${lib.concatMapStringsSep "; " (wm: (perfOf full.config wm).exec or "none") wms}";
     "each waybar passes its own cpuHotTemp, not another one's" = chk (lib.all (wm: perfHot ((perfOf ownTempHost.config wm).exec or "") == ownTemps.${wm}) wms) "execs: ${lib.concatMapStringsSep "; " (wm: (perfOf ownTempHost.config wm).exec or "none") wms}";
-    "performance exec and click matchers reject other commands" = chk (perfHot "python3 performance.py --cpu-hot 90" == null && perfHot "/nix/store/a-python3-3/bin/python3 /nix/store/b-performance.py" == null && !(perfClick "kitty" "foot -e /nix/store/a/bin/btop") && !(perfClick "kitty" "kitty -e /nix/store/a/bin/htop")) "matcher too loose";
+    "performance exec and click matchers reject other commands" = chk (perfHot "python3 performance.py --cpu-hot 90" == null && perfHot "/nix/store/a-python3-3/bin/python3 /nix/store/b-performance.py" == null && perfClick "kitty" "/nix/store/a-waybar-panel/bin/waybar-panel toggle performance kitty -e /nix/store/a-waybar-panel/bin/waybar-panel run performance /nix/store/a-btop-1/bin/btop" && !(perfClick "foot" "/nix/store/a-waybar-panel/bin/waybar-panel toggle performance kitty -e /nix/store/a-waybar-panel/bin/waybar-panel run performance /nix/store/a-btop-1/bin/btop") && !(perfClick "kitty" "kitty -e /nix/store/a-btop-1/bin/btop")) "matcher too loose";
     "monitor name parser strips anchors" = chk (monitorNames sample == [ "DP-9" "eDP-1" ]) "got ${toString (monitorNames sample)}";
     "widget checks are not vacuous: a variant enables airplane, coffee and bluetooth, one none" = chk (airplaneOn full.config && coffeeOn full.config && full.config.myconfig.bluetooth.enable && !(airplaneOn bare.config) && !(coffeeOn bare.config) && !bare.config.myconfig.bluetooth.enable) "fixtures do not cover both sides";
     "a variant separates the swaync and bluetooth gates" = chk (swayncOn noMonitors.config && !noMonitors.config.myconfig.bluetooth.enable) "no variant with swaync on and bluetooth off";
@@ -475,7 +653,7 @@ let
   };
 in
 {
-  inherit results control packages title;
+  inherit results control packages title calendarDrvs;
   snippets = snippets // panelSnippets;
   json-texts = jsonTexts;
 }

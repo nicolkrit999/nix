@@ -316,6 +316,8 @@ let
         crit = text c.base08 c.base00;
         tooltip = text c.base00 c.base05;
         tagEmpty = text c.base01 c.base04;
+        # the number inside the calendar popup's accent circle
+        today = text c.base0D c.base00;
         # control-center section headings, on the panel's base00
         heading = accentOn c.base00 4.5 c.base0D;
       };
@@ -348,7 +350,7 @@ let
           "base0E"
           "base0F"
         ]
-        + lib.concatMapStrings (n: "@define-color fg_${n} ${fg.${n}};\n") [ "pill" "active" "hover" "crit" "tooltip" "tagEmpty" "heading" ]
+        + lib.concatMapStrings (n: "@define-color fg_${n} ${fg.${n}};\n") [ "pill" "active" "hover" "crit" "tooltip" "tagEmpty" "heading" "today" ]
         + lib.concatMapStrings (n: "@define-color ring_${n} ${ring.${n}};\n") [ "active" "warn" "visible" ];
     };
 
@@ -359,25 +361,53 @@ let
       inherit (myconfig.constants) hostname mainLocale user;
       jq = "${pkgs.jq}/bin/jq";
       weather = lib.escapeURL myconfig.constants.weather;
+      panels = import ./panel-lib.nix { inherit pkgs; };
+      wp = lib.getExe panels.opener;
+      # A bar click that opens nothing still closes what is open.
+      closePanels = "${wp} close";
+      windowPanel = name: launcher: command: "${wp} toggle ${name} ${launcher}${wp} run ${name} ${command}";
 
-      controlCenter = pkgs.stdenvNoCC.mkDerivation {
+      # A GTK4 layer-shell popup of the bar: its package, the command that opens or closes it, and the
+      # command that drops the resident process.
+      mkPopup = { name, script, panelName, wrapperArgs ? "" }:
+        let
+          package = pkgs.stdenvNoCC.mkDerivation {
+            inherit name;
+            dontUnpack = true;
+            nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection ];
+            buildInputs = [ pkgs.gtk4 pkgs.gtk4-layer-shell ];
+            installPhase = ''
+              install -Dm755 ${script} $out/bin/${name}
+              sed -i '1i #!${pkgs.python3.withPackages (ps: [ ps.pygobject3 ])}/bin/python3' $out/bin/${name}
+            '';
+            preFixup = ''
+              gappsWrapperArgs+=(--set CC_LAYER_SHELL ${pkgs.gtk4-layer-shell}/lib/libgtk4-layer-shell.so ${wrapperArgs})
+            '';
+            meta.mainProgram = name;
+          };
+        in
+        {
+          inherit package;
+          # waybar-panel activates the running popup, or runs this to start it.
+          toggle = args: "${wp} toggle ${panelName} ${lib.getExe package} toggle ${args}";
+          # The process stays running: drop it when anything it was started from changes.
+          stop = "${pkgs.procps}/bin/pkill -u \"$USER\" -f '${name}(-wrapped)? toggle' || true";
+        };
+      popupArgs = name: file: "--config \"$HOME/.config/waybar-${name}/${file}.json\"";
+      popupStyle = name: file: "--style \"$HOME/.config/waybar-${name}/${file}.css\"";
+
+      controlCenter = mkPopup {
         name = "waybar-control-center";
-        dontUnpack = true;
-        nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection ];
-        buildInputs = [ pkgs.gtk4 pkgs.gtk4-layer-shell ];
-        installPhase = ''
-          install -Dm755 ${./control-center.py} $out/bin/waybar-control-center
-          sed -i '1i #!${pkgs.python3.withPackages (ps: [ ps.pygobject3 ])}/bin/python3' $out/bin/waybar-control-center
-        '';
-        preFixup = ''
-          gappsWrapperArgs+=(--set CC_LAYER_SHELL ${pkgs.gtk4-layer-shell}/lib/libgtk4-layer-shell.so)
-        '';
-        meta.mainProgram = "waybar-control-center";
+        script = ./control-center.py;
+        panelName = "control-center";
       };
-      controlCenterArgs = name: "--config \"$HOME/.config/waybar-${name}/control-center.json\"";
-
-      # The panel process stays running: drop it when anything it was started from changes.
-      controlCenterStop = "${pkgs.procps}/bin/pkill -u \"$USER\" -f 'waybar-control-center(-wrapped)? toggle' || true";
+      calendarPopup = mkPopup {
+        name = "waybar-calendar";
+        script = ./calendar-popup.py;
+        panelName = "calendar";
+        # borrows the control center's smooth corners
+        wrapperArgs = "--set CALENDAR_SURFACE ${./control-center.py}";
+      };
 
       # The bar icon and its panel. keyboard = { state; next; layouts; } is the only per-compositor part.
       controlCenterModule = name: {
@@ -389,11 +419,21 @@ let
           low = "<span color='${t.accent c.base09}'>󱕂</span>";
           critical = "<span color='${t.fg.crit}'>󱕂</span>";
         };
-        exec = "${lib.getExe controlCenter} status ${controlCenterArgs name}";
-        # Activate the running panel, or start it: a fresh python client alone takes longer than the panel.
-        on-click = "${pkgs.systemd}/bin/busctl --user call dev.krit.WaybarControlCenter /dev/krit/WaybarControlCenter org.freedesktop.Application Activate 'a{sv}' 0 2>/dev/null || ${lib.getExe controlCenter} toggle ${controlCenterArgs name} --style \"$HOME/.config/waybar-${name}/control-center.css\"";
+        exec = "${lib.getExe controlCenter.package} status ${popupArgs name "control-center"}";
+        on-click = controlCenter.toggle "${popupArgs name "control-center"} ${popupStyle name "control-center"}";
         signal = 9;
         interval = 5;
+      };
+
+      # Left click swaps the format (waybar's own), right click opens or closes the calendar popup.
+      clockModule = name: {
+        locale = mainLocale;
+        format = "<span color='${t.accent c.base0E}'></span> {:%d %b | %I:%M %p}";
+        format-alt = "<span color='${t.accent c.base0E}'></span> {:%I:%M %p}";
+        tooltip = false;
+        # beside waybar's own format toggle
+        on-click = closePanels;
+        on-click-right = calendarPopup.toggle "${popupArgs name "calendar"} ${popupStyle name "calendar"}";
       };
 
       # With the sensor panel its limit and sensors apply, so both show the same; else each waybar's cpuHotTemp.
@@ -433,11 +473,13 @@ let
         };
         exec = "${pkgs.python3}/bin/python3 -I ${performanceScript}/performance.py ${performanceLimits cpuHotTemp} ${performanceColors}${performanceDisks}";
         interval = 5;
-        on-click = "${myconfig.constants.terminal.name} -e ${lib.getExe pkgs.btop}";
+        on-click = windowPanel "performance" "${myconfig.constants.terminal.name} -e " (lib.getExe pkgs.btop);
       };
 
+      # The popups' surfaces start below the bar.
+      popupGap = 8;
       controlCenterConfig = bar: keyboard: {
-        top = bar.margin-top + bar.height + 8;
+        top = popupGap;
         right = bar.margin-right + 4;
         colors = lib.genAttrs [ "base08" "base09" "base0A" "base0B" "base0C" "base0D" "base0E" ] (n: t.accent c.${n}) // {
           # surfaces the panel paints itself
@@ -454,17 +496,24 @@ let
         weatherOpen = "${pkgs.xdg-utils}/bin/xdg-open 'https://wttr.in/${weather}'";
         micToggle = "wpctl inspect @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1 && wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
         airplane = if myconfig.services.airplane.enable then "${myconfig.services.airplane.package}/bin/airplane" else null;
-        bluetoothOpen = if myconfig.bluetooth.enable then "blueman-manager" else null;
+        airplaneMenu = if myconfig.services.airplane.enable then windowPanel "airplane-menu" "" "${myconfig.services.airplane.package}/bin/airplane pick" else null;
+        bluetoothOpen = if myconfig.bluetooth.enable then windowPanel "bluetooth" "" "blueman-manager" else null;
         # unblock first: a soft-blocked adapter refuses to power on
         bluetoothToggle = if myconfig.bluetooth.enable then ''if bluetoothctl show | grep -q "Powered: yes"; then bluetoothctl power off; else ${pkgs.util-linux}/bin/rfkill unblock bluetooth; sleep 1; bluetoothctl power on; fi'' else null;
-        closeNotifications = if myconfig.services.swaync.enable then "swaync-client -cp -sw" else null;
         suspend = "${pkgs.systemd}/bin/systemctl suspend";
         reboot = "${pkgs.systemd}/bin/systemctl reboot";
         poweroff = "${pkgs.systemd}/bin/systemctl poweroff";
       };
+
+      calendarConfig = {
+        top = popupGap;
+        locale = mainLocale;
+        localeCommand = "${lib.getBin pkgs.glibc}/bin/locale";
+        colors = { panel = c.base00; line = c.base05; };
+      };
     in
     {
-      inherit c t jq controlCenterModule performanceModule;
+      inherit c t jq closePanels clockModule controlCenterModule performanceModule;
       userHost = "${user}<span font_family='JetBrainsMono Nerd Font Propo'>󱄅</span>${hostname}";
       workspacesCss = builtins.readFile ./workspaces.css;
 
@@ -498,9 +547,9 @@ let
             car = "󰄋";
             default = [ "󰕿" "󰖀" "󰕾" ];
           };
-          on-click = lib.getExe pkgs.pavucontrol;
+          on-click = windowPanel "volume" "" (lib.getExe pkgs.pavucontrol);
           tooltip-format = "{desc}\nVolume {volume}%\nClick to open the volume mixer\nRight click to mute or unmute\nScroll to change the volume by 5%";
-          on-click-right = "${lib.getExe' pkgs.wireplumber "wpctl"} set-mute @DEFAULT_AUDIO_SINK@ toggle";
+          on-click-right = "${closePanels}; ${lib.getExe' pkgs.wireplumber "wpctl"} set-mute @DEFAULT_AUDIO_SINK@ toggle";
           scroll-step = 5;
         };
 
@@ -514,22 +563,9 @@ let
               printf '{"text":"%s","class":"off","tooltip":"%s"}\n' "<span color='${t.accent c.base08}'>󰾪</span>" "Coffee mode off. Click to turn it on"
             fi
           '';
-          on-click = "${myconfig.services.coffee.togglePackage}/bin/coffee-toggle";
+          on-click = "${closePanels}; ${myconfig.services.coffee.togglePackage}/bin/coffee-toggle";
           signal = 8;
           interval = 5;
-        };
-
-        "clock" = {
-          locale = mainLocale;
-          format = "<span color='${t.accent c.base0E}'></span> {:%d %b | %I:%M %p}";
-          format-alt = "<span color='${t.accent c.base0E}'></span> {:%I:%M %p}";
-          tooltip-format = "<tt><small>{calendar}</small></tt>";
-          calendar = {
-            mode = "year";
-            mode-mon-col = 3;
-            weeks-pos = "right";
-            on-scroll = 1;
-          };
         };
 
         "custom/notification" = {
@@ -550,8 +586,8 @@ let
                    }'
           '';
           restart-interval = 5;
-          on-click = "swaync-client -t -sw";
-          on-click-right = "swaync-client -d -sw";
+          on-click = "${wp} toggle notifications";
+          on-click-right = "${closePanels} notifications; swaync-client -d -sw";
         };
 
         "custom/wifi" = {
@@ -599,7 +635,7 @@ let
             ${jq} -cn --arg text "$text" --arg tooltip "$tip" '{text: $text, tooltip: ($tooltip | @html)}'
           '';
           interval = 5;
-          on-click = "${pkgs.networkmanagerapplet}/bin/nm-connection-editor";
+          on-click = windowPanel "network" "" "${pkgs.networkmanagerapplet}/bin/nm-connection-editor";
         };
       };
 
@@ -613,6 +649,7 @@ let
           # Everything the bar and its panel run, so any one of the waybars works on its own.
           home.packages = [ pkgs.nerd-fonts.jetbrains-mono ] ++ lib.optionals enable (
             [
+              panels.opener
               pkgs.btop
               pkgs.networkmanager # nmcli
               pkgs.networkmanagerapplet # nm-connection-editor
@@ -621,13 +658,13 @@ let
               pkgs.xdg-utils
             ]
             ++ lib.optionals myconfig.bluetooth.enable [ pkgs.blueman pkgs.bluez ]
-            ++ lib.optional myconfig.services.swaync.enable pkgs.swaynotificationcenter
+            ++ lib.optional myconfig.services.swaync.enable panels.swaync
           );
           fonts.fontconfig.enable = true;
 
           xdg.configFile."${dir}/config" = lib.mkIf enable {
             text = builtins.toJSON config;
-            onChange = controlCenterStop;
+            onChange = "${controlCenter.stop}\n${calendarPopup.stop}";
           };
           xdg.configFile."${dir}/style.css" = lib.mkIf enable {
             text = "${t.cssVariables}\n${builtins.readFile ./common-head.css}${css}${builtins.readFile ./common-tail.css}\n";
@@ -635,11 +672,20 @@ let
 
           xdg.configFile."${dir}/control-center.json" = lib.mkIf enable {
             text = builtins.toJSON (controlCenterConfig (if builtins.isList config then builtins.head config else config) keyboard);
-            onChange = controlCenterStop;
+            onChange = controlCenter.stop;
           };
           xdg.configFile."${dir}/control-center.css" = lib.mkIf enable {
             text = "${t.cssVariables}\n${builtins.readFile ./control-center.css}";
-            onChange = controlCenterStop;
+            onChange = controlCenter.stop;
+          };
+
+          xdg.configFile."${dir}/calendar.json" = lib.mkIf enable {
+            text = builtins.toJSON (calendarConfig);
+            onChange = calendarPopup.stop;
+          };
+          xdg.configFile."${dir}/calendar.css" = lib.mkIf enable {
+            text = "${t.cssVariables}\n${builtins.readFile ./calendar-popup.css}";
+            onChange = calendarPopup.stop;
           };
 
           systemd.user.services.${dir} = lib.mkIf enable {

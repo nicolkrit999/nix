@@ -104,15 +104,17 @@ SCENARIOS=(scenario-auto-cpufreq-sddm-astronaut.nix scenario-tlp-sddm-pixie.nix)
 run_value_check() {
   local file="$1" name="$2"
   printf "  %-55s " "value: $name ($file)"
-  local out
-  if out=$(nix eval --raw --impure --option allow-import-from-derivation false --file "$DIR/$file" "checks.$name" 2>&1) && [[ "$out" == "ok" ]]; then
+  local out err
+  err=$(mktemp)
+  if out=$(nix eval --raw --impure --option allow-import-from-derivation false --file "$DIR/$file" "checks.$name" 2>"$err") && [[ "$out" == "ok" ]]; then
     printf "${GREEN}✓ ok${NC}\n"
     ((PASS++)) || true
   else
     printf "${RED}✗ fail${NC}\n"
     ((FAIL++)) || true
-    FAILURES+=("value: $name ($file)|VALUE CHECK|$(echo "$out" | grep -E "FAIL|error:" | head -4 | tr '\n' '~')")
+    FAILURES+=("value: $name ($file)|VALUE CHECK|$({ echo "$out"; cat "$err"; } | grep -E "FAIL|error:" | head -4 | tr '\n' '~' || true)")
   fi
+  rm -f "$err"
 }
 
 # ── run ───────────────────────────────────────────────────────────────────────

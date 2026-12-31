@@ -45,7 +45,7 @@ delib.module {
         clipboard = if vicinaeEnabled then [ "vicinae" "vicinae://launch/clipboard/history" ] else null;
         picker = [ "hyprpicker" "-an" ];
         reload = [ "niri" "msg" "action" "load-config-file" ];
-        notifications = [ "swaync-client" "-t" "-sw" ];
+        notifications = [ "waybar-panel" "toggle" "notifications" ];
         screenshotScreen = null;
         screenshotArea = null;
         volumeUp = if plainMedia then [ "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+" ] else [ "swayosd-client" "--output-volume" "raise" ];

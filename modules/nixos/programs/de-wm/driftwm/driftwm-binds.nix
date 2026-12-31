@@ -55,7 +55,7 @@ delib.module {
         emoji = if vicinaeEnabled then "vicinae vicinae://launch/core/search-emojis" else null;
         clipboard = if vicinaeEnabled then "vicinae vicinae://launch/clipboard/history" else null;
         picker = "${lib.getExe hyprpicker} -an";
-        notifications = "swaync-client -t -sw";
+        notifications = "waybar-panel toggle notifications";
         barReload = "pkill -SIGUSR2 waybar";
         barToggle = "pkill -SIGUSR1 waybar";
         screenshotScreen = "${lib.getExe driftwmScreenshot} output";

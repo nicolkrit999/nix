@@ -37,6 +37,7 @@ delib.module {
       '';
 
       isX86 = pkgs.stdenv.hostPlatform.isx86_64;
+      panels = import ../programs/waybar/panel-lib.nix { inherit pkgs; };
 
       caelestiaActiveOnHyprland =
         isX86
@@ -83,13 +84,18 @@ delib.module {
 
 
     lib.mkIf (hyprlandSwayNC || niriSwayNC || mangoSwayNC || driftwmSwayNC) {
-      home.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
+      # waybar-panel: what the keyboard shortcut opens, so it closes the bar's other panels first.
+      home.packages = [
+        pkgs.nerd-fonts.jetbrains-mono
+        panels.opener
+      ];
       fonts.fontconfig.enable = true;
 
       catppuccin.swaync.enable = false;
 
       services.swaync = {
         enable = true;
+        package = panels.swaync;
         settings = {
           positionX = "right";
           positionY = "top";

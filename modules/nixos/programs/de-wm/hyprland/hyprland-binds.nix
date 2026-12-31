@@ -37,7 +37,7 @@ delib.module {
         clipboard = if vicinaeEnabled then "vicinae vicinae://launch/clipboard/history" else null;
         picker = "hyprpicker -an";
         reload = "hyprctl reload";
-        notifications = "swaync-client -t";
+        notifications = "waybar-panel toggle notifications";
         barReload = "pkill -SIGUSR2 waybar";
         barToggle = "pkill -SIGUSR1 waybar";
         screenshotScreen = "grimblast --notify --freeze copysave output";

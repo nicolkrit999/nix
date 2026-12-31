@@ -178,6 +178,16 @@ STUB
 fi
 
 echo ""
+echo -e "${BOLD}calendar popup package (derivation only, nothing built)${NC}"
+if evaljson calendarDrvs "$WORK/caldrv.json"; then
+  for wm in hyprland mango niri driftwm; do
+    fixup=$(nix derivation show "$(jq -r --arg w "$wm" '.[$w]' "$WORK/caldrv.json")" 2>"$WORK/err" | jq -r '.. | .preFixup? // empty')
+    report "[$wm] waybar-calendar is wrapped with control-center.py as its surface module and the layer shell" \
+      "$([[ $fixup =~ --set\ CALENDAR_SURFACE\ /nix/store/[^\ ]*control-center\.py && $fixup == *"--set CC_LAYER_SHELL /nix/store/"* ]] && echo ok || echo "preFixup: ${fixup:-$(tail -2 "$WORK/err")}")"
+  done
+fi
+
+echo ""
 echo -e "${BOLD}driftwm window title (driftwm stubbed, the generated jq filter)${NC}"
 if evaljson title "$WORK/title.json"; then
   if filter=$(nix build --no-link --print-out-paths "$(jq -r .filterDrv "$WORK/title.json")^out" 2>"$WORK/err"); then

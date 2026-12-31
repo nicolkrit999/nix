@@ -38,6 +38,7 @@ delib.module {
         modules-right = w.modulesRight;
         "custom/performance" = w.performanceModule cfg.cpuHotTemp;
         "custom/control-center" = w.controlCenterModule "niri";
+        "clock" = w.clockModule "niri";
 
         "niri/workspaces" = {
           format = "{index}";
@@ -46,6 +47,7 @@ delib.module {
         };
 
         "custom/window" = {
+          on-click = w.closePanels;
           exec = ''
             title=$({ niri msg -j workspaces; niri msg -j windows; } 2>/dev/null \
               | ${w.jq} -rs --arg out "$WAYBAR_OUTPUT_NAME" '

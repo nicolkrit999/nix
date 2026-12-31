@@ -49,6 +49,7 @@
         ./users/krit/common/programs/gui-programs/librewolf/profiles # `librewolf-common.nix` already imports them
         ./modules/nixos/programs/de-wm/wallpaperd # plain function + script imported by the WM modules
         ./modules/nixos/programs/waybar/contrast-lib.nix # plain function shared by the four waybar modules
+        ./modules/nixos/programs/waybar/panel-lib.nix # plain functions shared by contrast-lib and swaync
         ./modules/nixos/programs/de-wm/binds-lib # plain bind functions shared by the WM bind modules and the ryoku specialisation
         ./modules/nixos/toplevel/xdg-portal-config.nix # plain function shared by xdg-portal and the ryoku specialisation
       ];

@@ -199,6 +199,29 @@ The apps opened for each file family are picked per host: the constants `termina
 
 `services.powerKeyLock` (opt-in, default off) turns a short press of the power button into a session lock on every desktop the repo supports, including ones not currently enabled, so any desktop enabled later works directly: logind `HandlePowerKey = "lock"` plus the per-session override where the desktop takes the key itself (Niri, GNOME, KDE Plasma, COSMIC). A long press still powers the machine off. Coffee mode does not block it.
 
+## Waybar Calendar Popup
+
+On every waybar (Hyprland, niri, Mango, driftwm) a left click on the clock switches its format and a right click opens or closes a calendar popup; the clock has no hover tooltip. The popup always opens on the current month with **Year**, **Month** and **Week** tabs that share one selection, and a **Today** button jumps back.
+
+- Month view steps the month and the year separately and shows week numbers on the right. Clicking the year (also in Year view) opens a grid of 12 years with range paging.
+- Year view shows all 12 months; clicking one opens it in Month view. Week view shows the 7 days with a week stepper.
+- The scroll wheel steps the month, week or year of the current view, or the year when over the year stepper.
+- Esc, a click outside or another right click on the clock closes it and forgets the selection.
+- Week start and month and day names follow `constants.mainLocale` (Sunday when unset or unknown), not `LC_TIME`. Week numbers are ISO when weeks start on Monday, otherwise Sunday-based (`%U`).
+
+---
+
+## One Bar Panel at a Time
+
+On every waybar at most one popup or window opened from the bar is up: the calendar, the control center, the swaync panel, btop, the volume mixer, the network editor, and from the control center the Bluetooth manager and the airplane-mode list. One click on another closes the current one and opens the new one; a second click on the same one closes it.
+
+- Other clicks on the bar (coffee, mute, clock format, window title, do not disturb) close what is open and still do their job in that click; do not disturb leaves the swaync panel open. Workspace buttons and empty bar space leave a popup open.
+- Only windows the bar opened are closed: a mixer or terminal started elsewhere is left alone.
+- The swaync keyboard shortcut follows the same rule.
+- swaync is built with a small patch so that its panel does not block the bar on the other monitors.
+
+---
+
 ## Clock and Date Format
 
 A host picks its clock and date format independently of the language of its numbers and units. `services.locale` sets each glibc locale category on its own (every category defaults to `en_US.UTF-8`); the hosts keep the Italian-Swiss numbers, currency, units and paper, and set the time category (`LC_TIME`) to `en_IN`, which gives a 12-hour clock with AM/PM and day-month-year dates with English names. One locale carries the clock and the date order together, so they cannot be split.

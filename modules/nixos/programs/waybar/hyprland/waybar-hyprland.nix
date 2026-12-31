@@ -41,6 +41,7 @@ delib.module {
         modules-right = w.modulesRight;
         "custom/performance" = w.performanceModule cfg.cpuHotTemp;
         "custom/control-center" = w.controlCenterModule "hyprland";
+        "clock" = w.clockModule "hyprland";
 
         "hyprland/workspaces" = {
           tooltip = false;
@@ -56,6 +57,7 @@ delib.module {
           icon = false;
           max-length = 25;
           separate-outputs = true;
+          on-click = w.closePanels;
           rewrite = {
             "^$" = w.userHost;
           };

@@ -316,6 +316,9 @@ class Widget:
 class App(Widget):
     instances = []
 
+    def do_startup(self, *_args):
+        pass
+
     def run(self, _argv):
         App.instances.append(self)
 
@@ -391,7 +394,9 @@ def open_panel(**cfg):
     return app, [c.args[0] for c in popen.call_args_list]
 
 
-check("opening closes the notification panel", open_panel(closeNotifications="close-cmd")[1], ["close-cmd"])
+check("opening spawns nothing, closing other panels is waybar-panel's job", open_panel(closeNotifications="close-cmd")[1], [])
+
+
 def read_mic(volume):
     app, _ = open_panel()
     with patch.object(cc, "output", lambda cmd: volume if "get-volume" in cmd else ""):
@@ -402,8 +407,7 @@ for label, volume, live in (("unmuted source is live", "Volume: 0.45", True),
                             ("muted source is not", "Volume: 0.45 [MUTED]", False),
                             ("no source is not", "", False)):
     check(f"read_mic: {label}", read_mic(volume), live)
-check("closeNotifications null spawns nothing on open", open_panel(closeNotifications=None)[1], [])
-app, _ = open_panel(closeNotifications="close-cmd")
+app, _ = open_panel()
 app.windows = [MagicMock()]
 with patch("subprocess.Popen") as popen:
     app.do_activate()
@@ -449,6 +453,45 @@ if added:
 check("left click opens the manager", (spawned(actions["bluetooth"]), app.dismiss.call_count), (["open-cmd"], 1))
 _, buttons, _ = built(bluetoothToggle=None, bluetoothOpen=None)
 check("bluetoothToggle null adds no gesture", buttons["bluetooth"].add_controller.call_count, 0)
+
+_, buttons, _ = built(airplane="airplane-bin", airplaneMenu="menu-cmd")
+added = buttons["airplane"].add_controller.call_args_list
+check("airplane tile has one extra click gesture", len(added), 1)
+if added:
+    gesture = added[0].args[0]
+    app = App.instances[-1]
+    handler = gesture.connect.call_args.args[1]
+    check("right click on airplane runs airplaneMenu as given and closes the panel",
+          (gesture.kw, spawned(lambda: handler(gesture, 1, 0, 0)), app.dismiss.call_count),
+          ({"button": repo.Gdk.BUTTON_SECONDARY}, ["menu-cmd"], 1))
+
+print("close action and surfaces (stubbed gi)")
+
+
+def started():
+    repo.Gio.reset_mock()
+    app, _ = open_panel()
+    with patch.dict(sys.modules, {"gi": fake_gi, "gi.repository": repo}):
+        app.do_startup()
+    return app
+
+
+app = started()
+action = repo.Gio.SimpleAction.new.return_value
+check("a close action is registered on the application",
+      (repo.Gio.SimpleAction.new.call_args.args, [c.args for c in app.add_action.call_args_list]),
+      (("close", None), [(action,)]))
+signal_name, on_close = action.connect.call_args.args
+app.dismiss.reset_mock()
+on_close(action, None)
+check("activating close dismisses the panel", (signal_name, app.dismiss.call_count), ("activate", 1))
+del app.dismiss
+repo.Gtk4LayerShell.reset_mock()
+repo.Gdk.Display.get_default.return_value.get_monitors.return_value.get_n_items.return_value = 2
+app.build = MagicMock()
+app.do_activate()
+check("every click catcher uses exclusive zone 0, so the bar stays clickable",
+      [c.args[1] for c in repo.Gtk4LayerShell.set_exclusive_zone.call_args_list], [0, 0])
 
 POWER = {"suspend": "suspend-cmd", "reboot": "reboot-cmd", "poweroff": "poweroff-cmd"}
 for name, cmd in POWER.items():

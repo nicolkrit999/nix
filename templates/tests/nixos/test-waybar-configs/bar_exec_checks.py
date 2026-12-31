@@ -11,7 +11,7 @@ snippets = json.loads(Path(sys.argv[1]).read_text())
 texts = json.loads(Path(sys.argv[2]).read_text())
 bars = {}
 for key, text in texts.items():
-    if not key.endswith("/panel"):
+    if not key.endswith(("/panel", "/calendar")):
         parsed = json.loads(text)
         bars[key] = parsed if isinstance(parsed, list) else [parsed]
 
@@ -69,7 +69,7 @@ def unique(suffix):
 
 check("control: a command with another store tool is not run", isolate("/nix/store/abc-x/bin/nmcli dev"), None)
 
-clocks, rights, lefts, quiet = [], set(), set(), []
+clocks, quiet = [], []
 for key, bar_list in bars.items():
     for bar in bar_list:
         clock = bar.get("clock", {})
@@ -77,10 +77,6 @@ for key, bar_list in bars.items():
         for name in ("custom/wifi", "custom/notification"):
             if name in bar:
                 quiet.append((bar[name].get("return-type"), bar[name].get("tooltip", True)))
-        note = bar.get("custom/notification")
-        if note:
-            rights.add(note.get("on-click-right"))
-            lefts.add(note.get("on-click"))
 
 moment = datetime(2026, 12, 12, 17, 36)
 
@@ -94,8 +90,6 @@ check("clock corpus covers every bar", len(clocks) >= 10, True)
 check("clock shows date and 12h time by default", sorted({rendered(a) for a, _ in clocks}), ["12 Dec | 05:36 PM"])
 check("clock alternative shows the time alone", sorted({rendered(b) for _, b in clocks}), ["05:36 PM"])
 check("wifi and notification are json modules with tooltips left on", sorted(set(quiet), key=repr), [("json", True)])
-check("notification left click toggles the panel", lefts, {"swaync-client -t -sw"})
-check("notification right click toggles do not disturb", rights, {"swaync-client -d -sw"})
 check("no bar or panel command closes all notifications",
       [k for k, t in texts.items() if re.search(r"swaync-client(?: -\w+)*? (?:-C\b|--close-all)", t)], [])
 
@@ -180,3 +174,37 @@ for powered, want in (("yes", ["bluetoothctl show", "bluetoothctl power off"]),
     calls.write_text("")
     out = run(toggles[0], BT_POWERED=powered) if toggles else "no command"
     check(f"bluetoothToggle with Powered {powered}: calls in order", (out, calls.read_text().splitlines()), ("", want))
+
+# Clicks that open nothing: the panels close and the action still happens in the same click.
+for name, body in (("waybar-panel", 'echo "waybar-panel $*" >>"$CALLS"; exit "${WP_RC:-0}"'),
+                   ("coffee-toggle", 'echo coffee-toggle >>"$CALLS"'),
+                   ("wpctl", 'echo "wpctl $*" >>"$CALLS"'),
+                   ("mmsg", 'echo "mmsg $*" >>"$CALLS"\n[[ "$1" == get ]] && printf \'{"monitors":[{"active":true,"layout_symbol":"%s"}]}\\n\' "$MM_LAYOUT"\nexit 0'),
+                   ("swaync-client", 'echo "swaync-client $*" >>"$CALLS"')):
+    stub(name, body)
+
+
+def clicked(suffix, **env):
+    found = unique(suffix)[1]
+    if len(found) != 1:
+        return f"{len(found)} distinct commands"
+    calls.write_text("")
+    out = run(re.sub(r"/nix/store/[^ ]+/bin/(waybar-panel|coffee-toggle|wpctl)\b", r"\1", found[0]), **env)
+    return out, calls.read_text().splitlines()
+
+
+for label, suffix, env, want in (
+        ("coffee click", "/custom/coffee.on-click", {}, ["waybar-panel close", "coffee-toggle"]),
+        ("volume right click", "/pulseaudio.on-click-right", {},
+         ["waybar-panel close", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"]),
+        ("notification right click", "/custom/notification.on-click-right", {},
+         ["waybar-panel close notifications", "swaync-client -d -sw"]),
+        ("layout click on scroller", "/custom/layout.on-click", {"MM_LAYOUT": "S"},
+         ["waybar-panel close", "mmsg get all-monitors", "mmsg dispatch setlayout,tile"]),
+        ("layout click on tile", "/custom/layout.on-click", {"MM_LAYOUT": "T"},
+         ["waybar-panel close", "mmsg get all-monitors", "mmsg dispatch setlayout,scroller"]),
+        ("layout right click", "/custom/layout.on-click-right", {},
+         ["waybar-panel close", "mmsg dispatch setlayout,scroller"])):
+    check(f"{label}: closes the panels, then acts", clicked(suffix, **env), ("", want))
+check("a failing close does not swallow the click", clicked("/custom/coffee.on-click", WP_RC="1"),
+      ("", ["waybar-panel close", "coffee-toggle"]))

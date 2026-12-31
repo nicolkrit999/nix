@@ -46,8 +46,10 @@ delib.module {
         modules-right = w.modulesRight;
         "custom/performance" = w.performanceModule cfg.cpuHotTemp;
         "custom/control-center" = w.controlCenterModule "driftwm";
+        "clock" = w.clockModule "driftwm";
 
         "custom/window" = {
+          on-click = w.closePanels;
           exec = ''
             title=$({ driftwm msg --json state; driftwm msg --json focus; } 2>/dev/null \
               | ${w.jq} -rs --arg out "$WAYBAR_OUTPUT_NAME" -f ${titleFilter} 2>/dev/null)

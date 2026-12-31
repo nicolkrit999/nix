@@ -88,12 +88,13 @@ delib.module {
                 done
           '';
           restart-interval = 5;
-          on-click = "cur=$(mmsg get all-monitors 2>/dev/null | ${jq} -r '.monitors[] | select(.active == true) | .layout_symbol'); if [ \"$cur\" = \"S\" ]; then mmsg dispatch setlayout,tile; else mmsg dispatch setlayout,scroller; fi";
-          on-click-right = "mmsg dispatch setlayout,scroller";
+          on-click = "${w.closePanels}; cur=$(mmsg get all-monitors 2>/dev/null | ${jq} -r '.monitors[] | select(.active == true) | .layout_symbol'); if [ \"$cur\" = \"S\" ]; then mmsg dispatch setlayout,tile; else mmsg dispatch setlayout,scroller; fi";
+          on-click-right = "${w.closePanels}; mmsg dispatch setlayout,scroller";
           tooltip = false;
         };
 
         "custom/window" = {
+          on-click = w.closePanels;
           exec = ''
             ${watchMonitors sel ''.active_client.title // "" | .[0:25] | @html''} \
               | while IFS= read -r title; do
@@ -115,6 +116,7 @@ delib.module {
         modules-right = w.modulesRight;
         "custom/performance" = w.performanceModule cfg.cpuHotTemp;
         "custom/control-center" = w.controlCenterModule "mango";
+        "clock" = w.clockModule "mango";
       };
 
       mkBar = mon: waybarConfig // (mkPerMonitorModules { args = "--arg mon \"${mon}\" "; prelude = ""; }) // { output = mon; };
