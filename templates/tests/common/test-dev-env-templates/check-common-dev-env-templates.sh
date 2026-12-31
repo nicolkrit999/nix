@@ -50,34 +50,46 @@ TEMPLATES=(
   language-specific/typst
 )
 
-declare -A EXPECT_URL=(
-  [language-combined/web-development/fullstack]="github:nixos/nixpkgs/nixos-unstable"
-)
-DEFAULT_URL="https://flakehub.com/f/NixOS/nixpkgs/0.1"
+# No associative arrays: macOS runners have bash 3.2.
+url_of() {
+  case "$1" in
+    language-combined/web-development/fullstack) echo "github:nixos/nixpkgs/nixos-unstable" ;;
+    *) echo "https://flakehub.com/f/NixOS/nixpkgs/0.1" ;;
+  esac
+}
+
+shells_of() {
+  case "$1" in
+    language-specific/java) echo "default jdk25" ;;
+    *) echo "default" ;;
+  esac
+}
+
+pkgs_of() {
+  case "$1" in
+    language-combined/cs-cheat-sheets) echo "typst typstyle tinymist tectonic-wrapped pandoc-cli pandoc-crossref poppler-utils imagemagick qpdf graphviz gnuplot python3" ;;
+    language-combined/cs-notes) echo "typst typstyle tinymist tectonic-wrapped pandoc-cli pandoc-crossref graphviz plantuml gnuplot poppler-utils python3" ;;
+    language-combined/sql) echo "python3 sqlite postgresql litecli pgcli usql sqlfluff csvkit jq duckdb dbmate pspg" ;;
+    language-combined/web-development/fullstack) echo "nodejs typescript python3 openjdk|zulu-ca-jdk kotlin maven gradle composer ruby dotnet-sdk|dotnet-sdk-wrapped go gopls postgresql mongosh sqlite prettier" ;;
+    language-specific/c-cpp) echo "clang-tools cmake cppcheck doxygen gtest lcov vcpkg ninja" ;;
+    language-specific/go) echo "go gopls gotools golangci-lint delve" ;;
+    language-specific/haskell) echo "cabal-install ghc haskell-language-server ormolu hlint" ;;
+    language-specific/java) echo "openjdk|zulu-ca-jdk gradle maven lombok jdt-language-server google-java-format" ;;
+    language-specific/jupyter) echo "poetry python3 ruff ipykernel pip venv-shell-hook nbstripout" ;;
+    language-specific/latex) echo "pandoc-cli texlive texlab tectonic-wrapped" ;;
+    language-specific/nix) echo "nixd nixfmt statix nix-tests deadnix" ;;
+    language-specific/node) echo "eslint nodejs pnpm prettier typescript typescript-language-server" ;;
+    language-specific/php) echo "php-with-extensions composer phpactor phpstan" ;;
+    language-specific/python) echo "python3 numpy venv-shell-hook pyright ruff pytest" ;;
+    language-specific/r) echo "R pandoc-cli texlive" ;;
+    language-specific/rust) echo "rust-mixed openssl pkg-config-wrapper cargo-deny cargo-nextest cargo-watch rust-analyzer" ;;
+    language-specific/shell) echo "ShellCheck shfmt bash-language-server bats" ;;
+    language-specific/swift) echo "swift swiftpm sourcekit-lsp swiftlint" ;;
+    language-specific/typst) echo "typst typstyle typstwriter tinymist prettypst utpm" ;;
+  esac
+}
 
 systems_of() { echo "${SUPPORTED[*]}"; }
-
-declare -A EXPECT_PKGS=(
-  [language-combined/cs-cheat-sheets]="typst typstyle tinymist tectonic-wrapped pandoc-cli pandoc-crossref poppler-utils imagemagick qpdf graphviz gnuplot python3"
-  [language-combined/cs-notes]="typst typstyle tinymist tectonic-wrapped pandoc-cli pandoc-crossref graphviz plantuml gnuplot poppler-utils python3"
-  [language-combined/sql]="python3 sqlite postgresql litecli pgcli usql sqlfluff csvkit jq duckdb dbmate pspg"
-  [language-combined/web-development/fullstack]="nodejs typescript python3 openjdk|zulu-ca-jdk kotlin maven gradle composer ruby dotnet-sdk|dotnet-sdk-wrapped go gopls postgresql mongosh sqlite prettier"
-  [language-specific/c-cpp]="clang-tools cmake cppcheck doxygen gtest lcov vcpkg ninja"
-  [language-specific/go]="go gopls gotools golangci-lint delve"
-  [language-specific/haskell]="cabal-install ghc haskell-language-server ormolu hlint"
-  [language-specific/java]="openjdk|zulu-ca-jdk gradle maven lombok jdt-language-server google-java-format"
-  [language-specific/jupyter]="poetry python3 ruff ipykernel pip venv-shell-hook nbstripout"
-  [language-specific/latex]="pandoc-cli texlive texlab tectonic-wrapped"
-  [language-specific/nix]="nixd nixfmt statix nix-tests deadnix"
-  [language-specific/node]="eslint nodejs pnpm prettier typescript typescript-language-server"
-  [language-specific/php]="php-with-extensions composer phpactor phpstan"
-  [language-specific/python]="python3 numpy venv-shell-hook pyright ruff pytest"
-  [language-specific/r]="R pandoc-cli texlive"
-  [language-specific/rust]="rust-mixed openssl pkg-config-wrapper cargo-deny cargo-nextest cargo-watch rust-analyzer"
-  [language-specific/shell]="ShellCheck shfmt bash-language-server bats"
-  [language-specific/swift]="swift swiftpm sourcekit-lsp swiftlint"
-  [language-specific/typst]="typst typstyle typstwriter tinymist prettypst utpm"
-)
 
 # lint_hook <text>: prints problems, empty output means clean
 lint_hook() {
@@ -86,8 +98,9 @@ lint_hook() {
   err="$(bash -n "$f" 2>&1)" || true
   [[ -n "$err" ]] && printf '%s\n' "$err"
   local line delim
+  local re='<<-?[[:space:]]*['\''"]?([A-Za-z_][A-Za-z0-9_]*)'
   while IFS= read -r line; do
-    if [[ "$line" =~ \<\<-?[[:space:]]*[\'\"]?([A-Za-z_][A-Za-z0-9_]*) ]]; then
+    if [[ "$line" =~ $re ]]; then
       delim="${BASH_REMATCH[1]}"
       grep -qxF "$delim" "$f" || printf "heredoc terminator '%s' never appears at column 0\n" "$delim"
     fi
@@ -129,7 +142,7 @@ record "every template flake on disk is covered (and vice versa)" "$detail"
 
 echo -e "\n${BOLD}nixpkgs input url${NC}"
 for t in "${TEMPLATES[@]}"; do
-  want="${EXPECT_URL[$t]:-$DEFAULT_URL}"
+  want="$(url_of "$t")"
   got="$(grep -oE 'nixpkgs\.url = "[^"]+"' "$TPL/$t/flake.nix" | head -1 | sed -E 's/.*"([^"]+)"/\1/')"
   detail=""
   [[ "$got" == "$want" ]] || detail="nixpkgs url is '$got', expected '$want'"
@@ -177,12 +190,16 @@ echo -e "\n${BOLD}expected tools present (x86_64-linux, aarch64-linux, aarch64-d
 for t in "${TEMPLATES[@]}"; do
   j="$(json_of "$t")"
   [[ -f "$j" ]] || { record "$t" "template eval error"; continue; }
-  missing="$(jq -r --arg want "${EXPECT_PKGS[$t]}" --argjson s "$(sys_json "$t")" '
-    . as $r | ($want | split(" ")) as $w
-    | $s[] as $sys
-    | ($r[$sys].default.pkgs.v // []) as $have
-    | $w[] | select(. as $n | ($n | split("|")) as $alts | any($alts[]; . as $a | $have | index($a)) | not) | "\($sys):\(.)"' "$j" | tr '\n' ' ')"
-  record "$t" "${missing:+missing: $missing}"
+  for shell in $(shells_of "$t"); do
+    missing="$(jq -r --arg want "$(pkgs_of "$t")" --arg sh "$shell" --argjson s "$(sys_json "$t")" '
+      . as $r | ($want | split(" ")) as $w
+      | $s[] as $sys
+      | ($r[$sys][$sh].pkgs.v // []) as $have
+      | $w[] | select(. as $n | ($n | split("|")) as $alts | any($alts[]; . as $a | $have | index($a)) | not) | "\($sys):\(.)"' "$j" | tr '\n' ' ')"
+    label="$t"
+    [[ "$shell" == default ]] || label="$t ($shell)"
+    record "$label" "${missing:+missing: $missing}"
+  done
 done
 
 echo -e "\n${BOLD}shellHook / postShellHook are valid bash (x86_64-linux)${NC}"
@@ -279,18 +296,27 @@ fi
 echo -e "\n${BOLD}java${NC}"
 jj="$(json_of language-specific/java)"
 if [[ -f "$jj" ]]; then
+  for sys in "${SUPPORTED[@]}"; do
+    got="$(jq -r --arg s "$sys" '.[$s] // {} | keys | join(",")' "$jj")"
+    detail=""
+    [[ "$got" == "default,jdk25" ]] || detail="shells are '$got', expected 'default,jdk25'"
+    record "shell set is exactly {default, jdk25} on $sys" "$detail"
+  done
   for sys in x86_64-linux aarch64-darwin; do
-    want="$(nix eval --raw --no-write-lock-file "$NIXPKGS#legacyPackages.$sys.jdk27.home" 2>/dev/null)"
-    got="$(jq -r --arg s "$sys" '.[$s].default.javaHome.v' "$jj")"
-    detail=""
-    [[ -n "$want" && "$got" == "$want" ]] || detail="JAVA_HOME '$got' != jdk27.home '$want'"
-    record "JAVA_HOME == jdk27.home on $sys" "$detail"
-    opts="$(jq -r --arg s "$sys" '.[$s].default.javaToolOptions.v' "$jj")"
-    lombok="$(jq -r --arg s "$sys" '.[$s].default.lombokOut.v[0] // ""' "$jj")"
-    detail=""
-    [[ "$opts" == -javaagent:*lombok.jar ]] || detail="JAVA_TOOL_OPTIONS lacks -javaagent:...lombok.jar ('$opts')"
-    [[ -n "$lombok" && "$opts" == "-javaagent:$lombok/share/java/lombok.jar" ]] || detail="$detail agent does not point at the lombok package in packages"
-    record "JAVA_TOOL_OPTIONS loads the shell's lombok on $sys" "$detail"
+    for pair in default:jdk27 jdk25:jdk25; do
+      shell="${pair%%:*}" jdk="${pair##*:}"
+      want="$(nix eval --raw --no-write-lock-file "$NIXPKGS#legacyPackages.$sys.$jdk.home" 2>/dev/null)"
+      got="$(jq -r --arg s "$sys" --arg sh "$shell" '.[$s][$sh].javaHome.v // ""' "$jj")"
+      detail=""
+      [[ -n "$want" && "$got" == "$want" ]] || detail="JAVA_HOME '$got' != $jdk.home '$want'"
+      record "devShells.$shell JAVA_HOME == $jdk.home on $sys" "$detail"
+      opts="$(jq -r --arg s "$sys" --arg sh "$shell" '.[$s][$sh].javaToolOptions.v // ""' "$jj")"
+      lombok="$(jq -r --arg s "$sys" --arg sh "$shell" '.[$s][$sh].lombokOut.v[0] // ""' "$jj")"
+      detail=""
+      [[ "$opts" == -javaagent:*lombok.jar ]] || detail="JAVA_TOOL_OPTIONS lacks -javaagent:...lombok.jar ('$opts')"
+      [[ -n "$lombok" && "$opts" == "-javaagent:$lombok/share/java/lombok.jar" ]] || detail="$detail agent does not point at the lombok package in packages"
+      record "devShells.$shell JAVA_TOOL_OPTIONS loads its lombok on $sys" "$detail"
+    done
   done
 else
   record "java template" "template eval error"

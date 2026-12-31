@@ -65,8 +65,11 @@ Line numbers drift; match by name. Hash form: SRI (`sha256-...`) everywhere unle
 Root: `templates/krit/dev-environments/`. Not part of a plain "bump pins". Test:
 `common-dev-env-templates` (`templates/tests/common/test-dev-env-templates/`): lists
 every template, its expected packages and nixpkgs URL, the python shell versions,
-the go minor and the java JDK; its readme repeats them.
-All templates have one `default` shell unless noted, and take nixpkgs from
+the go minor and the java JDKs (`jdk27.home`, `jdk25.home`); its readme repeats them.
+The java template has `default` (the newest JDK, bumped) and `jdk25` (deliberately
+fixed, a bump never touches it; its upper bound is nvim-java's jdtls), and the
+test asserts `jdk27.home` and `jdk25.home`.
+All templates have one `default` shell unless noted (python and java have more), and take nixpkgs from
 `https://flakehub.com/f/NixOS/nixpkgs/0.1` unless noted. "Unversioned" means the
 version comes from nixpkgs through the lock (or the registry rev, without a lock):
 nothing to edit.
@@ -74,7 +77,7 @@ nothing to edit.
 | Template | Version selectors | Tracked lock | Coupled spots and notes |
 |---|---|---|---|
 | `language-specific/python` | shells `default` = `"315"`, `py314`, `py313`, `py312` | yes | test pairs, expected packages and pip check; pip filter for 312/315 (workaround, memory `project_devenv_python_pip_filter_workaround`) |
-| `language-specific/java` | `javaVersion = 27` (drives `jdk`, maven, `gradle_9`, lombok) | yes | test `jdk27.home`; `gradle_9` must support running on that JDK; `nodejs`, IDEA unversioned |
+| `language-specific/java` | shells `default` = `latestVersion = 27` (newest JDK, bumped) and `jdk25` = `pinnedVersion = 25` (deliberately fixed, a bump never touches it; upper bound is nvim-java's jdtls); each drives `jdk`, maven, `gradle_9`, lombok | yes | test asserts `jdk27.home` and `jdk25.home`; `gradle_9` must support running on both JDKs; `nodejs`, IDEA unversioned |
 | `language-specific/go` | `goVersion = 27` (`go_1_<n>`) | no | test expects `1.27.*` |
 | `language-specific/jupyter` | `python314`, `python314Packages` | yes | `pyproject.toml` `python = "^3.14"` |
 | `language-specific/c-cpp` | none (`clion`, compilers unversioned) | yes | conan `pythonRelaxDeps` (workaround, memory `project_devenv_conan_dateutil_relax_workaround`) |
