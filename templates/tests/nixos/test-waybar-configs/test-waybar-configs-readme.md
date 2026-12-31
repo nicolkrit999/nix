@@ -24,7 +24,7 @@ bash check-nixos-waybar-calendar.sh
 bash check-nixos-waybar-panel.sh
 ```
 
-Runs in the `nixos-b` CI group (`test.conf`). Local warm runs of 2026-12-27: about 60 s for the configs script, about 2 s for the control center one; the performance script takes a few seconds (not timed separately), the calendar one about 2 s, the panel one about 1 minute with the race cases. Warm run of the whole folder on 2026-12-31: about 160 s (configs script about 80 s, panel script about 60 s); a cold one takes a few minutes. Needs `jq`, `bash` and `python3`, supplied through `nix shell` by the scripts themselves. Nothing opens a window, no power command is ever run, and the panel script never reaches the session bus, swaync, vicinae or a process it did not start.
+Runs in the `nixos-b` CI group with a 15 min cap (`test.conf`). Local warm runs of 2026-12-27: about 60 s for the configs script, about 2 s for the control center one; the performance script takes a few seconds (not timed separately), the calendar one about 2 s, the panel one about 1 minute with the race cases. Warm run of the whole folder on 2026-12-31: about 160 s (configs script about 80 s, panel script about 60 s); a cold one takes a few minutes. Needs `jq`, `bash` and `python3`, supplied through `nix shell` by the scripts themselves. Nothing opens a window, no power command is ever run, and the panel script never reaches the session bus, swaync, vicinae or a process it did not start.
 
 ## How it works
 
