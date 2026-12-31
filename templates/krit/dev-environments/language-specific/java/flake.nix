@@ -143,6 +143,10 @@
           shellHook = ''
             # 1. Lombok agent: set via env.JAVA_TOOL_OPTIONS above
 
+            # The setup hooks put the lombok jar on CLASSPATH, which drops java's
+            # implicit "." : add it back so `javac Foo.java && java Foo` works
+            export CLASSPATH=".''${CLASSPATH:+:$CLASSPATH}"
+
             # 2. HIDE the tools inside .direnv so Git never sees them
             #    We use .direnv/tools because .direnv is already ignored.
             mkdir -p .direnv/tools

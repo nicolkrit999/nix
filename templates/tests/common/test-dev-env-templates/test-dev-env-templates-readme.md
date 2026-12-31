@@ -60,4 +60,5 @@ All 19 templates are covered. Each has one `default` shell checked for packages,
 | java shell set | exactly `default` and `jdk25`, on all three systems |
 | java `default` (x86_64-linux, aarch64-darwin) | `JAVA_HOME == jdk27.home` (from nixpkgs); `JAVA_TOOL_OPTIONS` is `-javaagent:<that shell's lombok>/share/java/lombok.jar` |
 | java `jdk25` (x86_64-linux, aarch64-darwin) | `JAVA_HOME == jdk25.home`; same `JAVA_TOOL_OPTIONS` rule. The version is fixed on purpose (nvim-java's jdtls accepts JDK 21-25) |
+| java `CLASSPATH`, `default` and `jdk25` (x86_64-linux, aarch64-darwin) | the hook's `export CLASSPATH=` line, run for real, exports `.` when unset or empty and `.:<existing entries>` otherwise |
 | rust | `RUST_SRC_PATH` ends in `/lib/rustlib/src/rust/library` |

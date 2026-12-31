@@ -318,6 +318,23 @@ if [[ -f "$jj" ]]; then
       record "devShells.$shell JAVA_TOOL_OPTIONS loads its lombok on $sys" "$detail"
     done
   done
+  for sys in x86_64-linux aarch64-darwin; do
+    for shell in default jdk25; do
+      line="$(jq -r --arg s "$sys" --arg sh "$shell" '.[$s][$sh].shellHook.v // ""' "$jj" | grep -E '^[[:space:]]*export CLASSPATH=')"
+      detail=""
+      for before in unset "" "/a.jar:/b c.jar"; do
+        got="$(
+          if [[ "$before" == unset ]]; then unset CLASSPATH; else export CLASSPATH="$before"; fi
+          eval "$line"
+          bash -c 'printf %s "${CLASSPATH-}"'
+        )"
+        want="."
+        [[ "$before" == unset || -z "$before" ]] || want=".:$before"
+        [[ "$got" == "$want" ]] || detail="$detail [before='$before': got '$got', want '$want']"
+      done
+      record "devShells.$shell shellHook prepends . to CLASSPATH on $sys" "$detail"
+    done
+  done
 else
   record "java template" "template eval error"
 fi
