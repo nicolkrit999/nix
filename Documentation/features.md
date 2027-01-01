@@ -217,9 +217,20 @@ On every waybar (Hyprland, niri, Mango, driftwm) a left click on the clock switc
 
 ---
 
+## Waybar File Shelf
+
+A temporary place for files on every waybar, left of the volume control. Drop files or folders on its icon (from a file manager, Yazi or a browser link to a local file), then drag them out later, also from another workspace. Files are only referenced and copied, never moved.
+
+- Press and drag the icon to take everything; click it to open the list.
+- In the list: Shift and Ctrl selection (**Deselect** drops it, **Pin N** pins it all, **Unpin all N** releases every pin), pins (kept after a drag and by **Clear**), ✕, a filter by type, and **Paste** or Ctrl+V for copied files.
+- What leaves the shelf stays under **Recently removed** (7 days, at most 500); **Undo** brings back the last drag; **Clear all** (two clicks) empties that list.
+- The list survives reboots. `Esc`, the icon or another bar popup closes it; a click outside does not.
+
+---
+
 ## One Bar Panel at a Time
 
-On every waybar at most one popup or window opened from the bar is up: the calendar, the control center, the swaync panel, btop, the volume mixer, the network editor, and from the control center the Bluetooth manager and the airplane-mode list. One click on another closes the current one and opens the new one; a second click on the same one closes it.
+On every waybar at most one popup or window opened from the bar is up: the calendar, the control center, the file shelf, the swaync panel, btop, the volume mixer, the network editor, and from the control center the Bluetooth manager and the airplane-mode list. One click on another closes the current one and opens the new one; a second click on the same one closes it.
 
 - Other clicks on the bar (coffee, mute, clock format, window title, do not disturb) close what is open and still do their job in that click; do not disturb leaves the swaync panel open. Workspace buttons and empty bar space leave a popup open.
 - Only windows the bar opened are closed: a mixer or terminal started elsewhere is left alone.
@@ -301,6 +312,10 @@ On NixOS, every external drive (USB sticks and disks, SD cards, optical discs, s
 ## NAS External Disks
 
 With `krit.services.nas.smb` enabled, a disk plugged into the NAS shows up by itself under `<mountRoot>/smb/<user>/usb/<label>` on NixOS (`<mountRoot>/smb/usb/<label>` on Darwin), and its folder is removed after it is ejected on the NAS or unplugged. The NAS is checked every 15 s (60 s on Darwin).
+
+## Drag, Drop and Copy in Yazi
+
+Dragging files into Yazi shows **COPY** and **MOVE** drop zones. The open menu's **Copy** takes every selected file and also puts the files on the system clipboard, so they can be pasted in a file manager or the file shelf. `Esc` while selecting a range with `v` ends the range and keeps earlier ones.
 
 ## Safe Eject in Yazi
 

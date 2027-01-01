@@ -73,6 +73,11 @@ background; workspace text is the `label` inside `button`.
 | text contrast (workspace states, clock, window, wifi, pulseaudio, coffee states, control center battery percentage in every state, notification, tags, tooltip) | >= 4.5:1 for every scenario and the mocha control |
 | span / icon accent contrast (including each `custom/control-center` state icon in `format-icons`) | >= 3:1 |
 | `custom/performance` pill in each level (`common-tail.css` selectors) | `base01` background; a `@base05` hairline on hover that differs from the resting shadow |
+| `cffi/shelf` pill (`common-tail.css` selectors) | `base01` background; a `@base05` hairline on hover that differs from the resting shadow |
+| file shelf popup: title, dim text, buttons, drag handle, row name, type count in a row, selected row name | >= 4.5:1 on the painted panel plus CSS backgrounds (`shelf.css` + `shelf.json`) |
+| file shelf popup: row icons; pin glyph (pinned, pinned hovered, unpinned hovered; plain and selected row) | >= 3:1 on what is drawn behind it |
+| file shelf popup pin fill, same six states | equals `@ring_warn`; >= 3:1 against an unselected row (`base01`); against a selected row (`base0D`) the ratio is only noted on the line |
+| no hardcoded colour in `shelf.css` / `shelf.py`; panel paint call in `shelf.py` | palette references only; parsable |
 | `custom/control-center.low` ring | inset ring, >= 3:1 on the pill |
 | `custom/control-center.critical` fill | equals `base08` |
 | control center percentage (`normal`, `airplane`, `low`, `critical`) | a text row, >= 4.5:1, exists for each state on each WM |
@@ -115,7 +120,9 @@ Checker controls (synthetic CSS + bar config fed through `analyse()`, the same c
 | critical percentage left in the pill text colour | FAIL on the fill |
 | all percentages judged / format without `{text}` | none reported unjudged / all four reported |
 | format `{icon}` with a spanned / bare critical glyph | no CSS text row / text row FAIL |
+| good synthetic pin (its label drops the selected row background); no fill rule; fill only when pinned; glyph in the fill colour; row in the fill colour | no FAIL; FAIL on the pin rows / the hovered unpinned pin / the glyph rows / the unselected fill rows |
 | good synthetic panel; accent equal to the tile; confirm text equal to its fill | no FAIL; FAIL on exactly the affected rows |
+| good synthetic shelf popup; text equal to the panel or the panel painted in the text colour; selected text equal to the panel; row background in the text colour | no FAIL; FAIL on all / all / the selected / the row elements |
 | heading equal to the panel; panel or tile painted in the text colour; CSS background over a value | FAIL on exactly the affected rows |
 | tooltip text equal to its background; no tooltip background; focus ring equal to the tile | FAIL on exactly the affected rows |
 | hardcoded hex, named colour, `rgba()` or `@define-color` in the sources; palette references | caught; accepted |

@@ -230,6 +230,25 @@ delib.module {
           echo "Safe to remove $done_list"
         '';
       };
+      # Linux-only: Yazi's yank buffer plus the system clipboard as a file list.
+      yaziCopy = pkgs.writeShellApplication {
+        name = "yazi-copy";
+        runtimeInputs = with pkgs; [ coreutils jq wl-clipboard ];
+        text = ''
+          files=()
+          for f in "$@"; do
+            if [ -e "$f" ] || [ -L "$f" ]; then
+              files+=("$f")
+            fi
+          done
+          if [ "''${#files[@]}" -gt 0 ]; then
+            realpath -smz -- "''${files[@]}" \
+              | jq -Rrs 'split("\u0000")[] | select(. != "") | "file://" + (split("/") | map(@uri) | join("/")) + "\r"' \
+              | wl-copy --type text/uri-list >/dev/null 2>&1 || true
+          fi
+          exec ya emit yank
+        '';
+      };
       # Share entries exist only where the providing module is enabled on this host.
       hasLocalsend = isLinux && lib.attrByPath [ "services" "localsend" "enable" ] false myconfig;
       hasTailscale = isLinux && lib.attrByPath [ "services" "tailscale" "enable" ] false myconfig;
@@ -373,7 +392,14 @@ delib.module {
           ouch = lib.mkDefault pkgs.yaziPlugins.ouch;
           piper = lib.mkDefault pkgs.yaziPlugins.piper;
           recycle-bin = lib.mkDefault pkgs.yaziPlugins.recycle-bin;
-          relative-motions = lib.mkDefault pkgs.yaziPlugins.relative-motions;
+          # Upstream replaces Current.redraw without the drop zones; forced over nix-yazi-plugins.
+          relative-motions = lib.mkForce (pkgs.yaziPlugins.relative-motions.overrideAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace main.lua --replace-fail \
+                'ui.Text(linemodes):area(self._area):align(ui.Align.RIGHT),' \
+                'ui.Text(linemodes):area(self._area):align(ui.Align.RIGHT), table.unpack(Dnd:new(self._area):redraw()),'
+            '';
+          }));
           rich-preview = lib.mkDefault pkgs.yaziPlugins.rich-preview;
           smart-enter = lib.mkDefault pkgs.yaziPlugins.smart-enter;
           smart-filter = lib.mkDefault pkgs.yaziPlugins.smart-filter;
@@ -389,6 +415,22 @@ delib.module {
               };
             in
             pkgs.runCommand "copy-file-contents.yazi" { } "cp -r ${src}/copy-file-contents.yazi $out";
+
+          # Esc in visual mode only ends the range, so several ranges can be selected.
+          smart-escape = pkgs.writeTextDir "main.lua" ''
+            --- @sync entry
+            local function entry()
+              if cx.active.mode.is_visual then
+                ya.emit("escape", { visual = true })
+              else
+                ya.emit("unyank", {})
+                ya.emit("toggle_all", { state = "off" })
+                ya.emit("escape", {})
+              end
+            end
+
+            return { entry = entry }
+          '';
 
           smart-remove = pkgs.writeTextDir "main.lua" ''
             local M = {}
@@ -641,16 +683,20 @@ delib.module {
               }
             ];
 
-            # Menu entries driving Yazi's own yank buffer; paste is a no-op while nothing is yanked.
+            # Without a spread %s Yazi runs an opener once per selected file, and each extra
+            # `yank` replaces the buffer with the hovered file alone.
             copy = [
               {
-                run = "ya emit yank";
+                run = "${lib.getExe yaziCopy} %s";
                 desc = "Copy";
+                orphan = true;
+                for = "linux";
               }
             ];
+            # Paste is a no-op while nothing is yanked; `: %s` only keeps it to one run.
             paste = [
               {
-                run = "ya emit paste";
+                run = "ya emit paste; : %s";
                 desc = "Paste";
               }
             ];

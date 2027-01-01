@@ -85,6 +85,9 @@ class Css:
                 if ":" in d:
                     k, val = d.split(":", 1)
                     decls[k.strip()] = re.sub(r"\s*!important", "", val).strip()
+                    # the shorthand has to reset an earlier, less specific background-color
+                    if k.strip() == "background":
+                        decls["background-color"] = decls["background"]
             for s in sel.split(","):
                 s = s.strip()
                 if s:
@@ -359,7 +362,7 @@ def module_rows(css, name, cfg, slots):
             rows.append(("SKIP", el, "invisible (opacity 0)", None, None, None, ""))
             continue
         fg = css.fg(chain)
-        if name == "custom/performance":
+        if name in ("custom/performance", "cffi/shelf"):
             rows += pill_rows(css, el, chain, layers, slots)
         if not (name in ICON_MODULES and only_span(cfg, label)):
             rows.append(judged(el, "text", fg, layers, TEXT_MIN, slots))
@@ -563,6 +566,98 @@ def panel_rows(css_text, cfg_text, palette, names):
     return css, rows
 
 
+SHELF_ELEMENTS = (
+    ("title", TEXT_MIN, [node("label", None, ["title"])]),
+    ("dim text", TEXT_MIN, [node("label", None, ["dim"])]),
+    ("header button", TEXT_MIN, [node("button", None, ["action"]), node("label")]),
+    ("recently removed button", TEXT_MIN, [node("button", None, ["more"]), node("label")]),
+    ("drag handle", TEXT_MIN, [node("label", None, ["handle"])]),
+    ("row name", TEXT_MIN, [node("box", None, ["row"]), node("label")]),
+    ("row type count", TEXT_MIN, [node("box", None, ["row"]), node("label", None, ["dim"])]),
+    ("row icon", ICON_MIN, [node("box", None, ["row"]), node("button", None, ["icon"]), node("label")]),
+    ("selected row name", TEXT_MIN, [node("box", None, ["row", "selected"]), node("label")]),
+    ("selected row icon", ICON_MIN, [node("box", None, ["row", "selected"]), node("button", None, ["icon"]), node("label")]),
+)
+PIN_STATES = tuple(
+    (prefix + state, [node("box", None, ["row", *row]), node("button", None, ["icon", "pin", *classes], pseudo), node("label")])
+    for prefix, row in (("", ()), ("selected ", ("selected",)))
+    for state, classes, pseudo in (("pinned icon", ("pinned",), ()),
+                                   ("pinned icon hover", ("pinned",), ("hover",)),
+                                   ("unpinned pin icon hover", (), ("hover",)))
+)
+SHELF_ELEMENTS += tuple((el, ICON_MIN, tail) for el, tail in PIN_STATES)
+
+
+def shelf_paint(source):
+    found = re.search(r'append_fill\(path\(0\), Gsk\.FillRule\.WINDING, rgba\("(\w+)"\)\)', source)
+    if not found:
+        raise CssError("cannot find the panel paint call in shelf.py")
+    return found[1]
+
+
+def shelf_chain(tail):
+    return [node("window", None, ["shelf"]), node("box", None, ["panel"])] + tail
+
+
+def shelf_layers(css, paint, chain):
+    layers = [parse_color(paint)]
+    for pos in range(2, len(chain)):
+        st = css.style(chain, pos)
+        val = st.get("background-color", st.get("background"))
+        if val is not None and parse_color(css.resolve(val))[3] > 0:
+            layers.append(parse_color(css.resolve(val)))
+    return layers
+
+
+def flatten(layers):
+    out = layers[0][:3]
+    for layer in layers[1:]:
+        out = over(layer, out)
+    return out
+
+
+def shelf_rows(css_text, cfg_text, palette, name):
+    css = Css(css_text)
+    paint = json.loads(cfg_text)["colors"][name]
+    slots = slot_names(palette)
+    return [judged(f"shelf {el}", "text", css.fg(shelf_chain(tail)), shelf_layers(css, paint, shelf_chain(tail)), minimum, slots)
+            for el, minimum, tail in SHELF_ELEMENTS]
+
+
+def shelf_pin_rows(css_text, cfg_text, palette, name):
+    """The pin button paints @ring_warn; it must stand off an unselected row. On a selected row the ratio is only noted."""
+    css = Css(css_text)
+    paint = json.loads(cfg_text)["colors"][name]
+    slots = slot_names(palette)
+    want = css.defs.get("ring_warn", "").strip().lower()
+    rows = []
+    for el, tail in PIN_STATES:
+        chain = shelf_chain(tail)
+        row = flatten(shelf_layers(css, paint, chain[:3]))
+        fill = flatten(shelf_layers(css, paint, chain[:4]))
+        r = ratio(fill, row)
+        ok = hexof(fill) == want and (el.startswith("selected") or r >= ICON_MIN)
+        note = f"fill vs row {r:.2f}, want @ring_warn {want}" + (" (noted only)" if el.startswith("selected") else "")
+        rows.append(("PASS" if ok else "FAIL", f"shelf {el} fill", "fill", hexof(fill), hexof(row), r,
+                     f"{'/'.join(slots.get(hexof(row), []))} {note}".strip()))
+    return rows
+
+
+def synth_shelf(fg="#000000", selected="#000000", name="panel", extra=""):
+    css = (f"* {{ color: {fg}; }}\n.row.selected label {{ color: {selected}; }}\n" + extra)
+    rows = shelf_rows(css, json.dumps({"colors": {"panel": "#ffffff", "line": "#000000"}}), {}, name)
+    return sorted(r[1] for r in rows if r[0] == "FAIL")
+
+
+def synth_pin(fill="#000000", glyph="#ffffff", selector=".row button.pinned, .row button.pin:hover", extra=""):
+    css = (f"@define-color ring_warn #000000;\n* {{ color: #000000; }}\n.row {{ background: #ffffff; }}\n"
+           ".row.selected, .row.selected label { background-color: #eeeeee; }\n"
+           f"{selector} {{ background: {fill}; }}\n"
+           f".row button.pinned label, .row button.pin:hover label {{ background: none; color: {glyph}; }}\n" + extra)
+    args = (css, json.dumps({"colors": {"panel": "#ffffff"}}), {}, "panel")
+    return sorted(r[1] for r in shelf_pin_rows(*args) + shelf_rows(*args) if r[0] == "FAIL" and "pin" in r[1])
+
+
 def line(status, scheme, wm, el, kind, fg, bg, r, note):
     col = {"PASS": G, "FAIL": R, "WARN": Y, "SKIP": Y}[status]
     rs = "-" if r is None else f"{r:5.2f}"
@@ -725,6 +820,29 @@ def controls():
         ("hardcoded named colour in python is caught", bool(hardcoded_py("rgba('red')")), True),
         ("palette lookups in python are accepted", hardcoded_py("c = Gdk.RGBA()\nc.parse(colors['panel'])"), []),
     ]
+    all_shelf = sorted(f"shelf {e[0]}" for e in SHELF_ELEMENTS)
+    cases += [
+        ("good synthetic shelf popup has no FAIL", synth_shelf(), []),
+        ("shelf text equal to the painted panel fails", synth_shelf("#ffffff", "#ffffff"), all_shelf),
+        ("shelf text is judged on the colour the code paints", synth_shelf(name="line"), all_shelf),
+        ("selected shelf rows are judged with their own colour", synth_shelf(selected="#ffffff"),
+         sorted(s for s in all_shelf if s.startswith("shelf selected"))),
+        ("shelf CSS row background over the paint is taken into account", synth_shelf(extra=".row { background: #000000; }"),
+         sorted(s for s in all_shelf if "row" in s or "pinned" in s)),
+    ]
+    every_pin = sorted(f"shelf {el}" for el, _ in PIN_STATES)
+    every_fill = sorted(f"{el} fill" for el in every_pin)
+    cases += [
+        ("good synthetic pin has no FAIL, glyph label drops the selected row background", synth_pin(), []),
+        ("a pin without its fill rule fails", synth_pin(selector=".other"), sorted(every_fill + every_pin)),
+        ("a pin filled only when pinned fails on the hovered unpinned pin",
+         synth_pin(selector=".row button.pinned", glyph="#ffffff"),
+         sorted(f"shelf {p}unpinned pin icon hover{f}" for p in ("", "selected ") for f in ("", " fill"))),
+        ("a pin glyph in the fill colour fails", synth_pin(glyph="#000000"), every_pin),
+        ("a fill that does not stand off the row fails on unselected rows only",
+         synth_pin(extra=".row:not(.selected) { background: #000000; }"),
+         sorted(s for s in every_fill if not s.startswith("shelf selected"))),
+    ]
     for name, got, want in cases:
         chk(f"synthetic css/config through analyse(): {name}", got == want, f"got {got}")
     return res
@@ -747,8 +865,14 @@ def main(path):
     for name, found in (("control-center.css", hardcoded_css(style)), ("control-center.py", hardcoded_py(source))):
         print(f"  {R + 'FAIL' if found else G + 'PASS'}{X} no hardcoded colour in {name} {found or ''}")
         fails += 1 if found else 0
+    shelf_source = (module / "shelf/shelf.py").read_text()
+    shelf_style = (module / "shelf/shelf.css").read_text()
+    for name, found in (("shelf.css", hardcoded_css(shelf_style)), ("shelf.py", hardcoded_py(shelf_source))):
+        print(f"  {R + 'FAIL' if found else G + 'PASS'}{X} no hardcoded colour in {name} {found or ''}")
+        fails += 1 if found else 0
     try:
         names = paint_names(source)
+        shelf_name = shelf_paint(shelf_source)
     except CssError as e:
         print(f"  {R}FAIL{X} {e}")
         return 1
@@ -808,7 +932,22 @@ def main(path):
                     counts[row[0]] += 1
                     print(line(row[0], sk, wm, *row[1:]))
                 rows_seen = rows + prows
-            missing = [m for m in ("custom/control-center[low]", "custom/control-center[critical]", "custom/performance[hot] span", "custom/performance[hot] pill", "custom/coffee[off]", "panel confirm title", "panel tooltip")
+            if not b["shelfCss"] or not b["shelfConfig"]:
+                print(f"  {R}FAIL{X} {wm}: shelf css/json not generated")
+                counts["FAIL"] += 1
+            else:
+                try:
+                    shelf_args = (b["shelfCss"], b["shelfConfig"], s["palette"], shelf_name)
+                    srows = shelf_rows(*shelf_args) + shelf_pin_rows(*shelf_args)
+                except CssError as e:
+                    print(f"  {R}FAIL{X} {wm} shelf: {e}")
+                    counts["FAIL"] += 1
+                    srows = []
+                for row in srows:
+                    counts[row[0]] += 1
+                    print(line(row[0], sk, wm, *row[1:]))
+                rows_seen = rows_seen + srows
+            missing = [m for m in ("custom/control-center[low]", "custom/control-center[critical]", "custom/performance[hot] span", "custom/performance[hot] pill", "custom/coffee[off]", "cffi/shelf[normal] pill", "shelf selected pinned icon", "shelf selected unpinned pin icon hover fill", "panel confirm title", "panel tooltip")
                        if not any(r[1].startswith(m) for r in rows_seen)]
             if missing:
                 print(f"  {R}FAIL{X} {wm}: elements never judged: {missing}")

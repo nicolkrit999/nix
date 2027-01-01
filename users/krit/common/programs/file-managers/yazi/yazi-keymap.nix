@@ -286,12 +286,8 @@ delib.module {
           }
           {
             on = [ "<Esc>" ];
-            run = [
-              "unyank"
-              "toggle_all --state=off"
-              "escape"
-            ];
-            desc = "Clear selection, clipboard, and cancel search";
+            run = "plugin smart-escape";
+            desc = "End visual mode, else clear selection, clipboard, search";
           }
           {
             on = [ "k" ];

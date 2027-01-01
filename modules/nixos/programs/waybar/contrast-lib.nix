@@ -318,6 +318,8 @@ let
         tagEmpty = text c.base01 c.base04;
         # the number inside the calendar popup's accent circle
         today = text c.base0D c.base00;
+        # the glyph on the shelf's filled pin, painted ring.warn
+        pin = text ring.warn c.base00;
         # control-center section headings, on the panel's base00
         heading = accentOn c.base00 4.5 c.base0D;
       };
@@ -350,7 +352,7 @@ let
           "base0E"
           "base0F"
         ]
-        + lib.concatMapStrings (n: "@define-color fg_${n} ${fg.${n}};\n") [ "pill" "active" "hover" "crit" "tooltip" "tagEmpty" "heading" "today" ]
+        + lib.concatMapStrings (n: "@define-color fg_${n} ${fg.${n}};\n") [ "pill" "active" "hover" "crit" "tooltip" "tagEmpty" "heading" "today" "pin" ]
         + lib.concatMapStrings (n: "@define-color ring_${n} ${ring.${n}};\n") [ "active" "warn" "visible" ];
     };
 
@@ -370,7 +372,7 @@ let
 
       # A GTK4 layer-shell popup of the bar: its package, the command that opens or closes it, and the
       # command that drops the resident process.
-      mkPopup = { name, script, panelName, wrapperArgs ? "" }:
+      mkPopup = { name, script, panelName, wrapperArgs ? "", pythonPackages ? (_: [ ]) }:
         let
           package = pkgs.stdenvNoCC.mkDerivation {
             inherit name;
@@ -379,7 +381,7 @@ let
             buildInputs = [ pkgs.gtk4 pkgs.gtk4-layer-shell ];
             installPhase = ''
               install -Dm755 ${script} $out/bin/${name}
-              sed -i '1i #!${pkgs.python3.withPackages (ps: [ ps.pygobject3 ])}/bin/python3' $out/bin/${name}
+              sed -i '1i #!${pkgs.python3.withPackages (ps: [ ps.pygobject3 ] ++ pythonPackages ps)}/bin/python3' $out/bin/${name}
             '';
             preFixup = ''
               gappsWrapperArgs+=(--set CC_LAYER_SHELL ${pkgs.gtk4-layer-shell}/lib/libgtk4-layer-shell.so ${wrapperArgs})
@@ -408,6 +410,36 @@ let
         panelName = "calendar";
         # borrows the control center's smooth corners
         wrapperArgs = "--set CALENDAR_SURFACE ${./control-center.py}";
+      };
+
+      shelfPopup = mkPopup {
+        name = "waybar-shelf";
+        script = ./shelf/shelf.py;
+        panelName = "shelf";
+        wrapperArgs = "--set SHELF_SURFACE ${./control-center.py}";
+        pythonPackages = ps: [ ps.pycairo ];
+      };
+      # The bar icon of the file shelf: a `custom/` module can neither take nor start a drag.
+      shelfPlugin = pkgs.stdenv.mkDerivation {
+        name = "waybar-shelf-module";
+        dontUnpack = true;
+        nativeBuildInputs = [ pkgs.pkg-config ];
+        buildInputs = [ pkgs.gtk3 pkgs.json-glib ];
+        buildPhase = ''
+          cp ${./shelf/shelf.c} shelf.c
+          cp ${./shelf/waybar_cffi_module.h} waybar_cffi_module.h
+          $CC -shared -fPIC -O2 -Wall -Werror -Wno-deprecated-declarations shelf.c -o libwaybar-shelf.so \
+            $(pkg-config --cflags --libs gtk+-3.0 json-glib-1.0)
+        '';
+        installPhase = "install -Dm755 libwaybar-shelf.so $out/lib/libwaybar-shelf.so";
+      };
+      shelfModule = name: {
+        module_path = "${shelfPlugin}/lib/libwaybar-shelf.so";
+        format = "<span color='${t.accent c.base0E}'>󰈙</span> {}";
+        format-empty = "<span color='${t.accent c.base0E}'>󰈙</span>";
+        command = lib.getExe shelfPopup.package;
+        popup-command = shelfPopup.toggle "${popupArgs name "shelf"} ${popupStyle name "shelf"}";
+        on-click-right = closePanels;
       };
 
       # The bar icon and its panel. keyboard = { state; next; layouts; } is the only per-compositor part.
@@ -506,6 +538,13 @@ let
         poweroff = "${pkgs.systemd}/bin/systemctl poweroff";
       };
 
+      shelfConfig = bar: {
+        top = popupGap;
+        right = bar.margin-right + 4;
+        paste = "${pkgs.wl-clipboard}/bin/wl-paste";
+        colors = { panel = c.base00; line = c.base05; };
+      };
+
       calendarConfig = {
         top = popupGap;
         locale = mainLocale;
@@ -529,7 +568,7 @@ let
       };
 
       modulesRight =
-        [ "pulseaudio" "custom/wifi" ]
+        [ "cffi/shelf" "pulseaudio" "custom/wifi" ]
         ++ lib.optional myconfig.services.coffee.enable "custom/coffee"
         ++ [ "custom/performance" "custom/control-center" ]
         ++ lib.optional myconfig.services.swaync.enable "custom/notification";
@@ -641,7 +680,10 @@ let
       };
 
       home = { name, title, enable, target, config, css, keyboard, waybar ? pkgs.waybar }:
-        let dir = "waybar-${name}";
+        let
+          dir = "waybar-${name}";
+          withShelf = bar: bar // { "cffi/shelf" = shelfModule name; };
+          firstBar = if builtins.isList config then builtins.head config else config;
         in
         {
           warnings = lib.optional (!enable)
@@ -664,15 +706,15 @@ let
           fonts.fontconfig.enable = true;
 
           xdg.configFile."${dir}/config" = lib.mkIf enable {
-            text = builtins.toJSON config;
-            onChange = "${controlCenter.stop}\n${calendarPopup.stop}";
+            text = builtins.toJSON (if builtins.isList config then map withShelf config else withShelf config);
+            onChange = "${controlCenter.stop}\n${calendarPopup.stop}\n${shelfPopup.stop}";
           };
           xdg.configFile."${dir}/style.css" = lib.mkIf enable {
             text = "${t.cssVariables}\n${fontCss ./common-head.css}${css}${builtins.readFile ./common-tail.css}\n";
           };
 
           xdg.configFile."${dir}/control-center.json" = lib.mkIf enable {
-            text = builtins.toJSON (controlCenterConfig (if builtins.isList config then builtins.head config else config) keyboard);
+            text = builtins.toJSON (controlCenterConfig firstBar keyboard);
             onChange = controlCenter.stop;
           };
           xdg.configFile."${dir}/control-center.css" = lib.mkIf enable {
@@ -687,6 +729,15 @@ let
           xdg.configFile."${dir}/calendar.css" = lib.mkIf enable {
             text = "${t.cssVariables}\n${fontCss ./calendar-popup.css}";
             onChange = calendarPopup.stop;
+          };
+
+          xdg.configFile."${dir}/shelf.json" = lib.mkIf enable {
+            text = builtins.toJSON (shelfConfig firstBar);
+            onChange = shelfPopup.stop;
+          };
+          xdg.configFile."${dir}/shelf.css" = lib.mkIf enable {
+            text = "${t.cssVariables}\n${fontCss ./shelf/shelf.css}";
+            onChange = shelfPopup.stop;
           };
 
           systemd.user.services.${dir} = lib.mkIf enable {

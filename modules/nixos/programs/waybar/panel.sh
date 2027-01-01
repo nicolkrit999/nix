@@ -1,5 +1,5 @@
 # waybar-panel: the bar opens one panel at a time. Every opener goes through here.
-#   toggle calendar|control-center CMD...   popup: CMD starts it when it is not resident yet
+#   toggle calendar|control-center|shelf CMD...   popup: CMD starts it when it is not resident yet
 #   toggle notifications                    swaync's panel
 #   toggle performance|volume|network|bluetooth|airplane-menu CMD...
 #                                           window or menu; CMD has to reach `run` with the same name
@@ -7,7 +7,7 @@
 #   close [NAME]                            close every panel, except NAME
 
 state=${XDG_RUNTIME_DIR:?}/waybar-panel
-panels="calendar control-center notifications performance volume network bluetooth airplane-menu"
+panels="calendar control-center shelf notifications performance volume network bluetooth airplane-menu"
 
 started_at() {
   local stat
@@ -36,6 +36,7 @@ popup() {
   case $1 in
     calendar) name=WaybarCalendar ;;
     control-center) name=WaybarControlCenter ;;
+    shelf) name=WaybarShelf ;;
   esac
   busctl --user call "dev.krit.$name" "/dev/krit/$name" org.freedesktop.Application "${@:2}" >/dev/null 2>&1
 }
@@ -43,7 +44,7 @@ popup() {
 close_one() {
   local pid
   case $1 in
-    calendar | control-center)
+    calendar | control-center | shelf)
       # A popup that is still starting is not on the bus yet.
       if ! popup "$1" ActivateAction 'sava{sv}' close 0 0; then
         if pid=$(pid_of "$1"); then kill "$pid" 2>/dev/null || true; fi
@@ -92,7 +93,7 @@ case ${1:-} in
     name=$2
     shift 2
     case $name in
-      calendar | control-center)
+      calendar | control-center | shelf)
         close_except "$name"
         if ! popup "$name" Activate 'a{sv}' 0; then
           # Not on the bus: either still starting, and this click closes it, or not running.

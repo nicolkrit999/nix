@@ -16,4 +16,5 @@ exec python3 -I -B "$DIR/panel_checks.py" \
   "${PANEL_SH:-$MODULES/programs/waybar/panel.sh}" \
   "$MODULES/services/airplane/airplane.sh" \
   "$MODULES/programs/waybar/calendar-popup.py" \
-  "$MODULES/programs/waybar/control-center.py"
+  "$MODULES/programs/waybar/control-center.py" \
+  "$MODULES/programs/waybar/shelf/shelf.py"

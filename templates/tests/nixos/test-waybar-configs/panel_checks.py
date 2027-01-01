@@ -9,8 +9,8 @@ import tempfile
 import time
 from pathlib import Path
 
-PANEL, AIRPLANE, CALENDAR_PY, CENTER_PY = sys.argv[1:5]
-POPUPS = ("calendar", "control-center")
+PANEL, AIRPLANE, CALENDAR_PY, CENTER_PY, SHELF_PY = sys.argv[1:6]
+POPUPS = ("calendar", "control-center", "shelf")
 WINDOWS = ("performance", "volume", "network", "bluetooth")
 MENU = "airplane-menu"
 PANELS = (*POPUPS, "notifications", *WINDOWS, MENU)
@@ -53,9 +53,11 @@ def from_source(path, pattern):
 
 
 APPS = {"calendar": from_source(CALENDAR_PY, r'APP_ID = "([^"]+)"'),
-        "control-center": from_source(CENTER_PY, r'APP_ID = "([^"]+)"')}
+        "control-center": from_source(CENTER_PY, r'APP_ID = "([^"]+)"'),
+        "shelf": from_source(SHELF_PY, r'APP_ID = "([^"]+)"')}
 ACTIONS = {"calendar": from_source(CALENDAR_PY, r'SimpleAction\.new\("([^"]+)"'),
-           "control-center": from_source(CENTER_PY, r'SimpleAction\.new\("([^"]+)"')}
+           "control-center": from_source(CENTER_PY, r'SimpleAction\.new\("([^"]+)"'),
+           "shelf": from_source(SHELF_PY, r'SimpleAction\.new\("([^"]+)"')}
 arms = "\n".join(f'"{app} /{app.replace(".", "/")}") p={p}; close={ACTIONS[p]} ;;' for p, app in APPS.items())
 
 stub("busctl", f'''bad() {{ echo "busctl $*" >>"$W/bad"; exit 64; }}
@@ -283,10 +285,10 @@ def controls():
     env = World().env
     for name in ("busctl", "swaync-client", "vicinae"):
         check(f"control: {name} resolves to the stub", shutil.which(name, path=env["PATH"]), str(stubs / name))
-    check("control: the two popups have different bus names", len(set(APPS.values())), 2)
+    check("control: the three popups have different bus names", len(set(APPS.values())), 3)
     w = World()
     w.open_all()
-    check("control: the detector sees all eight panels open at once", sorted(w.opened()), sorted(PANELS))
+    check("control: the detector sees all nine panels open at once", sorted(w.opened()), sorted(PANELS))
 
 
 def pairs():
@@ -464,7 +466,7 @@ def closed_then_clicked():
 def starting_popups():
     """popups that are not on the bus yet"""
     for p in POPUPS:
-        other = POPUPS[p == POPUPS[0]]
+        other = POPUPS[(POPUPS.index(p) + 1) % len(POPUPS)]
         for label, then, want in ((None, None, [p]), ("close", ["close"], []), (f"close {p}", ["close", p], [p]),
                                   ("toggle volume", ["toggle", "volume", *command("volume")], ["volume"]),
                                   ("toggle notifications", ["toggle", "notifications"], ["notifications"]),
@@ -486,7 +488,8 @@ def starting_popups():
 def concurrent():
     """two clicks at once"""
     cases = (("volume", "volume"), ("performance", "performance"), ("volume", "network"), ("performance", "bluetooth"),
-             ("airplane-menu", "volume"), ("volume", "calendar"), ("calendar", "control-center"))
+             ("airplane-menu", "volume"), ("volume", "calendar"), ("calendar", "control-center"),
+             ("shelf", "volume"), ("shelf", "calendar"), ("shelf", "shelf"))
     for a, b in cases:
         w = World()
         # Every toggle passes swaync-client, so two unserialized ones overlap there.

@@ -50,7 +50,7 @@ Runs in the `nixos-b` CI group with a 15 min cap (`test.conf`). Local warm runs 
 | config is non-empty JSON | at least one bar with `layer` and `modules-right` |
 | every listed module is defined | each name in `modules-left/center/right` is a key of the bar |
 | custom/notification iff swaync enabled | presence matches `myconfig.services.swaync.enable` |
-| modules-right is pulseaudio, wifi, coffee?, performance, control-center, notification? | every bar lists exactly `pulseaudio`, `custom/wifi`, `custom/coffee` (iff coffee), `custom/performance`, `custom/control-center`, `custom/notification` (iff swaync), in that order |
+| modules-right is shelf, pulseaudio, wifi, coffee?, performance, control-center, notification? | every bar lists exactly `cffi/shelf`, `pulseaudio`, `custom/wifi`, `custom/coffee` (iff coffee), `custom/performance`, `custom/control-center`, `custom/notification` (iff swaync), in that order |
 | pulseaudio tooltip and click | `tooltip-format` has `{desc}` and `{volume}%` and ends with the `Click to open the volume mixer`, `Right click to mute or unmute` and `Scroll to change the volume by 5%` lines; `on-click` runs `pavucontrol` |
 | pulseaudio right click and scroll | `on-click-right` is `waybar-panel close; <store wpctl> set-mute @DEFAULT_AUDIO_SINK@ toggle` (compared as text, never run); `scroll-step` is 5 |
 | custom/performance is a polled json module | `return-type` `json`, `format` `{icon}`, `0 < interval <= 10` |
@@ -138,6 +138,17 @@ For each of hyprland, niri, mango and driftwm: only that compositor is on, once 
 | with the bar off swaync still installs waybar-panel (swaync hosts) | the twin has `waybar-panel` for the shortcut |
 | only the patched swaync is in home.packages (swaync hosts) | no stock `swaynotificationcenter` |
 
+### File shelf wiring (each fixture variant with that WM)
+
+| Check | Expected |
+|-------|----------|
+| `cffi/shelf` first of modules-right, loads the plugin | on every bar, `module_path` is the store `libwaybar-shelf.so` |
+| popup-command | `waybar-panel toggle shelf <waybar-shelf> toggle` with this bar's `shelf.json` and `shelf.css` |
+| icon formats | `format-empty` is one colour span, `format` the same plus ` {}` |
+| `shelf.json` | `colors` are palette `base00` / `base05`, `paste` is the store `wl-paste`, `top` equals the calendar's, `right` >= `margin-right` |
+| `shelf.css` | only defined colors, `@fontPropo@` replaced |
+| a changed bar config, `shelf.json` or `shelf.css` | `onChange` kills the resident shelf popup |
+
 ### Hyprland
 | Check | Expected |
 |-------|----------|
@@ -201,6 +212,7 @@ The filter is built (a `writeText`) and the bar's real `exec` runs against canne
 | clock differs only by the config path | equal once `waybar-<wm>/` is normalised |
 | calendar.json and calendar.css identical | same content on all four |
 | custom/control-center differs only by the config path | equal once `waybar-<wm>/` is normalised |
+| `cffi/shelf`, `shelf.json`, `shelf.css` | equal on all four once `waybar-<wm>/` is normalised |
 | control-center.json differs only in the keyboard keys | equal without `keyboardState`, `keyboardNext`, `layouts` |
 | control-center.css identical | same text on all four |
 
@@ -356,12 +368,12 @@ Panels: calendar, control-center, notifications, performance, volume, network, b
 
 | Check | Expected |
 |-------|----------|
-| controls | `busctl`, `swaync-client`, `vicinae` resolve to the stubs; the popups have different bus names; the detector sees all eight open at once |
-| every ordered pair: A open, toggle B (56) | only B open, exit 0 |
-| every panel toggled twice (8) | nothing open, never a second copy |
-| every panel toggled a third time (8) | open again |
+| controls | `busctl`, `swaync-client`, `vicinae` resolve to the stubs; the three popups (calendar, control center, shelf) have different bus names; the detector sees all nine open at once |
+| every ordered pair: A open, toggle B (72) | only B open, exit 0 |
+| every panel toggled twice (9) | nothing open, never a second copy |
+| every panel toggled a third time (9) | open again |
 | resident popups | reopened over D-Bus without a second start; closed by another panel they stay resident |
-| `close` and `close NAME` for each name, with all eight open | only NAME stays; `close airplane-menu` leaves vicinae alone; `close` closes vicinae and drops the pid files |
+| `close` and `close NAME` for each name, with all nine open | only NAME stays; `close airplane-menu` leaves vicinae alone; `close` closes vicinae and drops the pid files |
 | `close` with nothing open | exit 0, `vicinae close` not called |
 | swaync and popups not running | toggle still opens |
 | a window the user closed | the next toggle opens it |
@@ -373,7 +385,7 @@ Panels: calendar, control-center, notifications, performance, volume, network, b
 | launcher that hands over and exits, then `close` | the late `run` opens nothing and leaves no note |
 | `run` without a note | starts nothing, exit 0 |
 | closed by hand, clicked, still starting (stale note left behind) | toggle again: nothing opens; toggle another: only that one |
-| popup still starting, not on the bus (both) | `close`, another panel or popup: its process is killed and only the other opens; `close NAME` and control: it opens |
+| popup still starting, not on the bus (all three) | `close`, another panel or popup: its process is killed and only the other opens; `close NAME` and control: it opens |
 | two clicks at once | same panel: the second closes the first; two different ones (windows, list, popups): exactly one open |
 | lock | held by neither a launcher, an opened window or list, a popup process started by `toggle`, nor what `swaync-client` leaves running (control: a held lock is detected) |
 | stubs | no unexpected call |

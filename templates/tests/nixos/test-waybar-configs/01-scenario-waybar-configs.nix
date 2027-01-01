@@ -143,6 +143,7 @@ let
       "custom/control-center on-click" = "${wp} toggle control-center ${toString ccBin} toggle ${ccArgs wm} --style \"$HOME/.config/waybar-${wm}/control-center.css\"";
       "clock on-click" = "${wp} close";
       "clock on-click-right" = "${wp} toggle calendar ${calBin} toggle ${calArgs wm}";
+      "cffi/shelf on-click-right" = "${wp} close";
       "custom/coffee on-click" = closing (toggleCmd c);
       "custom/notification on-click" = "${wp} toggle notifications";
       "custom/notification on-click-right" = "${wp} close notifications; swaync-client -d -sw";
@@ -257,7 +258,7 @@ let
   ownTempHost = fx.mkNixos [ wmsOn options { myconfig.programs = lib.mapAttrs' (wm: t: lib.nameValuePair "waybar-${wm}" { cpuHotTemp = mk t; }) ownTemps; myconfig.constants.terminal.name = lib.mkOverride 10 "test-terminal"; } ];
   perfClick = terminal: e: builtins.match "(${wpRe}) toggle performance ${terminal} -e (${wpRe}) run performance /nix/store/[a-z0-9]+-btop[^ /]*/bin/btop" e != null;
   expectedRight = c:
-    [ "pulseaudio" "custom/wifi" ]
+    [ "cffi/shelf" "pulseaudio" "custom/wifi" ]
     ++ lib.optional (coffeeOn c) "custom/coffee"
     ++ [ "custom/performance" "custom/control-center" ]
     ++ lib.optional (swayncOn c) "custom/notification";
@@ -283,6 +284,35 @@ let
     let m = builtins.match "${wpRe} toggle calendar /nix/store/[a-z0-9]+-waybar-calendar/bin/waybar-calendar toggle (.*)" cmd;
     in m == [ (calArgs wm) ];
   isCalStop = line: builtins.match "/nix/store/[a-z0-9]+-procps-[^ /]+/bin/pkill -u \"[$]USER\" -f 'waybar-calendar[(]-wrapped[)][?] toggle' [|][|] true" line != null;
+  isShelfStop = line: builtins.match "/nix/store/[a-z0-9]+-procps-[^ /]+/bin/pkill -u \"[$]USER\" -f 'waybar-shelf[(]-wrapped[)][?] toggle' [|][|] true" line != null;
+  shelfArgs = wm: "--config \"$HOME/.config/waybar-${wm}/shelf.json\" --style \"$HOME/.config/waybar-${wm}/shelf.css\"";
+  shelfJsonKey = wm: "waybar-${wm}/shelf.json";
+  shelfCssKey = wm: "waybar-${wm}/shelf.css";
+  shelfOf = c: wm: let t = textOf c (shelfJsonKey wm); in if t == null then { } else builtins.fromJSON t;
+  shelfBin = m: let r = builtins.match "(/nix/store/[a-z0-9]+-waybar-shelf/bin/waybar-shelf)" (noCtx (m.command or "")); in if r == null then "<no shelf binary>" else lib.head r;
+
+  shelfChecks = c: wm: bars:
+    let
+      bar0 = lib.head bars;
+      m = bar0."cffi/shelf" or { };
+      cfg = shelfOf c wm;
+      css = textOf c (shelfCssKey wm);
+      palette = (hmOf c).lib.stylix.colors.withHashtag;
+      undefined = lib.subtractLists (cssDefs css) (cssRefs css);
+      lines = onChangeLines c;
+      span = "<span color='#[0-9a-fA-F]{6}'>[^<]+</span>";
+    in
+    {
+      "${wm}: shelf: cffi/shelf is first of modules-right and loads the plugin library on every bar" = chk (lib.all (b: lib.head b.modules-right == "cffi/shelf" && builtins.match "/nix/store/[a-z0-9]+-waybar-shelf-module/lib/libwaybar-shelf[.]so" (noCtx (b."cffi/shelf".module_path or "")) != null) bars) "module_path ${m.module_path or "none"}";
+      "${wm}: shelf: popup-command toggles the shelf panel through waybar-panel with this bar's json and css" = chk (noCtx (m.popup-command or "") == "${wp} toggle shelf ${shelfBin m} toggle ${shelfArgs wm}") "popup-command ${m.popup-command or "none"}";
+      "${wm}: shelf: icon only when empty, icon and count when holding files" = chk (builtins.match "${span}" (m.format-empty or "") != null && (m.format or "") == "${m.format-empty or ""} {}") "format ${m.format or "none"}, empty ${m.format-empty or "none"}";
+      "${wm}: shelf: shelf.json paints the palette base00 and base05, paste is wl-paste" = chk ((cfg.colors or { }) == { panel = palette.base00; line = palette.base05; } && builtins.match "/nix/store/[a-z0-9]+-wl-clipboard-[^ /]+/bin/wl-paste" (cfg.paste or "") != null) "json ${builtins.toJSON cfg}";
+      "${wm}: shelf: popup has the calendar's top gap and stays inside the right margin" = chk ((cfg.top or 0) > 0 && cfg.top == (calOf c wm).top && (cfg.right or 0) >= bar0.margin-right) "top ${toString (cfg.top or "none")}, right ${toString (cfg.right or "none")}";
+      "${wm}: shelf: shelf.css references only defined colors and has the resolved font" = chk (css != null && undefined == [ ] && cssRefs css != [ ] && !(has "@fontPropo@" css)) "undefined: ${toString (if css == null then [ "no css" ] else undefined)}";
+      "${wm}: shelf: a changed bar config drops the resident popup" = chk (lib.count isShelfStop (lines (cfgKey wm)) == 1) "onChange ${toString (lines (cfgKey wm))}";
+      "${wm}: shelf: changed shelf.json or shelf.css drops the resident popup" = chk (lib.all (k: let l = lines k; in lib.length l == 1 && isShelfStop (lib.head l)) [ (shelfJsonKey wm) (shelfCssKey wm) ]) "onChange ${toString (lines (shelfJsonKey wm) ++ lines (shelfCssKey wm))}";
+    };
+
   isCcStop = line: builtins.match ".*/bin/pkill .*'waybar-control-center[(]-wrapped[)][?] toggle'.*" line != null;
   onChangeLines = c: key: lib.filter (l: l != "") (lib.splitString "\n" (builtins.unsafeDiscardStringContext ((hmOf c).xdg.configFile.${key}.onChange or "")));
   clockUntouched = c: clock:
@@ -340,11 +370,11 @@ let
       perf = bar0."custom/performance" or { };
       perfIcons = builtins.attrValues (perf.format-icons or { });
     in
-    calendarChecks c wm bars // panelChecks c wm bars // {
+    calendarChecks c wm bars // shelfChecks c wm bars // panelChecks c wm bars // {
       "${wm}: config is non-empty JSON" = chk (bars != [ ] && lib.all (b: b ? layer && b ? modules-right) bars) "no bar with layer/modules-right";
       "${wm}: every listed module is defined" = allOk (lib.concatMap undefinedModules bars) "undefined modules";
       "${wm}: custom/notification iff swaync enabled" = chk (notifPresent == swayncOn c && (!notifPresent || bar0 ? "custom/notification")) "notification module ${toString notifPresent} vs swaync ${toString (swayncOn c)}";
-      "${wm}: modules-right is pulseaudio, wifi, coffee?, performance, control-center, notification?" = chk (lib.all (b: b.modules-right == expectedRight c) bars) "got ${toString bar0.modules-right}, want ${toString (expectedRight c)}";
+      "${wm}: modules-right is shelf, pulseaudio, wifi, coffee?, performance, control-center, notification?" = chk (lib.all (b: b.modules-right == expectedRight c) bars) "got ${toString bar0.modules-right}, want ${toString (expectedRight c)}";
       "${wm}: pulseaudio tooltip shows device and volume, ends with the click and scroll hints, click opens pavucontrol" = chk (lib.all (b: audioTip (b.pulseaudio or { })) bars) "tooltip ${builtins.toJSON (bar0.pulseaudio.tooltip-format or null)}, on-click ${bar0.pulseaudio.on-click or "none"}";
       "${wm}: pulseaudio right click toggles the default sink mute with the store wpctl, scroll step is 5" = chk (lib.all (b: audioControls (b.pulseaudio or { })) bars) "on-click-right ${bar0.pulseaudio.on-click-right or "none"}, scroll-step ${toString (bar0.pulseaudio.scroll-step or "none")}";
       "${wm}: custom/performance is a polled json module" = chk (perf.return-type or "" == "json" && perf.format or "" == "{icon}" && (perf.interval or 0) > 0 && perf.interval <= 10) "return-type ${perf.return-type or "none"}, interval ${toString (perf.interval or "none")}";
@@ -465,6 +495,9 @@ let
         (m: { name = "drift: ${m} identical across hyprland/niri/mango/driftwm"; value = drift (_: bar: bar.${m} or null); })
         sharedModules) // {
       "drift: clock differs only by the config path" = drift (wm: bar: unifyWm wm (bar.clock or null));
+      "drift: cffi/shelf differs only by the config path" = drift (wm: bar: unifyWm wm (bar."cffi/shelf" or null));
+      "drift: shelf.json identical across hyprland/niri/mango/driftwm" = drift (wm: _: shelfOf c wm);
+      "drift: shelf.css identical across hyprland/niri/mango/driftwm" = drift (wm: _: textOf c (shelfCssKey wm));
       "drift: calendar.json identical across hyprland/niri/mango/driftwm" = drift (wm: _: calOf c wm);
       "drift: calendar.css identical across hyprland/niri/mango/driftwm" = drift (wm: _: textOf c (calCssKey wm));
       "drift: custom/control-center differs only by the config path" = drift (wm: bar: unifyWm wm (bar."custom/control-center" or null));
@@ -598,7 +631,7 @@ let
           && clickDiff { "custom/x on-click" = "${wp} close"; "clock on-click" = "a"; } got == [ "clock on-click" "custom/x on-click" "custom/x on-click-middle" ]
           && clickDiff got got == [ ]
       ) "collector too loose";
-    "panel name parser reads bar commands, json and niri argv, and panel.sh's list" = chk (toggledIn "a/waybar-panel toggle volume x; waybar-panel\" \"toggle\" \"notifications\"; waybar-panel close; waybar-panel toggle airplane-menu y" == [ "volume" "notifications" "airplane-menu" ] && lib.length panelList == 8) "got ${toString panelList}";
+    "panel name parser reads bar commands, json and niri argv, and panel.sh's list" = chk (toggledIn "a/waybar-panel toggle volume x; waybar-panel\" \"toggle\" \"notifications\"; waybar-panel close; waybar-panel toggle airplane-menu y" == [ "volume" "notifications" "airplane-menu" ] && lib.length panelList == 9) "got ${toString panelList}";
     "patched-swaync detector rejects the stock package" = chk (!(isPatchedSwaync full.pkgs.swaynotificationcenter)) "stock swaync counted as patched";
     "the terminal fixture differs from the default terminal" = chk (ownTempHost.config.myconfig.constants.terminal.name != full.config.myconfig.constants.terminal.name && lib.all (wm: perfClick "test-terminal" (noCtx ((perfOf ownTempHost.config wm).on-click or ""))) wms) "click ignores constants.terminal.name";
     "custom/performance is the same module under another hostname" = chk (full.config.myconfig.constants.hostname != bare.config.myconfig.constants.hostname && lib.all (wm: perfOf full.config wm == perfOf bare.config wm && perfOf full.config wm != { }) wms) "module depends on the hostname, or the fixtures share one";

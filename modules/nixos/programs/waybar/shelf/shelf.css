@@ -1,0 +1,124 @@
+/* Waybar file shelf popup. The panel surface is painted by shelf.py with control-center.py's smooth
+   corners. Every colour comes from the stylix palette. */
+
+window.shelf {
+  background: transparent;
+}
+
+* {
+  font-family: "@fontPropo@";
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 0;
+  min-height: 0;
+  color: @fg_pill;
+}
+
+.panel {
+  padding: 18px 16px 14px;
+}
+
+button {
+  margin: 0;
+  padding: 4px 8px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  outline: none;
+  text-shadow: none;
+  box-shadow: none;
+}
+
+button:hover {
+  border-color: alpha(@base05, 0.5);
+}
+
+.action,
+.row,
+.handle {
+  background: @base01;
+  border: 1px solid alpha(@base05, 0.16);
+  border-radius: 10px;
+}
+
+.row {
+  padding: 0 4px;
+}
+
+.row:hover,
+.handle:hover {
+  border-color: alpha(@base05, 0.5);
+}
+
+.row.selected,
+.row.selected label {
+  background-color: @base0D;
+  color: @fg_today;
+}
+
+.row > label {
+  padding: 0 6px;
+}
+
+.row.missing > label {
+  opacity: 0.4;
+}
+
+.icon {
+  padding: 2px 8px;
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 700;
+  color: @fg_heading;
+}
+
+.handle {
+  padding: 8px;
+  font-weight: 700;
+  background: @base0D;
+  color: @fg_today;
+}
+
+/* Last, so the accent wins over the button and row label colours. */
+.dim,
+button.more label {
+  color: @fg_heading;
+}
+
+/* Rows sit on base01, where the heading accent is not readable in every theme. */
+.row .dim {
+  color: @fg_pill;
+}
+
+/* Pins must stand out the most: their own filled colour, also on hover and on selected rows. */
+.row button.pinned,
+.row button.pin:hover {
+  background: @ring_warn;
+}
+
+.row button.pinned label,
+.row button.pin:hover label {
+  background: none;
+  color: @fg_pin;
+}
+
+.row button.pinned:hover {
+  border-color: @base05;
+}
+
+/* Orange on a blue selected row differs mostly by hue: ring it. */
+.row.selected button.pinned {
+  border-color: @fg_today;
+}
+
+/* Armed: the next click deletes the list. */
+.action.confirm,
+.action.confirm:hover {
+  background: @base08;
+}
+
+.action.confirm label {
+  color: @fg_crit;
+}
