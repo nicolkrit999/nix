@@ -19,7 +19,7 @@ delib.module {
 
         settings = {
           gui = {
-            nerdFontsVersion = "2";
+            nerdFontsVersion = "3";
             quitOnTopLevelReturn = false;
           };
           confirmOnQuit = false;
