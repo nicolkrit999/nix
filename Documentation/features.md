@@ -298,6 +298,10 @@ ZapFast, a native Rust WhatsApp client, is installed from nixpkgs through Home M
 
 On NixOS, every external drive (USB sticks and disks, SD cards, optical discs, several at once, encrypted volumes with a passphrase prompt) is mounted under `/run/media/<user>/` as soon as it is plugged in, with a notification, whatever file manager is used. Internal disks are not touched. iPhones and iPads are mounted there too.
 
+## NAS External Disks
+
+With `krit.services.nas.smb` enabled, a disk plugged into the NAS shows up by itself under `<mountRoot>/smb/<user>/usb/<label>` on NixOS (`<mountRoot>/smb/usb/<label>` on Darwin), and its folder is removed after it is ejected on the NAS or unplugged. The NAS is checked every 15 s (60 s on Darwin).
+
 ## Safe Eject in Yazi
 
 On Linux, `u` `u` in yazi ejects the USB or SD drive holding the hovered item: it unmounts it and powers it off, never by force. Normal folders, internal disks, NAS and cloud mounts and iPhone/iPad mounts are left alone and only get a notification.

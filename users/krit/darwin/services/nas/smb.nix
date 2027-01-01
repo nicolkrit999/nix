@@ -22,7 +22,6 @@ delib.module {
         "Default-volume-2"
         "docker"
         "Famiglia"
-        "Krit SD 512"
         "Momentary-volume-1"
         "Momentary-volume-2"
         "personal_folder"
@@ -50,7 +49,7 @@ delib.module {
       #  - A password starting with `$$1` is read by smbfs as an obfuscated password; a
       #    newline in the password breaks the rendered file. Neither is expected today.
       #  - The script overwrites the whole nsmb.conf and removes it on exit (the kernel
-      #    session keeps the credentials; every 600 s run renders it again). Any hand-written
+      #    session keeps the credentials; every 60 s run renders it again). Any hand-written
       #    nsmb.conf settings are lost: put them in the printf below instead.
       #  - Mount point ownership: mount_smbfs needs the mount point to be owned by the
       #    mounting user. The directories are created by the postActivation block below
@@ -62,6 +61,11 @@ delib.module {
       #    launchd daemon that does the mkdir + chown.
       #  - macOS asks once for approval of the Local Network permission for sh/mount_smbfs
       #    when reaching a LAN/tailnet address; approve it in System Settings.
+      #  - External disks: every disk share missing from `shares` is mounted under
+      #    ${mountBase}/usb and removed once the server stops listing it. Check that
+      #    `smbutil view -N` takes the password from nsmb.conf, that its columns are
+      #    parsed correctly (name, two or more spaces, "Disk") and that `umount -f`
+      #    works for the user on a vanished share.
       mountScript = ''
         export LC_ALL=C
 
@@ -113,6 +117,47 @@ delib.module {
         ${lib.concatMapStringsSep "\n" (
           s: "do_mount ${lib.escapeShellArg s} ${lib.escapeShellArg (localName s)}"
         ) shares}
+
+        # A failed or implausible listing must not unmount anything.
+        listing=$(smbutil view -N "//$enc_user@${nas.tailnetIp}") || exit 0
+
+        usb_base=${lib.escapeShellArg "${mountBase}/usb"}
+        wanted=()
+        listing_ok=0
+        while IFS= read -r share; do
+          case "$share" in
+            ${lib.concatMapStringsSep " | " lib.escapeShellArg shares})
+              listing_ok=1
+              continue
+              ;;
+            "" | . | .. | */* | *'$') continue ;;
+          esac
+          wanted+=("$share")
+        done <<< "$(printf '%s\n' "$listing" | awk 'match($0, /  +Disk([ \t]|$)/) { print substr($0, 1, RSTART - 1) }')"
+
+        [ "$listing_ok" = 1 ] || exit 0
+
+        mkdir -p "$usb_base"
+
+        mount | sed -n 's|^.* on \(.*\) (smbfs.*$|\1|p' | while IFS= read -r mountpoint; do
+          case "$mountpoint" in
+            "$usb_base"/*) ;;
+            *) continue ;;
+          esac
+          for share in ''${wanted[@]+"''${wanted[@]}"}; do
+            [ "$mountpoint" != "$usb_base/''${share// /_}" ] || continue 2
+          done
+          umount -f "$mountpoint" && rmdir "$mountpoint"
+        done
+
+        for share in ''${wanted[@]+"''${wanted[@]}"}; do
+          do_mount "$share" "usb/''${share// /_}"
+        done
+
+        # Only empty, unmounted directories can be removed.
+        for dir in "$usb_base"/*; do
+          mount | grep -qF " on $dir (" || rmdir "$dir" 2>/dev/null || true
+        done
       '';
 
     in
@@ -147,7 +192,7 @@ delib.module {
           StandardOutPath = "${home}/Library/Logs/smb-nas.log";
           StandardErrorPath = "${home}/Library/Logs/smb-nas.err";
 
-          StartInterval = 600;
+          StartInterval = 60;
 
           EnvironmentVariables = {
             PATH = "${
