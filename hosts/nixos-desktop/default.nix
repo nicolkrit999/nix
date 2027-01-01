@@ -625,7 +625,7 @@ delib.host {
         };
 
         driftwm = {
-          enable = true;
+          enable = false;
           outputs = [
             { name = "DP-1"; mode = "3840x2160@240"; position = [ 1440 560 ]; scale = 1.5; }
             { name = "DP-2"; mode = "3840x2160@144"; position = [ 0 0 ]; scale = 1.5; transform = "90"; }
@@ -758,7 +758,7 @@ delib.host {
         ];
 
         waybar-driftwm = {
-          enable = true;
+          enable = false;
           waybarLayout = langLayout;
         };
 
