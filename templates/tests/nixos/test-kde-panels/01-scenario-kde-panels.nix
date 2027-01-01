@@ -7,13 +7,6 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  hostNames = [
-    "nixos-desktop"
-    "nixos-laptop"
-  ];
-
-  variantsOf =
-    sys: { base = sys.config; } // lib.mapAttrs (_: s: s.configuration) sys.config.specialisation;
   hmOf = c: c.home-manager.users.${c.myconfig.constants.user};
   kdeOn = c: c.myconfig.programs.kde.enable;
 
@@ -78,25 +71,6 @@ let
         lib.concatMap (a: each "applications:${a}" 1) pinned
       );
     };
-
-  report =
-    h:
-    let
-      vs = lib.filterAttrs (_: kdeOn) (variantsOf flake.nixosConfigurations.${h});
-    in
-    lib.concatLists (
-      lib.mapAttrsToList
-        (
-          n: c:
-          lib.mapAttrsToList
-            (k: v: {
-              label = "${h}/${n}: ${k}";
-              result = v;
-            })
-            (checksOf c)
-        )
-        vs
-    );
 
   fx = import ../../lib/fixture-host.nix flake;
   fixtureWith =
@@ -213,7 +187,6 @@ in
         result = if kdeOn fixture then v else "FAIL: fixture lost KDE, check is vacuous";
       })
       fixtureChecks
-    ++ lib.concatMap report hostNames
   );
   control = render controls;
 }

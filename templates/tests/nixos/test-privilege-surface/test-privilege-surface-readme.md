@@ -1,6 +1,6 @@
 # test-privilege-surface
 
-Wiring-consistency contract for the privilege surface of the REAL `nixos-desktop` and `nixos-laptop` configurations: who the nix daemon trusts, which binary caches it uses (and that CI uses the same ones), polkit auto-approvals, root-capability wrappers, inbound SSH exposure and the crash-kernel reservation. It does not test which programs or shells a host enables.
+Wiring-consistency contract for the privilege surface of the modules, on a from-scratch fixture host: who the nix daemon trusts, which binary caches it uses (and that CI uses the same ones), polkit auto-approvals, root-capability wrappers, inbound SSH exposure and the crash-kernel reservation. No real host is read.
 
 ## Run
 
@@ -18,13 +18,13 @@ Or from inside the directory:
 bash check-nixos-privilege-surface.sh
 ```
 
-Needs `nix`, `jq`, `bash`. Eval-only (no builds); about 12 s per host.
+Needs `nix`, `jq`, `bash`. Eval-only (no builds); about a minute warm.
 
 ## How it works
 
-`01-scenario-privilege-surface.nix` takes `{ host, ciBuild ? "", ciDarwin ? "" }`, loads `flake.nixosConfigurations.<host>` via `builtins.getFlake` (`FLAKE_ROOT` is exported by the runner; the scenario throws if unset) and exposes `results`, an attrset of `label -> "ok" | "FAIL: ..."`. Each check is wrapped in `tryEval`. `check-nixos-privilege-surface.sh` runs it per host and refuses to pass with fewer than 30 checks.
+`01-scenario-privilege-surface.nix` takes `{ ciBuild ? "", ciDarwin ? "" }`, builds a fixture on `template-host-minimal` (aarch64 binfmt emulation, tailscale, and attic with placeholder values; `FLAKE_ROOT` is exported by the runner, the scenario throws if unset) and exposes `results`, an attrset of `label -> "ok" | "FAIL: ..."`. Each check is wrapped in `tryEval`. `check-nixos-privilege-surface.sh` runs it once and refuses to pass with fewer than 30 checks.
 
-Every property is a function from a config to a list of problems. The real config must give `[]`. A `control(...)` check applies the SAME function to an `extendModules` twin that breaks the property (duplicate `root`, `openFirewall`, a `gpu-screen-recorder` polkit rule, a niri cache, a dropped CI cache, ...) and passes only when the function reports a problem. `ciBuild` / `ciDarwin` optionally point at alternative workflow files, to mutation-test the drift guard against a scratch copy.
+Every property is a function from a config to a list of problems. The fixture config must give `[]`. A `control(...)` check applies the SAME function to an `extendModules` twin that breaks the property (duplicate `root`, `openFirewall`, a `gpu-screen-recorder` polkit rule, a niri cache, a dropped CI cache, ...) and passes only when the function reports a problem. `ciBuild` / `ciDarwin` optionally point at alternative workflow files, to mutation-test the drift guard against a scratch copy.
 
 Drift guard: the module's declared set is `nix.settings.extra-substituters` / `extra-trusted-public-keys` minus the attic entries (identified through `myconfig.attic.serverUrl` / `publicKey`). The CI side is parsed at test time from the `extra-substituters =` / `extra-trusted-public-keys =` lines of `.github/workflows/build.yml` (read from the flake source, so staged files only). Every occurrence in `build.yml` must equal the module's set exactly (both directions). `build-darwin.yml` deliberately carries only the caches that apply to aarch64-darwin, so it must be a non-empty subset of the module's set with every substituter paired with a key. `cache.nixos.org`, the host cachix and attic come from other modules and are not CI `extra-*` entries. No key or fingerprint literal appears in the test: values are compared with each other.
 
@@ -32,15 +32,15 @@ Drift guard: the module's declared set is `nix.settings.extra-substituters` / `e
 
 ## Checks
 
-### Both hosts
+### Fixture host
 | Check | Expected |
 |-------|----------|
 | trust | `nix.settings.trusted-users` contains `@wheel` once, `root` once, nothing else |
-| platforms | `extra-platforms` has no duplicates and equals `binfmt.emulatedSystems` (plus binfmt's own `i686-linux`); laptop with no emulation has none |
+| platforms | `extra-platforms` has no duplicates and equals `binfmt.emulatedSystems` (plus binfmt's own `i686-linux`) |
 | cache | no substituter or key mentions niri, no duplicates, every substituter has a key with the matching prefix (cachix host, cache.nixos.org, attic cache name) |
 | drift: build.yml | each `extra-substituters` / `extra-trusted-public-keys` line equals the module's set; at least one such line exists |
 | drift: build-darwin.yml | non-empty subset of the module's set, substituters paired with keys |
-| polkit | RealtimeKit high-priority and real-time clauses present; no `action.lookup(` (except the exact `action.lookup("unit")` and `action.lookup("verb")` of the laptop's pinned haptics-rebind rule), `gpu-screen-recorder`, `gsr-kms-server` or `org.freedesktop.policykit.exec` in the rules |
+| polkit | RealtimeKit high-priority and real-time clauses present; no `action.lookup(` (except the exact `action.lookup("unit")` and `action.lookup("verb")` of a pinned unit-scoped rule such as the haptics-rebind one), `gpu-screen-recorder`, `gsr-kms-server` or `org.freedesktop.policykit.exec` in the rules |
 | wrappers, shells off | no `gpu-screen-recorder` and no `gsr-kms-server` in `security.wrappers` |
 | wrappers, noctalia on / caelestia on | `gsr-kms-server` wrapped with `cap_sys_admin+ep`, `gpu-screen-recorder` main binary not wrapped |
 | ssh | `services.openssh.enable`, `openFirewall` false, 22 not in `allowedTCPPorts` or any range, `tailscale0` in `trustedInterfaces` |

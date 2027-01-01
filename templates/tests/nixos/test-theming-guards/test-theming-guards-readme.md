@@ -1,6 +1,6 @@
 # test-theming-guards
 
-Guards the stylix / Qt / GTK / portal-env / hyprlock theming rules (host enablement choices are not asserted; the NixOS-level stylix qt target is deliberately not checked, only the HM-side one, which is the gotcha's subject) from the gotcha docs `stylix-qt-kde-gtk-theming.md` and `xdg-desktop-portal-nixos.md`, on the real hosts.
+Guards the stylix / Qt / GTK / portal-env / hyprlock theming rules (host enablement choices are not asserted; the NixOS-level stylix qt target is deliberately not checked, only the HM-side one, which is the gotcha's subject) from the gotcha docs `stylix-qt-kde-gtk-theming.md` and `xdg-desktop-portal-nixos.md`, on the real hosts and on a from-scratch fixture host.
 
 ## Run
 
@@ -16,13 +16,15 @@ Or from inside the directory:
 bash check-nixos-theming-guards.sh
 ```
 
-Eval only; both hosts are evaluated in parallel, 76 s inside the full parallel suite run of 2026-10-11.
+Eval only; the two real hosts and the fixture are evaluated in parallel, about 25 s warm on a 32-thread desktop.
 
 ## How it works
 
-`01-scenario-theming-guards.nix` loads the real flake and, per host (`HOST` env), builds four variants of `nixosConfigurations.<host>` with `extendModules`: `base`, `catppuccin-on`, `catppuccin-off` (forces `myconfig.constants.theme.catppuccin`) and `light` (forces `polarity`). Forcing both modes makes every conditional check able to fail. Expected values are always derived from an independent source (the `myconfig` constants, host/module `myconfig.stylix.targets` overrides), never hardcoded per host. It prints `variant<TAB>check<TAB>ok|FAIL: ...` lines.
+`01-scenario-theming-guards.nix` loads the real flake and, per host (`HOST` env: `nixos-desktop`, `nixos-laptop` or `fixture`), builds four variants of it with `extendModules`: `base`, `catppuccin-on`, `catppuccin-off` (forces `myconfig.constants.theme.catppuccin`) and `light` (forces `polarity`). Forcing both modes makes every conditional check able to fail. Expected values are always derived from an independent source (the `myconfig` constants, host/module `myconfig.stylix.targets` overrides), never hardcoded per host. It prints `variant<TAB>check<TAB>ok|FAIL: ...` lines.
 
-`check-nixos-theming-guards.sh` runs both hosts in parallel and prints a per-check PASS/FAIL list; exit 1 on any failure.
+`fixture` is built from scratch with `templates/tests/lib/fixture-host.nix`, with hyprland, mango, driftwm, niri, kde and the four waybars on, so WM- and KDE-dependent checks never depend on what a real host enables. The stylix-off palette rows and the mutation controls run on the fixture only; the per-variant and fallback checks also run on the real hosts, which carry their own theme constants and `stylix.targets` overrides.
+
+`check-nixos-theming-guards.sh` runs all three in parallel and prints a per-check PASS/FAIL list; exit 1 on any failure.
 
 The `files` section of the report adds one extra eval of the host with catppuccin off and `myconfig.constants.wallpapers = []`, to check the hyprlock lock background falls back to the shared fallback wallpaper constant.
 
@@ -30,7 +32,7 @@ Hyprlock text lints only apply in base16 mode (catppuccin mode hands hyprlock to
 
 ## Checks
 
-Per host, per variant:
+Per host (real and fixture), per variant:
 
 | Check | Expected |
 |-------|----------|
@@ -56,20 +58,21 @@ Per host, per variant:
 | hyprlock `rgba(...)` (base16 mode) | at least one, all 8 lowercase hex digits |
 | hyprlock `foreground="##rrggbbaa"` (base16 mode) | escaped `##` form present, no single `#` |
 
-Fallback (host with catppuccin off and empty `wallpapers`):
+Fallback (per host, with catppuccin off and empty `wallpapers`):
 
 | Check | Expected |
 |-------|----------|
 | hyprlock `background` path (when a WM is enabled) | equals `fetchurl` of `constants.fallbackWallpaperURL`/`SHA256` |
 
-Mutation controls (KDE hosts, each must flip its check to FAIL): catppuccin ignored (no catppuccin-kde), `colorScheme` re-added next to the stylix target, `lookAndFeel` re-added next to the stylix target, `useWallpaper = true`, wrong `colorScheme` in catppuccin mode, wallpapers dropped from plasma.
+Mutation controls (fixture only, each must flip its check to FAIL): catppuccin ignored (no catppuccin-kde), `colorScheme` re-added next to the stylix target, `lookAndFeel` re-added next to the stylix target, `useWallpaper = true`, wrong `colorScheme` in catppuccin mode, wallpapers dropped from plasma.
 
-Stylix-off palette (twins with `base16Theme = "rose-pine-moon"` so the stylix palette differs from the fallback; the "off" twin only sets `myconfig.stylix.enable = false`; it declares nothing in home-manager. niri-flake's own stylix module reads `config.stylix.enable`, which is provided by the `niri-stylix-off-enable-stub` in `modules/nixos/toplevel/niri.nix`, so the twin proves niri evaluates with stylix off WITHOUT any extra declaration):
+Stylix-off palette (fixture only; twins with `base16Theme = "rose-pine-moon"` so the stylix palette differs from the fallback; the "off" twin only sets `myconfig.stylix.enable = false`; it declares nothing in home-manager. niri-flake's own stylix module reads `config.stylix.enable`, which is provided by the `niri-stylix-off-enable-stub` in `modules/nixos/toplevel/niri.nix`, so the twin proves niri evaluates with stylix off WITHOUT any extra declaration):
 
 | Check | Expected |
 |-------|----------|
-| Hyprland (group active border, background, inactive border), mango (focus/root/urgent), niri (active/inactive/urgent ring), driftwm (background, focused and unfocused border), stylix OFF | evaluates and equals the catppuccin-mocha fallback palette (only the WMs the host enables are checked; at least one must render) |
-| same values, stylix ON | equal `lib.stylix.colors` of the same host |
-| niri hosts: `programs.niri.settings` and the stub-provided `hm.stylix.enable` (false) evaluate in the OFF twin with no declaration (colour rows depend on it; fails if the stub is removed) | `ok` (trivially `ok` on hosts without niri) |
+| Hyprland (group active border, background, inactive border), mango (focus/root/urgent), niri (active/inactive/urgent ring), driftwm (background, focused and unfocused border), stylix OFF | evaluates and equals the catppuccin-mocha fallback palette |
+| all four WMs render | hyprland, mango, driftwm and niri each produce rows |
+| same values, stylix ON | equal `lib.stylix.colors` of the fixture |
+| `programs.niri.settings` and the stub-provided `hm.stylix.enable` (false) evaluate in the OFF twin with no declaration (colour rows depend on it; fails if the stub is removed) | `ok` |
 | control: ON render checked against the fallback palette | every colour fails |
 | control: OFF render checked against the stylix palette | every colour fails |

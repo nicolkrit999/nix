@@ -5,7 +5,7 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/evidence.sh"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 SCENARIO="$DIR/01-scenario-grub-efi-sync.nix"
-HOSTS=(nixos-desktop nixos-laptop)
+HOSTS=(grub lanzaboote)
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; BOLD='\033[1m'; NC='\033[0m'
 PASS=0; FAIL=0

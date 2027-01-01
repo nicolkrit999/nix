@@ -98,7 +98,7 @@ names = {n for arm in re.findall(r'^        ((?:"[a-z-]+"(?: \| )?)+) =>', body,
 check("upstream defaults parsed completely from defaults.rs", (len(defaults) == total, total > 60), (True, True))
 check("upstream action names parsed from parse.rs", {"exec", "spawn", "spawn-locked", "close-window", "quit", "reload-config"} <= names, True)
 variants = data["variants"]
-check("driftwm is evaluated on both fixture hosts", {"fixture-driftwm", "fixture-driftwm-tools"} <= variants.keys(), True)
+check("driftwm is evaluated on both fixture hosts", sorted(variants), ["fixture-all", "fixture-driftwm"])
 for variant, v in sorted(variants.items()):
     binds = v["binds"]
     check(f"[{variant}] driftwm: no two of our binds collide after normalisation", duplicates(binds), [])
@@ -109,7 +109,7 @@ for variant, v in sorted(variants.items()):
     check(f"[{variant}] driftwm: every bound XF86 key works on the lock screen", unlocked_media(binds), [])
     check(f"[{variant}] driftwm: the build validates the config (checkConfig)", v["checkConfig"], True)
 
-sample = variants.get("fixture-driftwm-tools", {"binds": {}})["binds"]
+sample = variants.get("fixture-all", {"binds": {}})["binds"]
 drop = lambda key: {c: a for c, a in sample.items() if c != key}
 check("control: an upstream action whose new key is removed is reported", "home-toggle" in lost_actions(defaults, drop("mod+h")), True)
 check("control: without the 'none' entries the stock launcher and lock come back", stock_apps(defaults, {c: a for c, a in sample.items() if a != "none"}), ["super+d", "super+l"])

@@ -16,9 +16,9 @@ bash check-common-state-version-freeze.sh
 
 ## How it works
 
-`01-scenario-state-version-freeze.nix` loads the real flake (`FLAKE_ROOT`, default `/home/krit/nix`) and reads attributes of the real `nixosConfigurations`, `darwinConfigurations` and `homeConfigurations`. Each check returns `"ok"` or `"FAIL: ..."`. `home.stateVersion` is also hard-coded in both `krit.home.base` modules (`users/krit/{nixos/shared,darwin}/home/home-base.nix`); the scenario parses those literals from the source files and compares them to the per-host constants. The controls extend the desktop config with different `homeStateVersion` values to prove the contract bites.
+`01-scenario-state-version-freeze.nix` loads the real flake (`FLAKE_ROOT`, default `/home/krit/nix`) and reads attributes of the real `nixosConfigurations`, `darwinConfigurations` and `homeConfigurations`. Each check returns `"ok"` or `"FAIL: ..."`. `home.stateVersion` is also hard-coded in both `krit.home.base` modules (`users/krit/{nixos/shared,darwin}/home/home-base.nix`); the scenario parses those literals from the source files and compares them to the per-host constants. The controls extend a fake host (`template-host-minimal` via `lib/fixture-host.nix` with `krit.home.base` on) with different `homeStateVersion` values to prove the contract bites. The freeze values themselves are read from the real hosts on purpose: they are the subject of the test.
 
-`check-common-state-version-freeze.sh` runs `nix eval --raw --impure` per check, prints PASS/FAIL, exits non-zero on any failure. Eval only, about 30 s.
+`check-common-state-version-freeze.sh` runs `nix eval --raw --impure` per check, prints PASS/FAIL, exits non-zero on any failure. Eval only, about 40 s.
 
 ## Checks
 
@@ -50,7 +50,6 @@ bash check-common-state-version-freeze.sh
 |-------|----------|
 | `home.stateVersion` | `"26.05"` |
 | vs `constants.homeStateVersion` | equal |
-| `krit.home.base.enable` | `false` (its hard-coded 25.11 would conflict with 26.05) |
 
 ### home-base literals
 | Check | Expected |

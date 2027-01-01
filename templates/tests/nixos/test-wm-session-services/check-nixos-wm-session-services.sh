@@ -35,13 +35,13 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 echo ""
-echo -e "${BOLD}=== WM session services (niri fixture + real hosts + specialisations) ===${NC}"
+echo -e "${BOLD}=== WM session services (niri fixtures) ===${NC}"
 echo ""
 
 if ! nix eval --json --impure --file "$SCENARIO" results >"$WORK/results.json" 2>"$WORK/err"; then
   report "evaluate results" "EVAL ERROR: $(grep -E 'error:' "$WORK/err" | head -3 | tr '\n' ' ')"
 else
-  [[ $(jq 'has("fixture-niri")' "$WORK/results.json") == true ]] || report "niri fixture evaluated" "fixture-niri missing, every check would be vacuous"
+  [[ $(jq 'has("fixture-niri") and has("fixture-niri-with-hyprland-kde-gnome")' "$WORK/results.json") == true ]] || report "niri fixtures evaluated" "a niri fixture is missing, checks would be vacuous"
   while IFS=$'\t' read -r variant check value; do
     report "[$variant] $check" "$value"
   done < <(jq -r 'to_entries[] | .key as $v | .value | to_entries[] | [$v, .key, .value] | @tsv' "$WORK/results.json")

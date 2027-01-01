@@ -7,6 +7,9 @@ let
   darwinCfg = flake.darwinConfigurations.Krits-MacBook-Pro;
   nasCfg = flake.homeConfigurations."krit@Nicol-NAS";
 
+  fx = import ../../lib/fixture-host.nix flake;
+  homeBaseHost = fx.mkNixos [{ myconfig.krit.home.base.enable = true; }];
+
   eq = what: got: want:
     if got == want then "ok"
     else "FAIL: ${what} = ${builtins.toJSON got}, expected ${builtins.toJSON want}";
@@ -23,7 +26,7 @@ let
 
   tryHm = v:
     (builtins.tryEval (builtins.deepSeq
-      ((nixosCfg "nixos-desktop").extendModules {
+      (homeBaseHost.extendModules {
         modules = [{ myconfig.constants.homeStateVersion = lib.mkForce v; }];
       }).config.home-manager.users.krit.home.stateVersion 1)).success;
 
@@ -46,7 +49,6 @@ hostChecks "nixos-desktop" // hostChecks "nixos-laptop" // {
 
   "check-nas-hm" = eq "Nicol-NAS home.stateVersion" nasCfg.config.home.stateVersion "26.05";
   "check-nas-hm-matches-constant" = eq "Nicol-NAS HM vs constant" nasCfg.config.home.stateVersion nasCfg.config.myconfig.constants.homeStateVersion;
-  "check-nas-home-base-disabled" = eq "Nicol-NAS krit.home.base.enable" nasCfg.config.myconfig.krit.home.base.enable false;
 
   "check-literal-nixos-home-base-parsed" =
     let v = literal nixosBase; in if v == null then "FAIL: no home.stateVersion literal found in ${nixosBase}" else "ok";

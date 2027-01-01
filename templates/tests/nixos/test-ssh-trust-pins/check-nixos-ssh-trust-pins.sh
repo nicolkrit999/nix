@@ -10,7 +10,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$DIR/../../../.." && pwd)"
 export FLAKE_ROOT="${FLAKE_ROOT:-$REPO_ROOT}"
 SCENARIO="$DIR/01-scenario-ssh-trust-pins.nix"
-HOSTS=(nixos-desktop nixos-laptop Krits-MacBook-Pro)
+HOSTS=(fx-desktop fx-laptop fx-darwin)
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BOLD='\033[1m'; DIM='\033[2m'; NC='\033[0m'
@@ -124,6 +124,50 @@ for h in "${HOSTS[@]}"; do
     check_keys_file "allowed_signers keys parse with ssh-keygen -lf, type matches blob" "$WORK/signers" 2
   fi
 done
+
+REAL_HOSTS=()
+for dir in "$FLAKE_ROOT"/hosts/*/; do
+  h="$(basename "$dir")"
+  [[ $h == template-* ]] || REAL_HOSTS+=("$h")
+done
+if [[ ${#REAL_HOSTS[@]} -eq 0 ]]; then
+  fail "real hosts" "none found under $FLAKE_ROOT/hosts"
+fi
+
+: >"$WORK/allpins"
+for h in "${REAL_HOSTS[@]}"; do
+  echo ""
+  echo -e "${BOLD}$h (real host)${NC}"
+  ok=1
+  for attr in report pins extraPins signers; do
+    HOST=$h nix eval --raw --impure --file "$DIR/02-scenario-real-hosts.nix" "$attr" >"$WORK/$h.$attr" 2>>"$WORK/$h.err" || { ok=0; break; }
+  done
+  if [[ $ok -eq 0 ]]; then
+    printf "  %-70s " "evaluate $h"
+    fail "$h: evaluate" "EVAL ERROR: $(grep -E 'error:' "$WORK/$h.err" | head -3 | tr '\n' ' ')"
+    continue
+  fi
+  while IFS=$'\t' read -r label result; do
+    [[ -z $label ]] && continue
+    printf "  %-70s " "$label"
+    case $result in
+      ok) pass ;;
+      off) printf "${DIM}n/a (feature off)${NC}\n" ;;
+      *) fail "$h: $label" "$result" ;;
+    esac
+  done <"$WORK/$h.report"
+  for attr in pins extraPins; do
+    grep -q . "$WORK/$h.$attr" && check_keys_file "$attr parse with ssh-keygen -lf, type matches blob" "$WORK/$h.$attr" 3
+    cat "$WORK/$h.$attr" >>"$WORK/allpins"
+  done
+  grep -q . "$WORK/$h.signers" && check_keys_file "allowed_signers keys parse with ssh-keygen -lf, type matches blob" "$WORK/$h.signers" 2
+done
+
+echo ""
+echo -e "${BOLD}across real hosts${NC}"
+printf "  %-70s " "one key per (host name, key type) everywhere"
+conflicts=$(awk 'NF == 3 { print }' "$WORK/allpins" | sort -u | awk '{ k = $1 " " $2; if (seen[k]++) print k }' | tr '\n' ' ')
+if [[ -z $conflicts ]]; then pass; else fail "pins across hosts" "different keys for: $conflicts"; fi
 
 echo ""
 echo -e "${DIM}----------------------------------------------------------------------${NC}"

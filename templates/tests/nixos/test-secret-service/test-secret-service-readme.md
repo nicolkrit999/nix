@@ -18,7 +18,7 @@ From inside the directory:
 bash check-nixos-secret-service.sh
 ```
 
-`FLAKE_ROOT=<path>` evaluates another copy of the repo (used for mutation checks); by default it is derived from the script location. Both hosts evaluate in parallel. Runs in the `nixos-b` CI group (`test.conf`); 126 s inside the full parallel suite run of 2026-10-11 (standalone is faster).
+`FLAKE_ROOT=<path>` evaluates another copy of the repo (used for mutation checks); by default it is derived from the script location. The hosts and fixtures evaluate in parallel. Runs in the `nixos-b` CI group (`test.conf`); about 40 s warm on a 32-thread desktop.
 
 ## How it works
 
@@ -26,11 +26,11 @@ Browser pinning positive cases and controls do not depend on what the real hosts
 
 `03-scenario-fixture-ryoku-portal.nix` puts the ryoku specialisation on the minimal fixture host and checks the portal routes with controls (a duplicated Secret route, a diverging HM table). `01-scenario-secret-service.nix` reads the real `nixosConfigurations.<HOST>` (`HOST` env var) and evaluates every check on the base config and on each `specialisation.*` config, so a regression in any session is caught. The `report` attribute is one `label<TAB>result` line per check; the result is `ok` or `FAIL: <config>: <detail>; ...` naming each failing config. `configs` lists what was covered.
 
-The script runs it for `nixos-desktop` and `nixos-laptop` (the laptop is cheap and CI runs it) and prints one line per check and host. An eval error fails the whole host. PAM rules are followed through `include`/`substack`, because `sddm` and `sddm-autologin` only include `login`. The kwalletrc text is parsed as INI. Package pinning is detected by looking for the flag in the derivation attributes, so dropping it from an overlay fails the check.
+The script runs it for `nixos-desktop`, `nixos-laptop` and `wm-fixture` and prints one line per check and host. `wm-fixture` is built from scratch with `templates/tests/lib/fixture-host.nix`, with all seven compositors (driftwm included) and the ryoku specialisation on, so the per-compositor checks do not depend on what a real host enables; the real hosts are checked for what they declare and carry. An eval error fails the whole host. PAM rules are followed through `include`/`substack`, because `sddm` and `sddm-autologin` only include `login`. The kwalletrc text is parsed as INI. Package pinning is detected by looking for the flag in the derivation attributes, so dropping it from an overlay fails the check.
 
 ## Checks
 
-Per config (base and every specialisation):
+Per config (base and every specialisation, of both real hosts and `wm-fixture`):
 
 | Check | Expected |
 |-------|----------|
@@ -84,12 +84,13 @@ Fixtures (`02-scenario-fixture-browsers.nix`, evaluated once):
 | fixture: HM helium is pinned | `krit.programs.helium` on: flag in `extraFlags` |
 | control: HM helium without extraFlags | flags forced empty: predicate rejects it |
 
-Per host:
+Per host (real and `wm-fixture`):
 
 | Check | Expected |
 |-------|----------|
 | overlay pins | chromium, google-chrome, vscode, signal-desktop, vesktop, teams-for-linux, proton-pass, drawio, xmind, whatsapp-electron, github-desktop, insomnia all carry the flag |
 | coverage | base plus at least one specialisation evaluated |
+| fixture wiring (`wm-fixture` only) | every compositor is enabled and the ryoku specialisation exists |
 
 ## Mutation checks (verified once)
 

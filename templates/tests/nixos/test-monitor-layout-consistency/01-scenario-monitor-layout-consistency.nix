@@ -155,6 +155,17 @@ let
     ++ map (n: "startupCameras output ${n} is not an enabled declared output") (lib.subtractLists on (map (x: x.output) cfg.startupCameras));
   lRes = allChecks [ "eDP-1" ] lSrcs;
 
+  synthDrift = {
+    outputs = [
+      { name = "A-1"; mode = "3840x2160@240"; position = [ 0 0 ]; scale = 1.5; transform = "90"; }
+      { name = "A-2"; mode = "1920x1080@60"; position = [ 2160 0 ]; scale = 1.0; }
+    ];
+    disabledOutputs = [ "A-2" ];
+    startupCameras = [{ output = "A-1"; x = 0; y = 0; }];
+  };
+  synthData = fromDriftwm synthDrift;
+  synthRotation = data: (allChecks [ "A-1" ] [{ tag = "a"; data = synthData; } { tag = "b"; inherit data; }]).rotation;
+
   sHyprRaw = homeSpec.myconfig.programs.hyprland.monitors;
   sHypr = { tag = "hyprland"; data = fromHypr sHyprRaw; };
   sNiri = { tag = "niri"; data = fromNiri homeSpec.myconfig.programs.niri.outputs; };
@@ -186,12 +197,13 @@ in
   check-laptop-no-rotation = chk lRes.rotation;
 
   check-driftwm-output-refs =
-    chk (driftRefs desktop.myconfig.programs.driftwm ++ driftRefs laptop.myconfig.programs.driftwm
-      ++ lib.optional (desktop.myconfig.programs.driftwm.startupCameras == [ ]) "desktop has no startupCameras, check is vacuous");
+    chk (driftRefs desktop.myconfig.programs.driftwm ++ driftRefs laptop.myconfig.programs.driftwm);
   check-control-driftwm-output-refs-bite =
-    chk (lib.optional (lib.length (driftRefs (desktop.myconfig.programs.driftwm // { disabledOutputs = [ "DP-2" "DP-9" ]; })) < 2) "unknown disabled output or camera on a disabled output not flagged");
+    chk (lib.optional (driftRefs synthDrift != [ ]) "a clean synthetic driftwm config is flagged"
+      ++ lib.optional (lib.length (driftRefs (synthDrift // { disabledOutputs = [ "A-1" "A-9" ]; })) != 2) "unknown disabled output or camera on a disabled output not flagged");
   check-control-driftwm-rotation-bites =
-    chk (lib.optional (!(nonEmpty (allChecks dNames [ dHypr (dDrift // { data = lib.mapAttrs (_: o: o // { rot = 0; }) dDrift.data; }) ]).rotation)) "rotation comparison did not flag an unrotated driftwm output");
+    chk (lib.optional (synthData.A-1.rot != 90 || synthRotation synthData != [ ]) "driftwm transform is not read as degrees"
+      ++ lib.optional (synthRotation (fromDriftwm (synthDrift // { outputs = map (o: removeAttrs o [ "transform" ]) synthDrift.outputs; })) == [ ]) "rotation comparison did not flag an unrotated driftwm output");
   check-home-spec-covered =
     chk (lib.optional (sDescNames == [ ]) "no desc: monitors in the home specialisation" ++ lib.optional (!(lib.all (n: sNiri.data ? ${n}) sDescNames)) "a desc: monitor has no niri output with the same make/model/serial");
   check-home-spec-mode = chk (sRes.width ++ sRes.height ++ sRes.refresh);

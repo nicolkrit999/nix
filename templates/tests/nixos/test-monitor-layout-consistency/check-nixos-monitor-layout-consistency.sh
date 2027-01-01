@@ -38,7 +38,7 @@ run_check() {
 echo ""
 echo -e "${BOLD}=== Monitor layout consistency ===${NC}"
 
-echo -e "\n${BOLD}desktop (hyprland / mango / niri)${NC}"
+echo -e "\n${BOLD}desktop (hyprland / mango / niri / driftwm)${NC}"
 run_check check-desktop-presence "DP-1, DP-2, HDMI-A-1 declared in all four"
 run_check check-desktop-width "width agrees"
 run_check check-desktop-height "height agrees"

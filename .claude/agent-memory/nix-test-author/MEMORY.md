@@ -5,3 +5,6 @@
 - [Darwin test check on Linux](reference_darwin_test_check_on_linux.md) - build bash 3.2, IFD off + empty store to pre-verify the macos-15 leg
 - [Font / from-scratch fixture traps](reference_from_scratch_fixture_traps_fonts.md) - fonts.nix in fixtures, standalone-home denix fixture, FLAKE_ROOT override in check scripts
 - [Glyph coverage scan traps](feedback_glyph_coverage_scan_traps.md) - decode escapes, follow wrappers/link farms, assert sources scanned, read lazygit icon table from src
+- [Parallel agents share scratchpad](reference_parallel_agents_share_scratchpad.md) - use an own subdir for helper scripts and logs
+- [Proving no real-host dependency](reference_proving_no_real_host_dependency.md) - stub real hosts to throw in a scratch copy, run checks with FLAKE_ROOT
+- [fixture-personal traps](feedback_fixture_personal_traps.md) - stateVersion conflict, per-leaf disk overrides, local-packages modules live in host dirs

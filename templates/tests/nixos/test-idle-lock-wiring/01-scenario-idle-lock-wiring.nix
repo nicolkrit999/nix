@@ -4,7 +4,33 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  sys = flake.nixosConfigurations.${host};
+  fx = import ../../lib/fixture-host.nix flake;
+  fixtures = {
+    pixie = {
+      myconfig.services.sddm-pixie.enable = true;
+      myconfig.services.sddm-astronaut.enable = false;
+      myconfig.services.sddm-qylock.enable = false;
+    };
+    qylock = {
+      myconfig.services.sddm-pixie.enable = false;
+      myconfig.services.sddm-astronaut.enable = false;
+      myconfig.services.sddm-qylock.enable = true;
+      myconfig.services.hypridle = {
+        dimTimeout = 180;
+        lockTimeout = 300;
+        screenOffTimeout = 600;
+      };
+    };
+  };
+  sys = fx.mkNixos [
+    {
+      myconfig.programs.hyprland.enable = true;
+      myconfig.services.hypridle.enable = true;
+      myconfig.services.media-idle-inhibit.enable = true;
+      myconfig.services.impermanence.enable = true;
+    }
+    fixtures.${host}
+  ];
   c = sys.config;
   twin = modules: (sys.extendModules { inherit modules; }).config;
   mk = lib.mkForce;

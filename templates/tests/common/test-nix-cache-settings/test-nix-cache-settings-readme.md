@@ -1,6 +1,6 @@
 # test-nix-cache-settings
 
-Guards the binary-cache wiring (substituter/key pairing, attic netrc, cachix priority), the rebuild-alias push gating, the push tokens staying off process argv, the nix-sweep TOML and binary install, and the nh/GC settings on the real hosts and the standalone `homeConfigurations`.
+Guards the binary-cache wiring (substituter/key pairing, attic netrc, cachix priority), the rebuild-alias push gating, the push tokens staying off process argv, the nix-sweep TOML and binary install, and the nh/GC settings, on fake NixOS, darwin and standalone home hosts.
 
 ## Run
 
@@ -18,13 +18,13 @@ bash check-common-nix-cache-settings.sh
 
 ## How it works
 
-`01-scenario-nix-cache-settings.nix` loads the real flake (`FLAKE_ROOT`, default `/home/krit/nix`) and exposes one `check-*` attr per check, each `"ok"` or `"FAIL: ..."`. The runner evaluates the whole attrset once (`builtins.toJSON`), prints a PASS/FAIL line per check and exits 1 on any failure. Eval only, no builds, about 20 s.
+`01-scenario-nix-cache-settings.nix` exposes one `check-*` attr per check, each `"ok"` or `"FAIL: ..."`. The runner evaluates the whole attrset once (`builtins.toJSON`), prints a PASS/FAIL line per check and exits 1 on any failure. Eval only, no builds.
 
-Hosts: `nixos-desktop`, `nixos-laptop`, `Krits-MacBook-Pro` (darwin), plus every `homeConfigurations.*` for the nix-sweep install checks (empty on Darwin, where those checks report `ok`). Nothing secret is hardcoded: keys, URLs and hosts are read from the config and compared against each other. TOML is parsed with `builtins.fromTOML`. Controls use `extendModules` to prove each check can fail. Push gating compares the `sw`/`upd` alias text (presence of `attic push ` / `cachix push `) and the `attic-push`/`cachix-push` aliases against each cache's `enable && push`; the push controls force each combination on the desktop so both directions of the gate are exercised regardless of what the hosts set. Token-on-argv: no alias may contain `attic login` or `env CACHIX_AUTH_TOKEN=`; with cachix push and an `authTokenPath`, every `cachix push ` must be preceded by `CACHIX_AUTH_TOKEN="$(cat <authTokenPath>)"` (a shell assignment prefix, never an argument); the HM `attic/config.toml` exists iff attic `enable && push` and its `servers.nas-push` holds only `endpoint` (= `serverUrl`) and `token-file` (= `authTokenPath`), read from the `pkgs.formats.toml` derivation's `value` attr without building it. nix-sweep is matched by `lib.getName`. The nix-sweeps module checks and controls run on fresh fixtures from `template-host-minimal` (`templates/tests/lib/fixture-host.nix`) with `myconfig.nix-sweeps.enable` forced on (or off for the disabled check) and, for the homes control, on `homeConfigurations."krit@template-host-minimal"` with it forced on, so they do not depend on what the real hosts enable. A `fromTOML` error is not catchable by `tryEval`, so the TOML control uses a quoted `gcn` (parses fine, wrong type).
+No real host is evaluated. The `nixos` fake host is `template-host-minimal` (`templates/tests/lib/fixture-host.nix`), the `darwin` one comes from `lib/fixture-host-darwin.nix` with only the cache, nh, sweeps, shell-alias and secret modules; both set `attic`, `cachix` (push on), `nh` and `commonSopsSecrets` themselves (fake public key, attic URL built from the `krit.services.nas.host` default as the real hosts do). The homes install checks run on `homeConfigurations."krit@template-host-minimal"` with nix-sweeps forced on (reported `ok` when the flake hides `homeConfigurations` on Darwin). The one real-host check is a source lint of the `publicKey` / `cacheName` literals in `hosts/*/default.nix`, without evaluating them. Nothing secret is hardcoded: keys, URLs and hosts are read from the config and compared against each other. TOML is parsed with `builtins.fromTOML`. Controls use `extendModules` to prove each check can fail. Push gating compares the `sw`/`upd` alias text (presence of `attic push ` / `cachix push `) and the `attic-push`/`cachix-push` aliases against each cache's `enable && push`; the push controls force each combination on the `nixos` fake host so both directions of the gate are exercised. Token-on-argv: no alias may contain `attic login` or `env CACHIX_AUTH_TOKEN=`; with cachix push and an `authTokenPath`, every `cachix push ` must be preceded by `CACHIX_AUTH_TOKEN="$(cat <authTokenPath>)"` (a shell assignment prefix, never an argument); the HM `attic/config.toml` exists iff attic `enable && push` and its `servers.nas-push` holds only `endpoint` (= `serverUrl`) and `token-file` (= `authTokenPath`), read from the `pkgs.formats.toml` derivation's `value` attr without building it. nix-sweep is matched by `lib.getName`. The nix-sweeps module checks and controls force `myconfig.nix-sweeps.enable` on (or off for the disabled check) on their own fixtures. A `fromTOML` error is not catchable by `tryEval`, so the TOML control uses a quoted `gcn` (parses fine, wrong type).
 
 ## Checks
 
-### Per host (desktop, laptop, darwin)
+### Per fake host (nixos, darwin)
 
 | Check | Expected |
 |-------|----------|
@@ -33,7 +33,7 @@ Hosts: `nixos-desktop`, `nixos-laptop`, `Krits-MacBook-Pro` (darwin), plus every
 | no-connect-timeout | no substituter URL contains `connect-timeout` |
 | attic-priority | exactly one attic substituter, `?priority=10` |
 | attic-key-prefix | attic `publicKey` starts with `<cacheName>:` |
-| attic-netrc-host | `attic-netrc` has `machine nicol-nas.tail9b9ae8.ts.net password` (port stripped) |
+| attic-netrc-host | `attic-netrc` has `machine <krit.services.nas.host> password` (port stripped) |
 | attic-netrc-file-set | `nix.settings.netrc-file` == the sops template path |
 | push-alias-gating | `sw` and `upd` contain the attic/cachix push command iff that cache's `enable && push`; `attic-push`/`cachix-push` aliases exist iff the same |
 | push-token-off-argv | no alias has `attic login` or `env CACHIX_AUTH_TOKEN=`; each `cachix push ` has the `CACHIX_AUTH_TOKEN="$(cat <authTokenPath>)"` prefix; `attic/config.toml` present iff attic `enable && push`, `nas-push` = only `endpoint` + `token-file` matching the options |
@@ -46,7 +46,7 @@ Hosts: `nixos-desktop`, `nixos-laptop`, `Krits-MacBook-Pro` (darwin), plus every
 | sweeps-nix-sweep-installed | `nix-sweep/presets.toml` is generated and `nix-sweep` is in `environment.systemPackages` or HM `home.packages` |
 | sweeps-disabled-no-presets | with nix-sweeps off: no `presets.toml` and no `nix-sweep` in `environment.systemPackages` |
 
-### NixOS hosts only
+### NixOS fake host only
 
 | Check | Expected |
 |-------|----------|
@@ -55,7 +55,7 @@ Hosts: `nixos-desktop`, `nixos-laptop`, `Krits-MacBook-Pro` (darwin), plus every
 | nh-flake | `programs.nh.flake == /home/krit/nix` |
 | gc-exclusive-with-nh-clean | `nix.gc.automatic == false` while `programs.nh.clean.enable == true` |
 
-### Darwin only
+### Darwin fake host only
 
 | Check | Expected |
 |-------|----------|
@@ -69,19 +69,19 @@ Hosts: `nixos-desktop`, `nixos-laptop`, `Krits-MacBook-Pro` (darwin), plus every
 | homes-nix-sweep-installed | every home config that generates `nix-sweep/presets.toml` has `nix-sweep` in `home.packages` |
 | homes-presets-nonempty | the `krit@template-host-minimal` home with nix-sweeps forced on generates presets, so the homes install check and its control do not run over nothing |
 
-### Controls (desktop via `extendModules`, sweeps ones on the minimal fixture)
+### Controls (the nixos fake host via `extendModules`, sweeps ones on the minimal fixture)
 
 | Check | Expected |
 |-------|----------|
 | no-cosmic-cachix-in-sources | `nix-nixos.nix` and `build.yml` do not mention `cosmic.cachix.org` (a global check, not per host) |
 | cosmic-cachix-sources-readable | both files contain `hyprland.cachix.org`, so the source scan above is not vacuous |
-| cosmic-cachix-detected | a mutant desktop with a cosmic substituter and key is reported (2 problems) |
+| cosmic-cachix-detected | a mutant nixos host with a cosmic substituter and key is reported (2 problems) |
 | wrong-key-detected | mismatched cachix/attic keys make the pairing check report problems |
 | attic-netrc-port-stripped | `https://attic.example:8443` -> `machine attic.example`, no `8443` |
 | attic-netrc-path-stripped | `https://attic.example/sub/path` -> `machine attic.example` |
 | attic-empty-url-asserts | empty `serverUrl` fires the serverUrl/cacheName/publicKey assertion |
 | attic-missing-secret-asserts | `authTokenPath` without a matching sops secret fires the second assertion |
-| real-hosts-no-failed-attic-assertions | no attic assertion fails on real hosts |
+| fixtures-no-failed-attic-assertions | no attic assertion fails on the two fake hosts |
 | sweeps-gcn-tracks-option | `gcn = "7"` gives int `keep-min = 7` |
 | sweeps-quoted-gcn-not-int | a quoted `gcn` yields a non-int, proving the int check bites |
 | push-both-on | attic and cachix `enable = push = true`: gating and token-off-argv hold, both push aliases exist |
@@ -93,3 +93,10 @@ Hosts: `nixos-desktop`, `nixos-laptop`, `Krits-MacBook-Pro` (darwin), plus every
 | attic-config-token-detected | a mutant `attic/config.toml` with an inline `token` and no `token-file` is reported (extra key, token-file mismatch) |
 | nix-sweep-missing-detected | dropping `nix-sweep` from the fixture's `environment.systemPackages` makes the system install check report a problem |
 | home-nix-sweep-missing-detected | dropping `nix-sweep` from the minimal home's `home.packages` makes homes-nix-sweep-installed report a problem |
+
+### Host sources (lint, no eval)
+
+| Check | Expected |
+|-------|----------|
+| host-sources-attic-key-pairing | every `hosts/*/default.nix` that sets `publicKey` has one `cacheName` and a key starting with `<cacheName>:`; all such hosts use the same key; at least one host sets it |
+| control-host-sources-attic-lint-bites | synthetic sources with a wrong prefix and disagreeing keys are both reported |

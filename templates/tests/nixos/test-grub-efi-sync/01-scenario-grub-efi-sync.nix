@@ -3,16 +3,20 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  hosts = [ "nixos-desktop" "nixos-laptop" ];
+  fx = import ../../lib/fixture-host.nix flake;
+  fixtures = lib.mapAttrs
+    (_: lanzaboote: (fx.mkNixos [{ myconfig.services.lanzaboote.enable = lib.mkForce lanzaboote; }]).config)
+    { grub = false; lanzaboote = true; };
+  hosts = builtins.attrNames fixtures;
 
-  scriptOf = host: flake.nixosConfigurations.${host}.config.boot.loader.grub.extraInstallCommands;
-  grubOf = host: flake.nixosConfigurations.${host}.config.boot.loader.grub;
+  scriptOf = host: fixtures.${host}.boot.loader.grub.extraInstallCommands;
+  grubOf = host: fixtures.${host}.boot.loader.grub;
 
   has = re: s: builtins.match ".*${re}.*" s != null;
 
   verdict = ok: detail: if ok then "ok" else "FAIL: ${detail}";
 
-  lanzabooteOf = host: flake.nixosConfigurations.${host}.config.myconfig.services.lanzaboote.enable;
+  lanzabooteOf = host: fixtures.${host}.myconfig.services.lanzaboote.enable;
 
   noHookRule = grubEnabled: script: !grubEnabled && script == "";
 

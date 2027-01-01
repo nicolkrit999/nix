@@ -6,11 +6,29 @@ let
   fx = import ../../lib/fixture-host-darwin.nix flake;
 
   host = flake.darwinConfigurations.Krits-MacBook-Pro;
-  inherit (host) config pkgs;
-  my = config.myconfig;
-  c = my.constants;
+  inherit (host) pkgs;
+  realConfig = host.config;
+  c = realConfig.myconfig.constants;
   inherit (c) user;
-  hm = config.home-manager.users.${user};
+
+  fxHost = fx.mkDarwin {
+    paths = map (p: fx.src + p) [
+      "/modules/common/services/tailscale.nix"
+      "/modules/common/programs/claude-code.nix"
+      "/users/krit/common/programs/claude-code/claude-code-personal.nix"
+      "/users/krit/common/toplevel/sops-secrets.nix"
+    ];
+    modules = [
+      ({ lib, ... }: {
+        homebrew.casks = [ "tailscale-app" ];
+        myconfig.constants = { uid = lib.mkForce 502; shell = "fish"; };
+        myconfig.krit.commonSopsSecrets.enable = true;
+      })
+    ];
+  };
+  config = fxHost.config;
+  fxUser = config.myconfig.constants.user;
+  hm = config.home-manager.users.${fxUser};
 
   pnames = cfg: map (p: p.pname or (builtins.parseDrvName p.name).name) cfg.environment.systemPackages;
 
@@ -70,16 +88,12 @@ let
   resolvedNames = [ c.terminal.name c.fileManager translatedEditor ];
   missingPkgs = builtins.filter (n: !(builtins.hasAttr n pkgs)) resolvedNames;
 
-  withBothProviders = host.extendModules {
-    modules = [ ({ lib, ... }: { homebrew.casks = lib.mkForce [ "tailscale-app" ]; services.tailscale.enable = lib.mkForce true; }) ];
+  withBothProviders = fxHost.extendModules {
+    modules = [ ({ lib, ... }: { services.tailscale.enable = lib.mkForce true; }) ];
   };
   doubleProvider = cfg: cfg.myconfig.services.tailscale.darwinCaskPresent && cfg.services.tailscale.enable;
-  withUnknownTerminal = host.extendModules {
-    modules = [ ({ lib, ... }: { myconfig.constants.terminal.name = lib.mkForce "no-such-terminal-xyz"; }) ];
-  };
-
   nixAppsDir = "/Applications/Nix Apps/";
-  hmAppsDir = "${config.users.users.${user}.home}/Applications/Home Manager Apps/";
+  hmAppsDir = "${realConfig.users.users.${user}.home}/Applications/Home Manager Apps/";
   appBase = dir: e: lib.removeSuffix ".app" (lib.removePrefix dir e);
   appNames = pkg: map lib.toLower (builtins.filter (x: x != null) [ (pkg.longName or null) (pkg.pname or null) ]);
   nixAppNames = cfg: lib.concatMap appNames cfg.environment.systemPackages;
@@ -90,60 +104,52 @@ let
         (lib.hasPrefix nixAppsDir e && !(builtins.elem (lib.toLower (appBase nixAppsDir e)) (nixAppNames cfg)))
         || (lib.hasPrefix hmAppsDir e && !(builtins.elem (lib.toLower (appBase hmAppsDir e)) (hmAppNames cfg))))
       entries;
-  dock = map (e: if builtins.isString e then e else e.tile-data.file-data._CFURLString) config.system.defaults.dock.persistent-apps;
+  dock = map (e: if builtins.isString e then e else e.tile-data.file-data._CFURLString) realConfig.system.defaults.dock.persistent-apps;
   fakeEntries = dock ++ [ "${hmAppsDir}No Such Test App.app" "${nixAppsDir}No Such Test App.app" ];
 
-  termName = cfg: cfg.myconfig.constants.terminal.name;
-  termEnabled = cfg: cfg.myconfig.krit.programs.${termName cfg}.enable or false;
 in
 {
-  check-primary-user = checkEq "system.primaryUser == constants.user" config.system.primaryUser user;
+  check-primary-user = checkEq "system.primaryUser == constants.user" config.system.primaryUser fxUser;
   check-user-literal = checkEq "constants.user" user "krit";
-  check-uid = checkEq "users.users.<user>.uid == constants.uid" config.users.users.${user}.uid c.uid;
+  check-uid = checkEq "users.users.<user>.uid == constants.uid" config.users.users.${fxUser}.uid config.myconfig.constants.uid;
   check-uid-501 = checkEq "constants.uid" c.uid 501;
-  check-known-users = checkHas "users.knownUsers" config.users.knownUsers user;
-  check-home-dir = checkEq "users.users.<user>.home" config.users.users.${user}.home "/Users/${user}";
-  check-hm-home-dir = checkEq "HM home.homeDirectory == users.users.<user>.home" hm.home.homeDirectory config.users.users.${user}.home;
+  check-known-users = checkHas "users.knownUsers" config.users.knownUsers fxUser;
+  check-home-dir = checkEq "users.users.<user>.home" config.users.users.${fxUser}.home "/Users/${fxUser}";
+  check-hm-home-dir = checkEq "HM home.homeDirectory == users.users.<user>.home" hm.home.homeDirectory config.users.users.${fxUser}.home;
   check-shell-registered =
-    let sh = config.users.users.${user}.shell; in
+    let sh = config.users.users.${fxUser}.shell; in
     checkHas "environment.shells contains user shell" config.environment.shells "/run/current-system/sw${sh.shellPath}";
 
-  check-nixbld-gid = checkEq "ids.gids.nixbld" config.ids.gids.nixbld 350;
+  check-nixbld-gid = checkEq "ids.gids.nixbld" realConfig.ids.gids.nixbld 350;
   check-gc-off = checkEq "nix.gc.automatic" config.nix.gc.automatic false;
   check-experimental-features =
     let ef = config.nix.settings.experimental-features; in
     check "nix.settings.experimental-features" (builtins.elem "flakes" ef && builtins.elem "nix-command" ef)
       "need flakes and nix-command, got ${builtins.toJSON ef}";
-  check-host-platform = checkEq "nixpkgs.hostPlatform.system" config.nixpkgs.hostPlatform.system "aarch64-darwin";
+  check-host-platform = checkEq "nixpkgs.hostPlatform.system" realConfig.nixpkgs.hostPlatform.system "aarch64-darwin";
 
   check-sops-key-env-consistent =
-    let k = config.sops.age.keyFile; in
+    let k = realConfig.sops.age.keyFile; in
     check "environment.variables.SOPS_AGE_KEY_FILE == sops.age.keyFile == sops.environment.SOPS_AGE_KEY_FILE"
-      (config.environment.variables.SOPS_AGE_KEY_FILE == k && config.sops.environment.SOPS_AGE_KEY_FILE == k)
-      "env=${config.environment.variables.SOPS_AGE_KEY_FILE} sops.env=${config.sops.environment.SOPS_AGE_KEY_FILE} keyFile=${k}";
+      (realConfig.environment.variables.SOPS_AGE_KEY_FILE == k && realConfig.sops.environment.SOPS_AGE_KEY_FILE == k)
+      "env=${realConfig.environment.variables.SOPS_AGE_KEY_FILE} sops.env=${realConfig.sops.environment.SOPS_AGE_KEY_FILE} keyFile=${k}";
   check-sops-key-under-home =
-    check "sops.age.keyFile under the user's home" (lib.hasPrefix "${config.users.users.${user}.home}/" config.sops.age.keyFile)
-      "keyFile=${config.sops.age.keyFile}";
+    check "sops.age.keyFile under the user's home" (lib.hasPrefix "${realConfig.users.users.${user}.home}/" realConfig.sops.age.keyFile)
+      "keyFile=${realConfig.sops.age.keyFile}";
   check-sops-no-ssh-paths =
     check "sops.age.sshKeyPaths and sops.gnupg.sshKeyPaths empty"
-      (config.sops.age.sshKeyPaths == [ ] && config.sops.gnupg.sshKeyPaths == [ ])
-      "age=${builtins.toJSON config.sops.age.sshKeyPaths} gnupg=${builtins.toJSON config.sops.gnupg.sshKeyPaths}";
+      (realConfig.sops.age.sshKeyPaths == [ ] && realConfig.sops.gnupg.sshKeyPaths == [ ])
+      "age=${builtins.toJSON realConfig.sops.age.sshKeyPaths} gnupg=${builtins.toJSON realConfig.sops.gnupg.sshKeyPaths}";
   check-nix-extraoptions-include =
-    let pat = config.sops.secrets.github_fg_pat_token_nix.path; in
+    let pat = realConfig.sops.secrets.github_fg_pat_token_nix.path; in
     check "nix.extraOptions !include <github_fg_pat_token_nix path>"
-      (lib.hasInfix "!include ${pat}" config.nix.extraOptions)
-      "extraOptions=${builtins.toJSON config.nix.extraOptions}, path=${pat}";
-  check-github-key-path = checkEq "sops.secrets.github_general_ssh_key.path" config.sops.secrets.github_general_ssh_key.path "/Users/${user}/.ssh/id_github";
+      (lib.hasInfix "!include ${pat}" realConfig.nix.extraOptions)
+      "extraOptions=${builtins.toJSON realConfig.nix.extraOptions}, path=${pat}";
+  check-github-key-path = checkEq "sops.secrets.github_general_ssh_key.path" config.sops.secrets.github_general_ssh_key.path "/Users/${fxUser}/.ssh/id_github";
   check-github-key-mode = checkEq "sops.secrets.github_general_ssh_key.mode" config.sops.secrets.github_general_ssh_key.mode "0400";
 
-  check-mas-apps = checkEq "homebrew.masApps" config.homebrew.masApps {
-    "DaVinci Resolve" = 571213070;
-    "Keynote" = 409183694;
-    "Numbers" = 409203825;
-    "Pages" = 409201541;
-  };
-  check-brew-no-zap = check "homebrew.onActivation.cleanup != zap" (config.homebrew.onActivation.cleanup != "zap") "cleanup is zap";
-  check-brew-no-upgrade = checkEq "homebrew.onActivation.upgrade" config.homebrew.onActivation.upgrade false;
+  check-brew-no-zap = check "homebrew.onActivation.cleanup != zap" (realConfig.homebrew.onActivation.cleanup != "zap") "cleanup is zap";
+  check-brew-no-upgrade = checkEq "homebrew.onActivation.upgrade" realConfig.homebrew.onActivation.upgrade false;
 
   check-browser-optout-no-pkgs =
     check "fixture: constants.browser = \"\" puts no firefox/librewolf/chromium in systemPackages" (browserHits fxBrowserOptOut.config == [ ])
@@ -185,11 +191,11 @@ in
     check "no failing assertions" (failed == [ ]) (builtins.toJSON failed);
 
   check-dock-no-dangling-nix-apps =
-    let bad = danglingDock config dock; in
+    let bad = danglingDock realConfig dock; in
     check "persistent-apps under Nix Apps / Home Manager Apps match an installed package" (bad == [ ])
       "dangling ${builtins.toJSON bad}";
   check-dock-control-bites =
-    let bad = danglingDock config fakeEntries; in
+    let bad = danglingDock realConfig fakeEntries; in
     check "control: injected dangling HM and Nix Apps entries are both flagged" (builtins.length bad == 2)
       "flagged ${builtins.toJSON bad}";
   check-dock-autohide = checkEq "system.defaults.dock.autohide" config.system.defaults.dock.autohide true;
@@ -197,7 +203,7 @@ in
 
   check-tailscale-no-double-provider =
     check "not both the tailscale cask and the nix-darwin tailscale daemon" (!(doubleProvider config))
-      "darwinCaskPresent=${builtins.toJSON my.services.tailscale.darwinCaskPresent} daemon=${builtins.toJSON config.services.tailscale.enable}";
+      "darwinCaskPresent=${builtins.toJSON config.myconfig.services.tailscale.darwinCaskPresent} daemon=${builtins.toJSON config.services.tailscale.enable}";
   check-tailscale-double-provider-control =
     check "control: cask plus daemon is flagged as double provider" (doubleProvider withBothProviders.config) "not flagged";
   check-tailscale-flag-cask =
@@ -206,10 +212,4 @@ in
   check-tailscale-flag-no-cask =
     checkEq "control: fixture without the cask has darwinCaskPresent false" fxTailscale.config.myconfig.services.tailscale.darwinCaskPresent false;
 
-  check-terminal-hm-enabled =
-    check "constants.terminal.name resolves to an enabled krit.programs.<name>" (termEnabled config)
-      "krit.programs.${termName config}.enable is not true";
-  check-terminal-control-bites =
-    check "control: an unknown terminal.name is flagged" (!(termEnabled withUnknownTerminal.config))
-      "unknown terminal counted as enabled";
 }

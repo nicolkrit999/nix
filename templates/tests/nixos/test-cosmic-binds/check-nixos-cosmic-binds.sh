@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# COSMIC keybind and monitor-plan checker (twins of the minimal fixture host, real host option values replayed on it).
+# COSMIC keybind and monitor-plan checker (twins of the minimal fixture host only).
 #
 # Usage:
 #   bash check-nixos-cosmic-binds.sh
@@ -53,8 +53,8 @@ unset json
 done
 
 echo ""
-if [[ $((PASS + FAIL)) -lt 80 ]]; then
-  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 80); refusing to pass.${NC}"
+if [[ $((PASS + FAIL)) -lt 200 ]]; then
+  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 200); refusing to pass.${NC}"
   exit 1
 fi
 echo -e "${DIM}──────────────────────────────────────────────────────────────────────${NC}"

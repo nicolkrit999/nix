@@ -37,10 +37,10 @@ run_check() {
 }
 
 echo ""
-echo -e "${BOLD}=== Darwin home paths (Krits-MacBook-Pro, eval-only) ===${NC}"
+echo -e "${BOLD}=== Darwin home paths (darwin fixture, eval-only) ===${NC}"
 echo ""
 
-echo -e "${BOLD}base host (positive control: sweep must be clean)${NC}"
+echo -e "${BOLD}base fixture (positive control: sweep must be clean)${NC}"
 run_check check-base-home-dir                  "HM home.homeDirectory under /Users"
 run_check check-base-file-texts                "no /home/ in home.file texts"
 run_check check-base-file-texts-nonvacuous     "control: home.file text sweep is non-empty"
@@ -66,6 +66,9 @@ run_check check-variant-firefox-user-js        "no /home/ in Firefox/LibreWolf u
 run_check check-variant-librewolf-settings     "no /home/ in programs.librewolf profile settings"
 run_check check-variant-firefox-settings       "no /home/ in programs.firefox profile settings"
 run_check check-variant-no-policy-wrapper     "librewolf is the stock package, no policy root, no policies"
+
+run_check check-host-sources-no-linux-home     "no /home/ in the Mac host sources"
+run_check check-host-sources-control           "control: host source scan flags a /home/ path"
 
 echo -e "${BOLD}browser home regression guard (download dir)${NC}"
 run_check check-variant-browser-home           "darwin: browser paths under /Users/<user>"

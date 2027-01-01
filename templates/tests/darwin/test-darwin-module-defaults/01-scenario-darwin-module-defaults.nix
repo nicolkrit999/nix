@@ -3,7 +3,28 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  host = flake.darwinConfigurations.Krits-MacBook-Pro;
+  fx = import ../../lib/fixture-host-darwin.nix flake;
+
+  host = fx.mkDarwin {
+    paths = map (p: fx.src + p) [
+      "/modules/darwin/toplevel/stylix-darwin.nix"
+      "/modules/darwin/toplevel/home-packages-darwin.nix"
+      "/modules/common/programs/kitty.nix"
+      "/users/krit/common/programs/terminal-emulators/kitty.nix"
+    ];
+    modules = [{
+      myconfig.krit.programs.kitty.enable = true;
+      myconfig.constants = {
+        terminal.name = "kitty";
+        shell = "fish";
+        browser = "";
+        editor = "nvim";
+        fileManager = "yazi";
+        theme.polarity = "dark";
+        theme.catppuccin = false;
+      };
+    }];
+  };
   config = host.config;
   c = config.myconfig.constants;
   user = c.user;
@@ -64,7 +85,7 @@ in
   check-light-style-null =
     check "control: polarity light leaves AppleInterfaceStyle unset (null)" (lightCfg.system.defaults.NSGlobalDomain.AppleInterfaceStyle == null)
       "got ${builtins.toJSON lightCfg.system.defaults.NSGlobalDomain.AppleInterfaceStyle}";
-  check-polarity-is-dark = checkEq "this host's polarity (guards the dark branch above)" c.theme.polarity "dark";
+  check-polarity-is-dark = checkEq "fixture polarity (guards the dark branch above)" c.theme.polarity "dark";
 
   check-touchid =
     let p = config.security.pam.services.sudo_local; in
@@ -100,7 +121,7 @@ in
       (c.editor == "nvim" && !(builtins.any (w: lib.hasInfix "editor = \"nvim\"" w) config.warnings))
       "editor=${c.editor}";
   check-role-no-warnings =
-    check "no home-packages warning on the real host (empty browser is a silent opt-out)"
+    check "no home-packages warning (empty browser is a silent opt-out)"
       (c.browser == "" && builtins.filter (w: lib.hasPrefix "home-packages:" w) config.warnings == [ ])
       "browser=${builtins.toJSON c.browser}";
   check-role-warning-control =

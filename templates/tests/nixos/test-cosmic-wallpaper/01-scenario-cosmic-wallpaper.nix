@@ -31,6 +31,7 @@ let
     wallpaperURL = url;
     wallpaperSHA256 = sha;
   };
+  withVideo = e: e // { videoURL = video; videoSHA256 = videoSha; };
   videoOnly = target: {
     targetMonitor = target;
     videoURL = video;
@@ -75,8 +76,8 @@ let
   dupAssertion = t: lib.filter (a: lib.hasInfix "Each output can only have one" a.message) (failingAssertions t);
 
   desktopLike = twin [
-    (entry "DP-1" urlA shaA)
-    (entry "DP-2" urlB shaB)
+    (withVideo (entry "DP-1" urlA shaA))
+    (withVideo (entry "DP-2" urlB shaB))
     (entry "*" urlC shaC)
   ];
   starOnly = twin [ (entry "*" urlC shaC) ];
@@ -89,13 +90,8 @@ let
   dupTwin = twin [ (entry "DP-1" urlA shaA) (entry "DP-1" urlB shaB) ];
   off = fx.mkNixos [{ myconfig.programs.cosmic.enable = mk false; } (withWallpapers [ (entry "DP-1" urlA shaA) ])];
 
-  real = {
-    desktop = flake.nixosConfigurations.nixos-desktop;
-    laptop = flake.nixosConfigurations.nixos-laptop;
-  };
-  realProblems = t:
+  consistencyProblems = t: ws:
     let
-      ws = (constsOf t).wallpapers;
       named = lib.filter (w: w.targetMonitor != "*") ws;
       got = wallpapersOf t;
     in
@@ -111,14 +107,15 @@ let
               named)
           ++ lib.optional (builtins.length got != builtins.length named) "count != named entries"
       );
-  realCosmic = t: t.config.myconfig.programs.cosmic.enable;
-  realChecks = lib.concatMapAttrs
-    (n: t: lib.optionalAttrs (realCosmic t) {
-      "real-${n}-matches-constants" = safe (failIf (realProblems t));
-    })
-    real;
+  matchesConstants = t: consistencyProblems t (constsOf t).wallpapers;
 
   checks = {
+    "named outputs: cosmic wallpapers match constants.wallpapers" = safe (failIf (matchesConstants desktopLike));
+    "catch-all only: cosmic wallpapers are well formed" = safe (failIf (matchesConstants starOnly));
+    "control: wallpapers that differ from the constants are flagged" =
+      safe (detects "mismatch" (consistencyProblems starOnly (constsOf desktopLike).wallpapers));
+    "control: a null wallpaper config is flagged by the constants check" =
+      safe (detects "null" (matchesConstants off));
     "desktop-like: DP-1 and DP-2 get their own wallpaper, '*' is dropped" =
       safe (failIf (expectProblems (wallpapersOf desktopLike) {
         "DP-1" = fetched desktopLike urlA shaA;
@@ -163,7 +160,7 @@ let
       detects "wrong path" (expectProblems (wallpapersOf starOnly) { all = "/nix/store/wrong"; });
     "control: missing and unexpected outputs are flagged" =
       detects "missing/unexpected" (expectProblems (wallpapersOf starOnly) { "DP-9" = "/x"; });
-  } // realChecks;
+  };
 in
 {
   inherit checks;

@@ -1,9 +1,35 @@
 let
-  host = builtins.getEnv "HOST_UNDER_TEST";
   flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else "/home/krit/nix";
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
-  sys = flake.nixosConfigurations.${host};
+  fx = import ../../lib/fixture-host.nix flake;
+  sys = fx.mkNixos [
+    "${flake.outPath}/templates/krit/sops/service-wiring.nix"
+    {
+      sops.defaultSopsFile = "${flake.outPath}/users/krit/common/sops/krit-common-secrets-sops.yaml";
+      sops.validateSopsFiles = false;
+      myconfig.krit = {
+        commonSopsSecrets.enable = true;
+        system.default-user.enable = true;
+        specializations.school.enable = true;
+        services = {
+          nas.smb.enable = true;
+          nas.sshfs.enable = false;
+          nas.opencloud-mount.enable = true;
+          windows-mount = {
+            enable = true;
+            partuuid = "00000000-0000-0000-0000-000000000000";
+          };
+          cloud = {
+            googleDrive.enable = true;
+            onedrivePersonal.enable = true;
+            pcloud.enable = true;
+            protonDrive.enable = true;
+          };
+        };
+      };
+    }
+  ];
   cfg = sys.config;
   my = cfg.myconfig;
   user = my.constants.user;
@@ -183,14 +209,14 @@ let
       )
       "prepare script must handle ntfs/BitLocker and fail fast with messages for missing device/key";
     check-windows-assertion-passes = check (winFailing cfg == [ ])
-      "windows-mount assertion failing on the real host";
+      "windows-mount assertion failing on the fixture host";
     check-windows-assertion-fires-on-empty-id = check (builtins.length (winFailing noUuid) == 1)
       "windows-mount assertion did not fire for an empty windows-mount partuuid and uuid";
     check-nas-secret-assertions = check
       (nasFailing "krit.services.nas." cfg == [ ]
         && builtins.length (nasFailing "smb.credentialsFile is empty" (emptySecret "smb" "credentialsFile")) == 1
         && builtins.length (nasFailing "sshfs.identityFile is empty" (emptySecret "sshfs" "identityFile")) == 1)
-      "real host must pass the nas assertions; empty smb.credentialsFile / sshfs.identityFile must each fire exactly once";
+      "the fixture host must pass the nas assertions; empty smb.credentialsFile / sshfs.identityFile must each fire exactly once";
 
     check-rclone-enabled-matches-cloud-modules = check
       (builtins.length mounts == builtins.length cloudEnabled && mounts != [ ])
@@ -213,8 +239,8 @@ let
     check-rclone-no-network-online-after = check
       (lib.all (m: !(builtins.elem "network-online.target" (asList ((rcloneUnit m).Unit.After or null)))) mounts)
       "an rclone user unit orders After=network-online.target (a no-op in a user unit)";
-    check-rclone-assertions-pass-on-real-host = check (rcloneFailing cfg == [ ])
-      "an rcloneMount assertion fails on the real host";
+    check-rclone-assertions-pass-on-fixture = check (rcloneFailing cfg == [ ])
+      "an rcloneMount assertion fails on the fixture host";
     check-rclone-assertion-fires-on-duplicate-name = check (builtins.length (rcloneFailing dupName) == 1)
       "duplicate mount name did not trigger exactly one rcloneMount assertion";
     check-rclone-assertion-fires-on-empty-field = check (builtins.length (rcloneFailing emptyRemote) == 1)

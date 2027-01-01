@@ -4,13 +4,44 @@ let
   lib = flake.inputs.nixpkgs.lib;
   fx = import ../../lib/fixture-host.nix flake;
 
-  nixosCfg = name: flake.nixosConfigurations.${name};
-  darwinCfg = flake.darwinConfigurations.Krits-MacBook-Pro;
+  fxDarwin = import ../../lib/fixture-host-darwin.nix flake;
+
+  cacheSetup = { config, ... }: {
+    myconfig = {
+      krit.commonSopsSecrets.enable = true;
+      nh.enable = true;
+      cachix = { enable = true; push = true; authTokenPath = "/run/secrets/cachix-push-token"; };
+      attic = {
+        enable = true;
+        push = true;
+        serverUrl = "http://${config.myconfig.krit.services.nas.host}:8081";
+        cacheName = "fixture-cache";
+        publicKey = "fixture-cache:AAAA=";
+        authTokenPath = "/run/secrets/attic-push-token";
+      };
+    };
+  };
+
+  nixosFixture = fx.mkNixos [ cacheSetup ];
+  darwinFixture = fxDarwin.mkDarwin {
+    paths = map (p: fxDarwin.src + p) [
+      "/modules/common/toplevel/attic.nix"
+      "/modules/common/toplevel/cachix.nix"
+      "/modules/common/toplevel/nh.nix"
+      "/modules/common/toplevel/nix-sweeps.nix"
+      "/modules/common/programs/shells/shell-aliases.nix"
+      "/modules/common/programs/shells/tmux.nix"
+      "/modules/common/programs/claude-code.nix"
+      "/users/krit/common/programs/claude-code/claude-code-personal.nix"
+      "/users/krit/common/toplevel/sops-secrets.nix"
+      "/users/krit/common/toplevel/nas-identity.nix"
+    ];
+    modules = [ cacheSetup ];
+  };
 
   hosts = {
-    nixos-desktop = nixosCfg "nixos-desktop";
-    nixos-laptop = nixosCfg "nixos-laptop";
-    darwin = darwinCfg;
+    nixos = nixosFixture;
+    darwin = darwinFixture;
   };
 
   ok = "ok";
@@ -127,8 +158,9 @@ let
   systemSweepProblems = name: cfg: sweepInstalledProblems name (hmOf cfg) cfg.config.environment.systemPackages;
   homeSweepProblems = name: home: sweepInstalledProblems name home.config [ ];
 
-  homes = flake.homeConfigurations;
-  sweepsHome = homes."krit@template-host-minimal".extendModules { modules = [{ myconfig.nix-sweeps.enable = lib.mkForce true; }]; };
+  hasHomes = flake.homeConfigurations != { };
+  sweepsHome = flake.homeConfigurations."krit@template-host-minimal".extendModules { modules = [{ myconfig.nix-sweeps.enable = lib.mkForce true; }]; };
+  homes = lib.optionalAttrs hasHomes { "krit@fixture" = sweepsHome; };
 
   sweepsChecks =
     let
@@ -176,7 +208,7 @@ let
       eq "attic publicKey prefix" (lib.hasPrefix "${a.cacheName}:" a.publicKey) true;
     "check-${name}-attic-netrc-host" =
       let c = netrcOf cfg; in
-      if lib.hasInfix "machine nicol-nas.tail9b9ae8.ts.net password " c && !(lib.hasInfix ":8081" c) then ok
+      if lib.hasInfix "machine ${cfg.config.myconfig.krit.services.nas.host} password " c && !(lib.hasInfix ":8081" c) then ok
       else "FAIL: netrc content unexpected (host with port stripped expected): ${builtins.head (lib.splitString "password" c)}";
     "check-${name}-attic-netrc-file-set" =
       eq "nix.settings.netrc-file" (nixSettings cfg).netrc-file cfg.config.sops.templates."attic-netrc".path;
@@ -223,19 +255,51 @@ let
 
   darwinOnly = {
     "check-darwin-nh-flake" =
-      eq "HM programs.nh.flake" darwinCfg.config.home-manager.users.krit.programs.nh.flake "/Users/krit/nix";
+      eq "HM programs.nh.flake" (hmOf darwinFixture).programs.nh.flake "/Users/krit/nix";
     "check-darwin-nh-clean" =
-      eq "HM programs.nh.clean.enable" darwinCfg.config.home-manager.users.krit.programs.nh.clean.enable true;
+      eq "HM programs.nh.clean.enable" (hmOf darwinFixture).programs.nh.clean.enable true;
   };
 
-  desktop = hosts.nixos-desktop;
+  assigned = key: text:
+    lib.concatMap
+      (l: let m = builtins.match "[[:space:]]*${key} = \"([^\"]*)\";.*" l; in if m == null then [ ] else m)
+      (lib.splitString "\n" text);
+  atticLint = texts:
+    let
+      withAttic = lib.filterAttrs (_: t: assigned "publicKey" t != [ ]) texts;
+      perFile = lib.concatLists (lib.mapAttrsToList
+        (n: t:
+          let names = assigned "cacheName" t; keys = assigned "publicKey" t; in
+          if builtins.length names != 1 || builtins.length keys != 1 then [ "${n}: expected one cacheName and one publicKey literal" ]
+          else lib.optional (!(lib.hasPrefix "${builtins.head names}:" (builtins.head keys))) "${n}: publicKey does not start with ${builtins.head names}:")
+        withAttic);
+      distinct = lib.unique (lib.concatMap (t: assigned "publicKey" t) (builtins.attrValues withAttic));
+    in
+    lib.optional (withAttic == { }) "no host source sets attic.publicKey: the lint is vacuous"
+    ++ perFile
+    ++ lib.optional (builtins.length distinct > 1) "hosts disagree on the attic public key";
+  hostSources = lib.mapAttrs (n: _: srcText "hosts/${n}/default.nix")
+    (lib.filterAttrs (n: t: t == "directory" && builtins.pathExists "${flake.outPath}/hosts/${n}/default.nix") (builtins.readDir "${flake.outPath}/hosts"));
+  sourceLintChecks = {
+    "check-host-sources-attic-key-pairing" = failIf (atticLint hostSources);
+    "check-control-host-sources-attic-lint-bites" =
+      let
+        bad = atticLint {
+          a = "cacheName = \"one\";\npublicKey = \"other:AAAA=\";";
+          b = "cacheName = \"one\";\npublicKey = \"one:BBBB=\";";
+        };
+      in
+      if builtins.length bad == 2 then ok else "FAIL: mutant sources not flagged: ${builtins.toJSON bad}";
+  };
+
+  desktop = hosts.nixos;
   atticOn = extra: withModules desktop [{ myconfig.attic = extra; }];
   forced = lib.mapAttrs (_: lib.mkForce);
 
   homeChecks = {
     "check-homes-nix-sweep-installed" = failIf (lib.concatLists (lib.mapAttrsToList homeSweepProblems homes));
     "check-homes-presets-nonempty" =
-      if homes == { } then ok
+      if !hasHomes then ok
       else if sweepsHome.config.xdg.configFile ? ${presetsFile} then ok
       else "FAIL: ${presetsFile} not generated by a standalone home with nix-sweeps on, the homes install check would run over nothing";
   };
@@ -296,7 +360,7 @@ let
       in
       if systemSweepProblems "fixture-mutant" c != [ ] then ok else "FAIL: removing nix-sweep from systemPackages was not detected";
     "check-control-home-nix-sweep-missing-detected" =
-      if homes == { } then ok
+      if !hasHomes then ok
       else
         let h = sweepsHome.extendModules { modules = [{ home.packages = lib.mkForce (dropSweep sweepsHome.config.home.packages); }]; };
         in if homeSweepProblems "home-mutant" h != [ ] then ok else "FAIL: removing nix-sweep from home.packages was not detected";
@@ -325,10 +389,10 @@ let
       in
       if anyMsg "no-such-attic-token" m then ok
       else "FAIL: expected the missing sops secret assertion, got ${builtins.toJSON m}";
-    "check-control-real-hosts-no-failed-attic-assertions" =
+    "check-control-fixtures-no-failed-attic-assertions" =
       let m = lib.concatMap failedAssertions (builtins.attrValues hosts);
       in
-      if !(anyMsg "attic" m) then ok else "FAIL: attic assertions fail on real hosts: ${builtins.toJSON m}";
+      if !(anyMsg "attic" m) then ok else "FAIL: attic assertions fail on the fixtures: ${builtins.toJSON m}";
     "check-control-sweeps-quoted-gcn-not-int" =
       let c = sweepsOn [{ myconfig.nix-sweeps.gcn = lib.mkForce "\"3\""; }];
       in eq "keep-min isInt when gcn is quoted" (builtins.isInt (sweepsParsed c).default.keep-min) false;
@@ -339,5 +403,5 @@ let
 in
 lib.foldl' (a: b: a // b) { } (
   lib.mapAttrsToList perHost hosts
-  ++ [ sweepsChecks (nixosOnly "nixos-desktop" hosts.nixos-desktop) (nixosOnly "nixos-laptop" hosts.nixos-laptop) darwinOnly homeChecks cosmicCacheChecks controls ]
+  ++ [ sweepsChecks (nixosOnly "nixos" nixosFixture) darwinOnly homeChecks cosmicCacheChecks sourceLintChecks controls ]
 )

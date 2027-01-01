@@ -1,11 +1,85 @@
-{ host }:
 let
   flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else throw "FLAKE_ROOT is not set";
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  sys = flake.nixosConfigurations.${host};
-  base = sys.config;
+  fx = import ../../lib/fixture-host.nix flake;
+
+  on = path: lib.setAttrByPath (path ++ [ "enable" ]) true;
+  keptDir = "/var/lib/nixos";
+  lsPort = 53317;
+  guestScaleFx = 1.25;
+  guestOutputFx = "DP-9";
+
+  sys = fx.mkNixos [ ];
+  kritPaths = lib.filter (p: lib.hasAttrByPath ([ "myconfig" "krit" ] ++ p) sys.options) kritOffPaths;
+
+  mkFx = extra: fx.mkNixos ([
+    {
+      myconfig.specializations = {
+        guest = {
+          enable = true;
+          scale = guestScaleFx;
+          scaleOutput = guestOutputFx;
+        };
+        secure-travel.enable = true;
+        safe-mode.enable = true;
+        deep-focus.enable = true;
+      };
+      myconfig.krit.specializations.entertainment.enable = true;
+      myconfig.krit.specializations.home.enable = true;
+      myconfig.krit.services.printing = {
+        enable = true;
+        printers = [{ name = "fixture"; address = "192.0.2.1"; }];
+        defaultPrinter = "fixture";
+        fallbackPrinter = "fixture";
+        fallbackProbeHost = "192.0.2.1";
+      };
+      myconfig.krit.services.windows-mount.uuid = "0000000000000000";
+      myconfig.krit.services.data-disk.uuid = "00000000-0000-0000-0000-000000000000";
+      myconfig.krit.services.flatpak-common.enable = true;
+      sops.age.sshKeyPaths = [ "/persist/etc/ssh/ssh_host_ed25519_key" ];
+      myconfig.bluetooth.enable = true;
+      myconfig.stylix.enable = true;
+      systemd.user.services.touchpad-haptics-rebind-boot.script = "true";
+      nix.settings.allowed-users = [ "@wheel" ];
+      users.users.root.hashedPassword = "fixture-unlocked";
+      sops.secrets.github_fg_pat_token_nix.mode = "0444";
+      environment.persistence."/persist".directories = [ "/var/lib/systemd/linger" "/var/lib/snapper" ];
+      services.tailscale.openFirewall = true;
+      networking.firewall.trustedInterfaces = [ "tailscale0" ];
+      programs.nh.clean.enable = true;
+    }
+  ]
+  ++ map (p: on ([ "myconfig" "krit" ] ++ p)) kritPaths
+  ++ map (d: on [ "myconfig" "programs" d ]) des
+  ++ map on [
+    [ "myconfig" "programs" "openlogi" ]
+    [ "myconfig" "programs" "thunderbird" ]
+    [ "myconfig" "services" "impermanence" ]
+    [ "myconfig" "services" "tailscale" ]
+    [ "myconfig" "services" "localsend" ]
+    [ "myconfig" "services" "snapshots" ]
+    [ "myconfig" "services" "autotrash" ]
+    [ "services" "openssh" ]
+    [ "services" "avahi" ]
+    [ "virtualisation" "docker" ]
+    [ "virtualisation" "podman" ]
+  ]
+  ++ extra);
+
+  host = mkFx [ ];
+  base = host.config;
+  sane = (host.extendModules {
+    modules = [
+      ../../../krit/sops/service-wiring.nix
+      {
+        myconfig.krit.services.nas.laptop-borg-backup.enable = lib.mkForce false;
+        myconfig.krit.commonSopsSecrets.enable = true;
+      }
+    ];
+  }).config;
+  plain = (fx.mkNixos [{ myconfig.specializations.guest.enable = true; }]).config;
   has = name: base.specialisation ? ${name};
   spec = name: base.specialisation.${name}.configuration;
 
@@ -25,6 +99,7 @@ let
   user = base.myconfig.constants.user;
   excludedDirs = [ "/var/lib/systemd/linger" "/var/lib/containers" "/var/lib/docker" "/var/lib/flatpak" "/var/lib/snapper" "/var/lib/tailscale" ];
   offUnits = [ "flatpak-managed-install" "nh-clean" "snapperd" "snapper-timeline" "snapper-cleanup" "cleanup-trash" ];
+
   persistDirs = c: map (d: d.directory) c.environment.persistence."/persist".directories;
   patMode = c: c.sops.secrets.github_fg_pat_token_nix.mode;
   kritOffPaths = [
@@ -49,9 +124,11 @@ let
   rcRule = guestRule ".config/xfce4/labwc/rc.xml";
   drvText = rule: lib.concatMapStrings builtins.readFile (builtins.attrNames (builtins.getContext rule));
   autostartText = drvText autostartRule;
-  guestScale = g.myconfig.specializations.guest.scale;
-  scaled = guestScale != 1.0;
-  hapticsHost = base.systemd.user.services ? touchpad-haptics-rebind-boot;
+  scaleEntry = c: c.environment.etc ? "xdg/autostart/guest-scale.desktop";
+  scaleCall = c: lib.hasInfix "/bin/guest-scale" (drvText (lib.findFirst (r: lib.hasInfix "/home/guest/.config/xfce4/labwc/autostart" r) "" c.systemd.tmpfiles.rules));
+  scaleScript = drvText g.environment.etc."xdg/autostart/guest-scale.desktop".text;
+  plainGuest = plain.specialisation.guest.configuration;
+  hapticsEntry = c: c.environment.etc ? "xdg/autostart/guest-haptics-rebind.desktop";
 
   s = spec "secure-travel";
   sysctl = s.boot.kernel.sysctl;
@@ -103,7 +180,7 @@ let
   specChecks = lib.listToAttrs (map
     (n: lib.nameValuePair "${n}: no failing assertions"
       (
-        let bad = map (a: a.message) (builtins.filter (a: !a.assertion) (spec n).assertions);
+        let bad = map (a: a.message) (builtins.filter (a: !a.assertion) sane.specialisation.${n}.configuration.assertions);
         in if bad == [ ] then "ok" else "FAIL: ${n}: ${builtins.concatStringsSep " | " bad}"
       ))
     (builtins.attrNames base.specialisation));
@@ -148,13 +225,14 @@ let
     "guest: no xdg-desktop-portal Requisite drop-in" = yes "portal drop-in present" (!(g.systemd.user.services ? xdg-desktop-portal && (g.systemd.user.services.xdg-desktop-portal.unitConfig or { }) ? Requisite));
     "guest: login shell is bashInteractive" = eq "guest shell" (g.users.users.guest.shell.pname or "") "bash-interactive";
     "guest: scale autostart (entry + labwc autostart call) follows scale != 1.0" =
-      eq "scale wiring" [ (g.environment.etc ? "xdg/autostart/guest-scale.desktop") (inRule "/bin/guest-scale" autostartText) ] [ scaled scaled ];
-    "guest: laptop scales to 1.5 on eDP-1" =
-      if host == "nixos-laptop" then eq "scale/output" [ guestScale g.myconfig.specializations.guest.scaleOutput ] [ 1.5 "eDP-1" ] else "ok";
-    "guest: desktop has no scale entry and no scale call" =
-      if host == "nixos-desktop" then yes "scale wiring on desktop" (!(g.environment.etc ? "xdg/autostart/guest-scale.desktop") && !(inRule "/bin/guest-scale" autostartText)) else "ok";
+      eq "scale wiring (scaled, plain)" [ (scaleEntry g) (scaleCall g) (scaleEntry plainGuest) (scaleCall plainGuest) ] [ true true false false ];
+    "guest: scale and scaleOutput reach the guest-scale script" =
+      yes "script lacks the configured scale or output"
+        (inRule "panel=${guestOutputFx}" scaleScript && inRule "scale=${toString guestScaleFx}" scaleScript);
+    "guest: default scale leaves no scale entry and no scale call" =
+      yes "scale wiring with the default scale" (plainGuest.myconfig.specializations.guest.scale == 1.0 && !(scaleEntry plainGuest) && !(scaleCall plainGuest));
     "guest: haptics rebind entry exists exactly where the host has the unit" =
-      eq "haptics entry" (g.environment.etc ? "xdg/autostart/guest-haptics-rebind.desktop") hapticsHost;
+      eq "haptics entry (with unit, without)" [ (hapticsEntry g) (hapticsEntry plainGuest) ] [ true false ];
     "control: autostart text reader sees the script (not empty)" = yes "empty autostart text" (autostartText != "");
     "guest: autoLogin enabled for guest" = eq "autoLogin" [ g.services.displayManager.autoLogin.enable g.services.displayManager.autoLogin.user ] [ true "guest" ];
     "guest: autoLogin user exists in users.users" = yes "autoLogin user missing" (g.users.users ? ${g.services.displayManager.autoLogin.user});
@@ -240,11 +318,63 @@ let
     "entertainment: tags contain entertainment" = yes "tags" (builtins.elem "entertainment" ent.system.nixos.tags);
   };
 
+  exposure = [
+    (c: c.myconfig.services.tailscale.enable)
+    (c: c.myconfig.services.localsend.enable)
+    (c: c.services.openssh.enable)
+    (c: c.services.avahi.enable)
+    (c: c.virtualisation.docker.enable)
+    (c: c.virtualisation.podman.enable)
+  ];
+  hasUnit = c: n: c.systemd.services ? ${n} || c.systemd.timers ? ${n};
+
+  withLocalsend = on': (mkFx [{ myconfig.services.localsend.enable = lib.mkForce on'; }]).config;
+  lsOn = withLocalsend true;
+  lsOff = withLocalsend false;
+  lsPkgIn = c: builtins.elem c.programs.localsend.package.pname (pkgNames c.environment.systemPackages);
+  lsWired = c: c.programs.localsend.enable && builtins.elem lsPort c.networking.firewall.allowedTCPPorts
+    && builtins.elem lsPort c.networking.firewall.allowedUDPPorts && lsPkgIn c;
+
+  fixtureChecks = {
+    "control: base exposes every service the guest must turn off" = yes "base lacks some of tailscale/localsend/ssh/avahi/docker/podman" (builtins.all (f: f base) exposure);
+    "guest: every exposure service the base turns on is off" = yes "still on in guest: ${toString (lib.imap0 (i: f: if f g then toString i else "") exposure)}" (!(builtins.any (f: f g) exposure));
+    "control: base has openlogi and thunderbird on" = eq "base openlogi/thunderbird" [ base.myconfig.programs.openlogi.enable base.myconfig.programs.thunderbird.enable ] [ true true ];
+    "guest: openlogi and thunderbird modules are off" = eq "guest openlogi/thunderbird" [ g.myconfig.programs.openlogi.enable g.myconfig.programs.thunderbird.enable ] [ false false ];
+    "control: base has every DE enabled" = yes "base DE flags ${builtins.toJSON (map (d: base.myconfig.programs.${d}.enable) des)}" (builtins.all (d: base.myconfig.programs.${d}.enable) des);
+    "guest: no DE of the base stays enabled" = yes "guest DE flags ${builtins.toJSON (map (d: g.myconfig.programs.${d}.enable) des)}" (!(builtins.any (d: g.myconfig.programs.${d}.enable) des));
+    "control: base enables every krit nas/cloud/mount module" = yes "base lacks ${toString (map (lib.concatStringsSep ".") (lib.filter (p: !(kritEnable base p)) kritPaths))}" (kritPaths != [ ] && builtins.all (p: kritEnable base p) kritPaths);
+    "guest: every krit nas/cloud/mount module is off" = yes "still on in guest: ${toString (map (lib.concatStringsSep ".") (lib.filter (p: kritEnable g p) kritPaths))}" (!(builtins.any (p: kritEnable g p) kritPaths));
+    "control: base has bluetooth, stylix and a NetworkManager dispatcher script on" = yes "base bluetooth/stylix off or no dispatcher script" (base.myconfig.bluetooth.enable && base.myconfig.stylix.enable && base.networking.networkmanager.dispatcherScripts != [ ]);
+    "control: every specialisation under test exists" = eq "specialisations" (lib.filter (n: !(has n)) [ "guest" "secure-travel" "entertainment" "safemode" "deep-focus" "home" ]) [ ];
+    "control: base has the nh clean, snapper and autotrash units" = yes "base lacks ${toString (lib.filter (n: !(hasUnit base n)) offUnits)}" (builtins.all (hasUnit base) offUnits);
+    "guest: nh clean, snapper and autotrash units are gone" = yes "guest still has ${toString (lib.filter (hasUnit g) offUnits)}" (!(builtins.any (hasUnit g) offUnits));
+    "control: base persists linger, docker, containers, tailscale, flatpak and snapper" = yes "base persist list ${builtins.toJSON (persistDirs base)}" (builtins.all (d: builtins.elem d (persistDirs base)) excludedDirs);
+    "guest: /persist drops the excluded directories and keeps the others" = eq "guest persist list" (persistDirs g) (lib.filter (d: !(builtins.elem d excludedDirs)) (persistDirs base));
+    "control: the guest still persists something" = yes "guest persist list lacks ${keptDir}" (builtins.elem keptDir (persistDirs g));
+    "control: base allowed-users differs from the guest" = yes "base allowed-users ${builtins.toJSON base.nix.settings.allowed-users}" (base.nix.settings.allowed-users != [ user ]);
+    "guest: nix allowed-users is only the main user" = eq "allowed-users" g.nix.settings.allowed-users [ user ];
+    "control: base PAT mode is world-readable" = eq "base PAT mode" base.sops.secrets.github_fg_pat_token_nix.mode "0444";
+    "guest: PAT mode override wins over the base mode" = eq "guest PAT mode" g.sops.secrets.github_fg_pat_token_nix.mode "0400";
+    "control: base root account is not locked" = yes "base root ${base.users.users.root.hashedPassword}" (base.users.users.root.hashedPassword != "!");
+    "secure-travel: root account locked over an unlocked base" = eq "root pw" s.users.users.root.hashedPassword "!";
+    "control: base opens the tailscale firewall and trusts tailscale0" = eq "base tailscale firewall" [ base.services.tailscale.openFirewall (builtins.elem "tailscale0" base.networking.firewall.trustedInterfaces) ] [ true true ];
+    "secure-travel: tailscale firewall closed and tailscale0 not trusted" = eq "secure-travel firewall" [ s.services.tailscale.openFirewall (builtins.elem "tailscale0" s.networking.firewall.trustedInterfaces) ] [ false false ];
+    "secure-travel: docker and localsend off while the base has them on" = eq "secure-travel docker/localsend" [ base.virtualisation.docker.enable s.virtualisation.docker.enable base.myconfig.services.localsend.enable s.myconfig.services.localsend.enable ] [ true false true false ];
+    "secure-travel: gnome is the only DE while the base has all" = eq "secure-travel DE flags" (map (d: s.myconfig.programs.${d}.enable) des) (map (d: d == "gnome") des);
+    "secure-travel: openssh and avahi off while the base has them on" = eq "secure-travel ssh/avahi" [ base.services.openssh.enable base.services.avahi.enable s.services.openssh.enable s.services.avahi.enable ] [ true true false false ];
+    "localsend: enabled module sets programs.localsend.enable" = eq "programs.localsend" lsOn.programs.localsend.enable true;
+    "localsend: enabled module opens TCP 53317" = yes "tcp ${toString lsPort} not open: ${builtins.toJSON lsOn.networking.firewall.allowedTCPPorts}" (builtins.elem lsPort lsOn.networking.firewall.allowedTCPPorts);
+    "localsend: enabled module opens UDP 53317" = yes "udp ${toString lsPort} not open: ${builtins.toJSON lsOn.networking.firewall.allowedUDPPorts}" (builtins.elem lsPort lsOn.networking.firewall.allowedUDPPorts);
+    "localsend: enabled module installs the localsend package system-wide" = yes "programs.localsend.package not in environment.systemPackages" (lsPkgIn lsOn);
+    "control: localsend disabled leaves 53317 closed and the program off" = yes "localsend wiring present with the module off" (!(lsWired lsOff) && !(builtins.elem lsPort lsOff.networking.firewall.allowedTCPPorts) && !(builtins.elem lsPort lsOff.networking.firewall.allowedUDPPorts));
+  };
+
+
   checks =
     {
       "control: guest spec declares guest user (specs are separate evals)" = yes "guest spec missing" (has "guest");
     }
-    // specChecks // guestChecks // (lib.optionalAttrs (has "secure-travel") stChecks) // (lib.optionalAttrs (has "entertainment") entChecks);
+    // specChecks // fixtureChecks // guestChecks // stChecks // entChecks;
 
   safe = v: let t = builtins.tryEval (builtins.deepSeq v v); in if t.success then t.value else "FAIL: eval error";
 in

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Privilege-surface contract checker (real hosts).
+# Privilege-surface contract checker (fixture host and twins).
 #
 # Usage:
 #   bash check-nixos-privilege-surface.sh
@@ -24,19 +24,13 @@ for tool in nix jq bash; do
   command -v "$tool" >/dev/null || { echo "missing tool: $tool"; exit 2; }
 done
 
-for host in nixos-desktop nixos-laptop; do
-  echo ""
-  echo -e "${BOLD}=== $host ===${NC}"
-  err=$(mktemp)
-  json=$(nix eval --impure --json --file "$SCENARIO" --argstr host "$host" results 2>"$err") || {
-    echo -e "  ${RED}✗ eval error${NC}"
-    ((FAIL++)) || true
-    FAILURES+=("$host evaluation|$(grep -E 'error:' "$err" | head -3 | tr '\n' '~')")
-    rm -f "$err"
-    continue
-  }
-  rm -f "$err"
-
+echo ""
+err=$(mktemp)
+if ! json=$(nix eval --impure --json --file "$SCENARIO" results 2>"$err"); then
+  echo -e "  ${RED}✗ eval error${NC}"
+  ((FAIL++)) || true
+  FAILURES+=("evaluation|$(grep -E 'error:' "$err" | head -3 | tr '\n' '~')")
+else
   while IFS=$'\t' read -r label result; do
     printf "  %-70s " "$label"
     if [[ "$result" == "ok" ]]; then
@@ -46,12 +40,13 @@ for host in nixos-desktop nixos-laptop; do
       printf "${RED}✗ fail${NC}\n"
       ((FAIL++)) || true
       if [[ "$result" == "FAIL: eval error" ]]; then
-        result="$result~$(CHECK_LABEL="$label" nix eval --impure --raw --file "$SCENARIO" --argstr host "$host" --apply 'cs: builtins.deepSeq cs.${builtins.getEnv "CHECK_LABEL"} "x"' checks 2>&1 | grep -E 'error:' | head -3 | tr '\n' '~')"
+        result="$result~$(CHECK_LABEL="$label" nix eval --impure --raw --file "$SCENARIO" --apply 'cs: builtins.deepSeq cs.${builtins.getEnv "CHECK_LABEL"} "x"' checks 2>&1 | grep -E 'error:' | head -3 | tr '\n' '~')"
       fi
-      FAILURES+=("$host: $label|$result")
+      FAILURES+=("$label|$result")
     fi
   done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' <<<"$json")
-done
+fi
+rm -f "$err"
 
 echo ""
 if [[ $((PASS + FAIL)) -lt 30 ]]; then

@@ -1,12 +1,21 @@
-# Real host (HOST), eval only: per base/specialisation the portal case it maps to and the
-# portal facts the slim fake host for that case must reproduce. Nothing here is built.
+# Real or fixture host (HOST), eval only: per base/specialisation the portal case it maps to and
+# the portal facts the slim fake host for that case must reproduce. Nothing here is built.
 let
   flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else "/home/krit/nix";
   host = builtins.getEnv "HOST";
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  nixos = flake.nixosConfigurations.${host};
+  fx = import ../../lib/fixture-host.nix flake;
+  fixtureWith = programs: specializations: fx.mkNixos [{
+    myconfig.programs = lib.genAttrs programs (_: { enable = true; });
+    myconfig.specializations = lib.genAttrs specializations (_: { enable = true; });
+  }];
+  fixtures = {
+    fixture-driftwm = fixtureWith [ "hyprland" "driftwm" "kde" ] [ "guest" "safe-mode" "secure-travel" ];
+    fixture-wms = fixtureWith [ "niri" "mango" "gnome" "cosmic" ] [ ];
+  };
+  nixos = fixtures.${host} or flake.nixosConfigurations.${host};
   baseCfg = nixos.config;
   common = import ./portal-common.nix { inherit lib flake; inherit (nixos) pkgs; };
   cfgs = { base = null; } // lib.mapAttrs (n: _: n) baseCfg.specialisation;

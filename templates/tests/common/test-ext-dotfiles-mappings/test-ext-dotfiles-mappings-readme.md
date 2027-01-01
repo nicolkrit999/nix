@@ -16,9 +16,9 @@ bash check-common-ext-dotfiles-mappings.sh
 
 ## How it works
 
-The package tables (`packageLeaves`, `packagesPerHost`, `extraMappingsPerHost`, `syncBack`) are `let`-bound inside the modules. `01-scenario-ext-dotfiles-mappings.nix` extracts that `let` body from the real source files at eval time and re-evaluates it with the flake's nixpkgs `lib` in scope (the module's own `lib` argument), so no data is duplicated in the test. Each check returns `"ok"` or `"FAIL: ..."` and compares the parsed tables against the real `home.file` / `home.activation` of desktop, laptop (NixOS), `krit@Nicol-NAS` (home-only) and Krits-MacBook-Pro (Darwin). No secrets are involved.
+The package tables (`packageLeaves`, `packagesPerHost`, `extraMappingsPerHost`, `syncBack`) are `let`-bound inside the modules. `01-scenario-ext-dotfiles-mappings.nix` extracts that `let` body from the real source files at eval time and re-evaluates it with the flake's nixpkgs `lib` in scope (the module's own `lib` argument), so no data is duplicated in the test. Each check returns `"ok"` or `"FAIL: ..."` and compares the parsed tables against the `home.file` / `home.activation` of four from-scratch fake hosts that enable only the module: `desktop` and `laptop` (`template-host-minimal` via `lib/fixture-host.nix`), `nas` (standalone `homeConfigurations."krit@template-host-minimal"`) and `mac` (`lib/fixture-host-darwin.nix`). Each fake host sets the `constants.hostname` the tables are keyed by; no real host is evaluated. The only real-host data read are the `hostname = "..."` literals of `hosts/<host>/default.nix` (hostname known, host keys real). No secrets are involved.
 
-`check-common-ext-dotfiles-mappings.sh` runs `nix eval --raw --impure` per check, then dumps each host's generated activation script, runs `bash -n` on it, and executes the real desktop script in a temporary fake home (the home prefix is substituted and a `run() { "$@"; }` prelude stands in for the home-manager `run` helper; the script uses absolute store paths, so no `PATH` handling is needed). Before the sandbox runs, every derivation in the desktop script's string context is realised with `nix build --no-link <drv>^<outputs>`: the eval only instantiates `pkgs.rsync`, and a CI runner whose restored store snapshot lacks it would otherwise run the script against a missing binary. A guard then checks that every `/nix/store/...` path in the script text exists; if one is missing it fails and the sandbox cases are skipped, so they cannot pass vacuously. The prelude's `run` also logs each wrapped command's exit code, and the cases that depend on `rsync` or `cp` assert that the real binary ran and exited with the expected code. Eval plus seconds, about 1 min. Read-only failure cases are skipped when run as root.
+`check-common-ext-dotfiles-mappings.sh` runs `nix eval --raw --impure` per check, then dumps each host's generated activation script, runs `bash -n` on it, and executes the desktop fake host script in a temporary fake home (the home prefix is substituted and a `run() { "$@"; }` prelude stands in for the home-manager `run` helper; the script uses absolute store paths, so no `PATH` handling is needed). Before the sandbox runs, every derivation in the desktop script's string context is realised with `nix build --no-link <drv>^<outputs>`: the eval only instantiates `pkgs.rsync`, and a CI runner whose restored store snapshot lacks it would otherwise run the script against a missing binary. A guard then checks that every `/nix/store/...` path in the script text exists; if one is missing it fails and the sandbox cases are skipped, so they cannot pass vacuously. The prelude's `run` also logs each wrapped command's exit code, and the cases that depend on `rsync` or `cp` assert that the real binary ran and exited with the expected code. Eval plus seconds, about 3 min. Read-only failure cases are skipped when run as root.
 
 ## Checks
 
@@ -27,7 +27,7 @@ The package tables (`packageLeaves`, `packagesPerHost`, `extraMappingsPerHost`, 
 |-------|----------|
 | leaves unique | no leaf appears in two enabled packages (the `//` fold would silently drop one) |
 | extra disjoint | `extraMappings` keys are not package leaves |
-| hostname known | `constants.hostname` has a `packagesPerHost` entry (no silent `or []`) |
+| hostname known | the `hostname` literal in the real host source has a `packagesPerHost` entry (no silent `or []`) |
 | packages exist | every enabled package is in `packageLeaves` |
 | links | every mapping is a `home.file` entry, `force`, pointing at `<home>/dotfiles-private/<rel>` |
 | syncback calls | the activation `sync_back` lines equal `syncBack` filtered by mappings |
@@ -40,17 +40,17 @@ The package tables (`packageLeaves`, `packagesPerHost`, `extraMappingsPerHost`, 
 | host keys real | `packagesPerHost` / `extraMappingsPerHost` keys are real hostnames |
 | no unused package | every package is used by at least one host |
 | school-workspace | desktop and laptop (NixOS) have no `school-workspace` link in `home.file` (the school specialisation is a dedicated user with its own home, so the base user no longer links `.school-workspace/`); Darwin keeps `school-workspace/` (no dot); NAS none |
-| control: school links flagged | a twin of the desktop `home.file` with a `.school-workspace/` key is flagged, and the detector flags the real mac `school-workspace/` links, so an empty result is not vacuous |
+| control: school links flagged | a twin of the desktop `home.file` with a `.school-workspace/` key is flagged, and the detector flags the mac `school-workspace/` links, so an empty result is not vacuous |
 
 ### start-actual-mcp launcher (desktop, laptop, mac)
-The bare command `start-actual-mcp` is used by the project-scoped MCP server in `~/momentary/.mcp.json`, so it must resolve from `PATH` wherever it is linked. The effective `PATH` dirs come from the real config: on NixOS `environment.localBinInPath` (`$HOME/.local/bin`, `modules/nixos/toplevel/env.nix`) plus the home-manager `home.sessionPath`; on Darwin `home.sessionPath` (`modules/darwin/toplevel/home-darwin.nix`). The private repo is not read (not available in CI): only the mapping source string is compared.
+The bare command `start-actual-mcp` is used by the project-scoped MCP server in `~/momentary/.mcp.json`, so it must resolve from `PATH` wherever it is linked. The effective `PATH` dirs come from the evaluated fake host: on NixOS `environment.localBinInPath` (`$HOME/.local/bin`, `modules/nixos/toplevel/env.nix`) plus the home-manager `home.sessionPath`; on Darwin `home.sessionPath` (`modules/darwin/toplevel/home-darwin.nix`). The private repo is not read (not available in CI): only the mapping source string is compared.
 
 | Check | Expected |
 |-------|----------|
 | launcher mapping | exactly one mapping has source `claude/common/binaries/start-actual-mcp`, and its key ends in `start-actual-mcp` |
 | launcher on PATH | the home-relative directory of that key is one of the host's effective `PATH` dirs |
 | control: bin/ twin | the same mappings with the key moved to `bin/start-actual-mcp` are flagged |
-| control: PATH lacks dir | the real mappings against an empty `PATH` are flagged |
+| control: PATH lacks dir | the host mappings against an empty `PATH` are flagged |
 | control: wrong source | a twin with another source string is flagged by the mapping check |
 
 ### Claude home.file removals and activation links (desktop, laptop, nas, mac)

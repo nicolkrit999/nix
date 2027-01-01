@@ -3,7 +3,30 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  host = flake.darwinConfigurations.Krits-MacBook-Pro;
+  fx = import ../../lib/fixture-host-darwin.nix flake;
+
+  host = fx.mkDarwin {
+    paths = map (p: fx.src + p) [
+      "/modules/common/services/tailscale.nix"
+      "/modules/common/programs/claude-code.nix"
+      "/users/krit/common/programs/claude-code/claude-code-personal.nix"
+      "/users/krit/common/toplevel/sops-secrets.nix"
+      "/users/krit/common/toplevel/nas-identity.nix"
+      "/users/krit/darwin/services/nas/opencloud.nix"
+      "/users/krit/darwin/services/nas/smb.nix"
+      "/users/krit/darwin/services/nas/ssh.nix"
+      "/users/krit/darwin/services/nas/borg-backup/borg-backup-Krits-MacBook-Pro.nix"
+    ];
+    modules = [{
+      homebrew.casks = [ "tailscale-app" ];
+      sops.defaultSopsFile = fx.src + "/users/krit/common/sops/krit-common-secrets-sops.yaml";
+      myconfig.krit.services.nas = {
+        opencloud.enable = true;
+        smb.enable = true;
+        Krits-MacBook-Pro-borg-backup.enable = true;
+      };
+    }];
+  };
   config = host.config;
   my = config.myconfig;
   nas = my.krit.services.nas;

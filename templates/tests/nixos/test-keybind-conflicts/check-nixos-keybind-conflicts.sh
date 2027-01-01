@@ -35,7 +35,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 echo ""
-echo -e "${BOLD}=== Keybind conflicts (both hosts + specialisations) ===${NC}"
+echo -e "${BOLD}=== Keybind conflicts (fixture hosts + both real hosts and specialisations) ===${NC}"
 echo ""
 
 if ! nix eval --json --impure --file "$SCENARIO" results >"$WORK/results.json" 2>"$WORK/err"; then

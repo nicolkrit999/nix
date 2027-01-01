@@ -1,4 +1,3 @@
-{ host }:
 let
   probes = import ./fixture/probes.nix { inherit lib; };
   flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else throw "FLAKE_ROOT is not set";
@@ -6,7 +5,72 @@ let
   lib = flake.inputs.nixpkgs.lib;
   root = builtins.unsafeDiscardStringContext flake.outPath;
 
-  sys = flake.nixosConfigurations.${host}.extendModules { modules = [{ myconfig.specializations.ryoku.enable = lib.mkForce true; }]; };
+  kbLayout = "ch";
+  kbVariant = "fr";
+  fx = import ../../lib/fixture-personal.nix flake;
+  sys = fx.mk {
+    modules = [
+      fx.disk
+      ({ config, ... }: {
+        myconfig = {
+          constants = {
+            browser = "zen-beta";
+            terminal.name = "kitty";
+            editor = "nvim";
+            fileManager = "yazi";
+            shell = "fish";
+            keyboardLayout = "${kbLayout},us";
+            keyboardVariant = "${kbVariant},alt-intl";
+            homeStateVersion = lib.mkForce "25.11";
+            theme.catppuccin = true;
+          };
+          stylix.enable = true;
+          programs = {
+            hyprland.enable = true;
+            kitty.enable = true;
+            yazi.enable = true;
+            eza.enable = true;
+          };
+          services = {
+            impermanence.enable = true;
+            hypridle.enable = true;
+            media-idle-inhibit.enable = true;
+            sddm-astronaut.enable = true;
+            external.dotfiles-private.enable = true;
+          };
+          specializations.ryoku.enable = true;
+          krit = {
+            specializations.school.enable = true;
+            home.base.enable = true;
+            programs = {
+              kitty.enable = true;
+              yazi.enable = true;
+              shell-aliases.enable = true;
+              zen-browser.enable = true;
+            };
+            system.git-ssh-signing.enable = true;
+            services = {
+              cloud = {
+                googleDrive.enable = true;
+                onedrivePersonal.enable = true;
+                pcloud.enable = true;
+                protonDrive.enable = true;
+              };
+              nas = {
+                opencloud-mount.enable = true;
+                smb.enable = true;
+                sshfs.enable = true;
+                desktop-borg-backup.enable = true;
+              };
+            };
+          };
+        };
+        home-manager.users.${config.myconfig.constants.user} = lib.mkIf config.myconfig.programs.hyprland.enable {
+          systemd.user.services.hyprland-jetkvm-teardown.Service.ExecStart = "/bin/true";
+        };
+      })
+    ];
+  };
   base = sys.config;
   spec = base.specialisation.ryoku.configuration;
   hasSchool = base.specialisation ? school;
@@ -49,7 +113,7 @@ let
   optOf = c: p: lib.attrByPath ([ "myconfig" ] ++ p ++ [ "enable" ]) null c;
   offChecks = lib.listToAttrs (map
     (p: lib.nameValuePair "ryoku: myconfig.${showPath p}.enable is declared and false in the spec"
-      (if !(declared p) then "FAIL: option myconfig.${showPath p}.enable does not exist on this host (renamed or removed: the spec's mkOff silently skips it)"
+      (if !(declared p) then "FAIL: option myconfig.${showPath p}.enable does not exist (renamed or removed: the spec's mkOff silently skips it)"
       else eq "myconfig.${showPath p}.enable" (optOf spec p) false))
     offPaths);
 
@@ -135,7 +199,6 @@ let
   firstOf = str: lib.head (lib.splitString "," str);
   pw = declared_.power;
   hy = base.myconfig.services.hypridle;
-  isDesktop = host == "nixos-desktop";
   powerDecl = (sys.pkgs.formats.json { }).generate "ryoku-settings-power.json" pw;
   powerSeeded = builtins.fromJSON (builtins.readFile powerDecl);
   inTerm = app: if lib.elem app bc.terminalApps then "${bc.terminal.name} -e ${app}" else app;
@@ -146,7 +209,7 @@ let
   xcursorEntry = "XCURSOR_PATH=/run/current-system/sw/share/icons";
   cursorPkg = base.myconfig.specializations.ryoku.sddmCursorPackage;
 
-  hostHook = if isDesktop then baseHm.systemd.user.services ? hyprland-jetkvm-teardown else hy.enable;
+  hostHook = baseHm.systemd.user.services ? hyprland-jetkvm-teardown && hy.enable;
 
   checks = {
     "ryoku: the specialisation exists, is tagged ryoku, programs.ryoku is on in it and off in the base" =
@@ -259,7 +322,7 @@ let
       in
       yes "spec hypridle ${builtins.toJSON spec.myconfig.services.hypridle.enable}, polkit ${builtins.toJSON (offOrAbsent "niri-flake-polkit")}, jetkvm in spec home ${builtins.toJSON (hm.systemd.user.services ? hyprland-jetkvm-teardown)}"
         (!spec.myconfig.services.hypridle.enable && offOrAbsent "niri-flake-polkit" && !(hm.systemd.user.services ? hyprland-jetkvm-teardown));
-    "control: the base has the hook the spec must drop (hyprland-jetkvm-teardown on the desktop, hypridle on the laptop)" =
+    "control: the base has the hooks the spec must drop (hyprland-jetkvm-teardown and hypridle)" =
       yes "the base no longer defines the hook, so the absence check above is vacuous" hostHook;
     "ryoku: /var/lib/ryoku is persisted in the spec when impermanence is on, and only there" =
       yes "impermanence ${builtins.toJSON base.myconfig.services.impermanence.enable}, spec ${builtins.toJSON (lib.elem "/var/lib/ryoku" (persist spec))}, base ${builtins.toJSON (lib.elem "/var/lib/ryoku" (persist base))}"
@@ -357,7 +420,7 @@ let
 
     "settings: the options settings (default {}) and settingsMode (default seed-once) are declared" =
       eq "defaults" [ sys.options.myconfig.specializations.ryoku.settings.default sys.options.myconfig.specializations.ryoku.settingsMode.default ] [{ } "seed-once"];
-    "settings: no settings assertion fails on this host" = eq "failing settings assertions" failingSettings [ ];
+    "settings: no settings assertion fails" = eq "failing settings assertions" failingSettings [ ];
     "settings: ryoku-settings-seed exists exactly when settings are declared, in the spec and not in the base" =
       yes "declared stores ${toString declaredStores}, unit ${builtins.toJSON (seedUnit != null)}, in base ${builtins.toJSON (base.systemd.user.services ? ryoku-settings-seed)}"
         ((seedUnit != null) == (declaredStores != [ ]) && !(base.systemd.user.services ? ryoku-settings-seed));
@@ -520,13 +583,13 @@ let
       eq "catppuccin.eza" [ spec.myconfig.constants.theme.catppuccin (hm.catppuccin.eza.enable or false) ] [ false (base.myconfig.constants.theme.catppuccin && hm.programs.eza.enable) ];
     "apps: settings.desktop.desktop.apps derive from the constants (browser, terminal, terminal-wrapped editor, file manager, notes)" =
       eq "apps" appsCfg { inherit (bc) browser; terminal = bc.terminal.name; editor = inTerm bc.editor; files = inTerm bc.fileManager; notes = inTerm bc.editor; };
-    "apps: the rendered defaults are the known values of the current constants (anchor)" =
+    "apps: the rendered defaults are the known values of the fixture constants (anchor)" =
       eq "apps" appsCfg { browser = "zen-beta"; terminal = "kitty"; editor = "kitty -e nvim"; files = "kitty -e yazi"; notes = "kitty -e nvim"; };
     "input: kbLayout and kbVariant are the first entry of the constants lists, kbOptions is empty, naturalScroll false" =
       eq "input" inputCfg
         (inputCfg // { kbLayout = firstOf bc.keyboardLayout; kbVariant = firstOf bc.keyboardVariant; kbOptions = ""; naturalScroll = false; });
-    "input: the rendered layout and variant are the known values of the current constants (anchor)" =
-      eq "kb" [ inputCfg.kbLayout inputCfg.kbVariant ] [ "us" "alt-intl" ];
+    "input: the rendered layout and variant are the first entry of the fixture's constants (anchor)" =
+      eq "kb" [ inputCfg.kbLayout inputCfg.kbVariant ] [ kbLayout kbVariant ];
     "matugen: the store follows constants.theme.polarity with expressive scheme, darkness, contrast 0" =
       eq "matugen" matugenCfg { mode = bc.theme.polarity; schemeType = "scheme-expressive"; prefer = "darkness"; contrast = 0; };
     "matugen: the shell and ryogami modes agree with the polarity (shell capitalised)" =
@@ -541,7 +604,7 @@ let
       eq "heroImage" declared_.launcher.heroImage "file://${home}/Pictures/Wallpapers/wallhaven-vpyrm5.jpg";
     "theme store: theme.scheme is not declared" =
       yes "settings.theme ${builtins.toJSON (declared_.theme or { })}" (!(declared_.theme or { } ? scheme));
-    "power: both real hosts declare power-profile performance and performance.autoPowerSaverOnBattery" =
+    "power: the layer declares power-profile performance and performance.autoPowerSaverOnBattery" =
       eq "profile/auto" [ declared_.power-profile.profile declared_.performance.autoPowerSaverOnBattery ] [ "performance" true ];
     "power: the power store has the power-saver profile (powersave, balance_power, 90) and idle enabled with onDesktops" =
       eq "power" [ pw.profiles.power-saver pw.idle.enabled pw.idle.onDesktops ] [{ governor = "powersave"; epp = "balance_power"; maxFreqPct = 90; } true true];
@@ -549,8 +612,8 @@ let
       eq "idle stages"
         (map (s: { inherit (s) dimSec lockSec screenOffSec; }) [ pw.idle.battery pw.idle.ac ])
         (lib.replicate 2 { dimSec = hy.dimTimeout; lockSec = hy.lockTimeout; screenOffSec = hy.screenOffTimeout; });
-    "power: suspendSec is 0/0 on the desktop (never suspends) and 900/1800 on the laptop" =
-      eq "suspendSec" [ pw.idle.battery.suspendSec pw.idle.ac.suspendSec ] (if isDesktop then [ 0 0 ] else [ 900 1800 ]);
+    "power: suspendSec defaults to 900 on battery and 1800 on AC" =
+      eq "suspendSec" [ pw.idle.battery.suspendSec pw.idle.ac.suspendSec ] [ 900 1800 ];
     "power: control, the idle values are not all equal (a probe comparing the wrong pair would fail)" =
       yes "stages ${builtins.toJSON pw.idle.battery}" (pw.idle.battery.dimSec != pw.idle.battery.lockSec && pw.idle.battery.suspendSec != pw.idle.battery.dimSec);
     "power: the seed script seeds the power store from exactly the declared value, and that file has the power-saver definition and the idle values" =
@@ -558,7 +621,7 @@ let
         (lib.hasInfix (builtins.unsafeDiscardStringContext (toString powerDecl)) seedText
           && powerSeeded.profiles.power-saver.maxFreqPct == 90 && powerSeeded.idle.battery.suspendSec == pw.idle.battery.suspendSec
           && powerSeeded.idle.ac.lockSec == hy.lockTimeout);
-    "orpheus: both hosts declare the same bar (scale 1.1, lanes, actions, numbered workspaces hidden when empty)" =
+    "orpheus: the layer declares the shared bar (scale 1.1, lanes, actions, numbered workspaces hidden when empty)" =
       yes "shell orpheus ${builtins.toJSON (declared_.shell.orpheus or null)}"
         ((declared_.shell.orpheus or null) == {
           scale = 1.1;

@@ -9,7 +9,7 @@ Tests the power-button lock feature: `services.powerKeyLock` (`modules/nixos/ser
 - COSMIC: shortcut `XF86PowerOff` = `System(LockScreen)` (`cosmic-binds.nix`).
 - Hyprland and Mango need no override: logind emits the Lock signal and the hypridle `lock_cmd` reacts to it.
 
-Not covered: the live behaviour of the power key (needs a real session), and which sessions a real host enables.
+Not covered: the live behaviour of the power key (needs a real session), and which sessions or hosts enable the option.
 
 ## Run
 
@@ -43,13 +43,12 @@ Specific points:
 
 ## Checks
 
-### contract (31)
+### contract (30)
 
 | Check | Expected |
 |-------|----------|
 | option `services.powerKeyLock.enable` defaults to false | default and fixture host value false |
 | `default (option off) with a session enabled: no HandlePowerKey settings` | no logind power keys |
-| `real hosts: laptop enables powerKeyLock, desktop does not` | laptop true, desktop false |
 | `<session> only: logind HandlePowerKey=lock, LongPress=poweroff` (hyprland, niri, mango, driftwm, gnome, kde, cosmic: 7 rows) | exactly those two `HandlePowerKey*` keys |
 | `no session enabled: no HandlePowerKey settings` | no `HandlePowerKey*` key |
 | `option disabled (<session> on): no HandlePowerKey settings` (7 rows) | no `HandlePowerKey*` key |

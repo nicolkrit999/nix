@@ -3,20 +3,55 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  hostNames = [ "nixos-desktop" "nixos-laptop" ];
+  fx = import ../../lib/fixture-host.nix flake;
+  fixtureName = "fixture";
+
+  # The teardown unit only exists in this host file, so it is read from source and injected into the fixture.
+  jetkvmUnit = { pkgs, ... }: {
+    home-manager.users.krit = (import "${flake.outPath}/hosts/nixos-desktop/home.nix" {
+      delib.host = x: x;
+      inherit lib pkgs;
+    }).home { myconfig.programs.hyprland.enable = true; };
+  };
+
+  fixture = (fx.mkNixos [
+    jetkvmUnit
+    {
+      myconfig.programs.hyprland = {
+        enable = true;
+        monitors = [
+          { output = "DP-1"; mode = "3840x2160@240"; position = "1440x560"; scale = 1.5; bitdepth = 10; }
+          { output = "DP-2"; mode = "3840x2160@144"; position = "0x0"; scale = 1.5; transform = 1; }
+        ];
+        execOnce = [
+          "kitty"
+          "[workspace 8 silent] kitty --class fixture -e yazi"
+          "sh -c 'sleep 3 && flatpak run org.example.App'"
+        ];
+        monitorWorkspaces = [{ workspace = "1"; monitor = "DP-1"; }];
+        windowRules = [
+          { match.class = "^(org\\.example\\.App)$"; workspace = "9 silent"; }
+          { match.class = "(?i).*zathura.*"; workspace = "10"; }
+        ];
+      };
+      myconfig.services.hypridle.enable = true;
+      myconfig.krit.specializations.home.enable = true;
+      myconfig.krit.specializations.school.enable = true;
+    }
+  ]).config;
   hmOf = c: c.home-manager.users.${c.myconfig.constants.user};
   hyprOn = c: (hmOf c).wayland.windowManager.hyprland.enable;
 
   variants = lib.listToAttrs (lib.concatMap
     (h:
-      let c = flake.nixosConfigurations.${h}.config; in
+      let c = fixture; in
       [{ name = h; value = c; }]
       ++ lib.concatMap
         (n:
           let sc = c.specialisation.${n}.configuration; in
           lib.optional (hyprOn sc) { name = "${h}+${n}"; value = sc; })
         (builtins.attrNames c.specialisation))
-    hostNames);
+    [ fixtureName ]);
 
   has = lib.hasInfix;
   chk = cond: msg: if cond then "ok" else "FAIL: ${msg}";
@@ -215,6 +250,7 @@ in
     "hdr-keys-matcher-flags-extra-key" = chk (hdrMonitorKeys ctlHdrExtra == [ "output" "cm" "mode" ]) "extra key not seen: ${toString (hdrMonitorKeys ctlHdrExtra)}";
     "hdr-connector-matcher-discriminates" = chk (hdrHardcodedMonitor "x\nhl.monitor({ output = \"eDP-1\" })" && !(hdrHardcodedMonitor ctlHdrGood)) "connector matcher does not discriminate";
     "hdr-rule-matcher-discriminates" = chk (autoHdrRuleIn (ctlHdrRule ".*") && !(autoHdrRuleIn (ctlHdrRule "^(mpv)$")) && !(autoHdrRuleIn ''hl.window_rule({ ["match"] = { ["class"] = ".*" }, ["float"] = true })'')) "no_auto_hdr rule matcher accepts a non-catch-all or a rule without no_auto_hdr";
-    "variants-cover-both-hosts" = chk (lib.all (h: variants ? ${h}) hostNames) "base hosts missing from variants";
+    "fixture-carries-jetkvm-teardown" = chk ((hmOf fixture).systemd.user.services ? hyprland-jetkvm-teardown) "the teardown unit is not in the fixture, so jetkvm-teardown-gated-no-ls-pipe checks nothing";
+    "variants-cover-fixture-and-specs" = chk (lib.all (v: variants ? ${v}) [ fixtureName "${fixtureName}+home" "${fixtureName}+school" ]) "expected fixture variants missing: ${toString (builtins.attrNames variants)}";
   };
 }

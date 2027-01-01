@@ -1,6 +1,6 @@
 # test-wm-session-services
 
-Verifies the niri session wiring of a minimal niri-only fixture host, and of the real hosts and their specialisations wherever niri is enabled: exactly one polkit agent runs, nobody starts a second X server by hand, and `DISPLAY` is never hardcoded.
+Verifies the niri session wiring of a minimal niri-only fixture host and of a fixture with niri next to Hyprland, KDE and GNOME: exactly one polkit agent runs, nobody starts a second X server by hand, and `DISPLAY` is never hardcoded.
 
 Why: niri-flake ships its own `niri-flake-polkit` user unit (polkit-kde agent) while `niri-main.nix` spawns polkit_gnome; both at once means two agents fighting for the session. niri also starts `xwayland-satellite` itself and exports `DISPLAY`; a manual satellite on `:1` or a hardcoded `DISPLAY=:1` breaks X clients and anything gated on `DISPLAY` (tmux autostart).
 
@@ -20,13 +20,13 @@ bash check-nixos-wm-session-services.sh
 
 ## How it works
 
-`01-scenario-wm-session-services.nix` builds a fixture (`template-host-minimal` with only `myconfig.programs.niri.enable` forced on, via `lib/fixture-host.nix`), which is always checked. It also evaluates `nixosConfigurations.nixos-desktop` / `nixos-laptop` plus every specialisation as cross-file consistency (host overrides must not add a second agent or a hardcoded `DISPLAY`); real variants without niri are skipped and never throw. For each checked variant it collects: `spawn-at-startup` commands, niri `environment`, `xwayland-satellite` settings, the `niri-flake-polkit` unit's `enable`, other enabled polkit user units, enabled HM agent services (`polkit-gnome`, `hyprpolkitagent`) and any `DISPLAY` in HM/system session variables. The check functions are pure over that fact set, so `control` runs them on the fixture facts with one property broken at a time and requires the check to fail (plus a passing alternative: the niri-flake unit alone is a valid single agent). Which agent is chosen is not asserted, only that there is exactly one.
+`01-scenario-wm-session-services.nix` builds two fixtures (`template-host-minimal` via `lib/fixture-host.nix`): `fixture-niri` with only `myconfig.programs.niri.enable` forced on, and `fixture-niri-with-hyprland-kde-gnome`, which forces the four on together so another desktop cannot add a second agent or a hardcoded `DISPLAY`. No real host is read. For each fixture it collects: `spawn-at-startup` commands, niri `environment`, `xwayland-satellite` settings, the `niri-flake-polkit` unit's `enable`, other enabled polkit user units, enabled HM agent services (`polkit-gnome`, `hyprpolkitagent`) and any `DISPLAY` in HM/system session variables. The check functions are pure over that fact set, so `control` runs them on the fixture facts with one property broken at a time and requires the check to fail (plus a passing alternative: the niri-flake unit alone is a valid single agent). Which agent is chosen is not asserted, only that there is exactly one.
 
-The check script prints a per-check PASS/FAIL list, fails when the `fixture-niri` variant is missing (everything would be vacuous), and is eval-only (about 1-2 min warm).
+The check script prints a per-check PASS/FAIL list, fails when either fixture is missing (everything would be vacuous), and is eval-only (about 1-2 min warm).
 
 ## Checks
 
-### Per variant (`fixture-niri` always, real hosts/specialisations when niri is enabled)
+### Per fixture (`fixture-niri`, `fixture-niri-with-hyprland-kde-gnome`)
 | Check | Expected |
 |-------|----------|
 | `niri-exactly-one-polkit-agent` | (niri-flake unit enabled) + other polkit user units + HM agent services + spawned agent commands == 1 |
@@ -39,6 +39,7 @@ The check script prints a per-check PASS/FAIL list, fails when the `fixture-niri
 ### Controls (fixture facts with one property mutated)
 | Check | Expected |
 |-------|----------|
+| `coexisting-fixture-really-has-all-four` | niri, Hyprland, KDE and GNOME are all on in the second fixture |
 | `baseline-fixture-has-one-agent` | the unmutated facts pass the single-agent check |
 | `polkit-two-agents-fails` / `polkit-unit-plus-spawn-pair-fails` | niri-flake unit enabled plus a spawned agent is flagged by both checks |
 | `polkit-zero-agents-fails` | no agent at all is flagged |

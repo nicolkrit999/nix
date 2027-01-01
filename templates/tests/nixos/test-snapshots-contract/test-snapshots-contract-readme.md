@@ -18,11 +18,11 @@ From inside the directory:
 bash check-nixos-snapshots-contract.sh
 ```
 
-`FLAKE_ROOT=<path>` evaluates another copy of the repo. Both hosts evaluate in parallel; 39 s inside the full parallel suite run of 2026-10-11.
+`FLAKE_ROOT=<path>` evaluates another copy of the repo. The two fixtures evaluate in parallel; under a minute.
 
 ## How it works
 
-`01-scenario-snapshots-contract.nix` reads the real `nixosConfigurations.<HOST>` (`HOST` env var) and runs the same checks twice: on the base config (impermanence on, as on both hosts) and on an `extendModules` variant with `myconfig.services.impermanence.enable = mkForce false`. The variant is the control: with the root config named `root` the script-literal check must pass, proving the check can only fail on a real name mismatch. `report` is one `label<TAB>result` line per check (`ok` or `FAIL: <detail>`).
+`01-scenario-snapshots-contract.nix` builds a fixture on `template-host-minimal` (`services.snapshots` and impermanence on; the `HOST` env var picks `data-disk`, which also enables `krit.services.data-disk` with a placeholder uuid, or `no-data-disk`) and runs the same checks twice: on that config and on an `extendModules` variant with `myconfig.services.impermanence.enable = mkForce false`. The variant is the control: with the root config named `root` the script-literal check must pass, proving the check can only fail on a real name mismatch. `report` is one `label<TAB>result` line per check (`ok` or `FAIL: <detail>`). No real host is read.
 
 The root-side config is selected by its expected name (`persist` or `root`). The properties of the data-disk configs themselves are covered by `test-data-disk`.
 
@@ -30,7 +30,7 @@ Script text is read from the `text` attribute of the HM `home.packages` derivati
 
 ## Checks
 
-Per host, for both the base config and the impermanence-off variant:
+Per fixture, for both the base config and the impermanence-off variant:
 
 | Check | Expected |
 |-------|----------|
@@ -44,14 +44,14 @@ Per host, for both the base config and the impermanence-off variant:
 | script literals | every config name literal in those scripts is a key of `services.snapper.configs` |
 | scripts have text | each script derivation exposes non-empty text |
 
-Per host, once (not in the impermanence-off variant, whose `/` is not btrfs on the real hosts):
+Per fixture, once:
 
 | Check | Expected |
 |-------|----------|
-| btrfs assertion passes | base: no failing `services.snapshots` assertion on the real config |
+| btrfs assertion passes | base: no failing `services.snapshots` assertion on the fixture config |
 | btrfs assertion fires | with `fileSystems."/home".fsType` forced to `ext4` (`extendModules`) exactly one `services.snapshots` assertion fails |
 
-Per host, base scripts only:
+Per fixture, base scripts only:
 
 | Check | Expected |
 |-------|----------|
@@ -59,4 +59,4 @@ Per host, base scripts only:
 
 ## History
 
-Before the `snapper` persist-name fix, `snap-lock`, `snap-unlock` and `snap-create-root` hard-coded `root` while the impermanence config is named `persist`, so the "script literals" check failed on the base config of both hosts (the variant passed). `snapshot-functions.nix` now builds the scripts with `mkScripts rootConfigName`, so the literals follow the real config name and the check passes on both configs.
+Before the `snapper` persist-name fix, `snap-lock`, `snap-unlock` and `snap-create-root` hard-coded `root` while the impermanence config is named `persist`, so the "script literals" check failed on the base config of both real hosts (the variant passed). `snapshot-functions.nix` now builds the scripts with `mkScripts rootConfigName`, so the literals follow the real config name and the check passes on both configs.

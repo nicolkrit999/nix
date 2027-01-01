@@ -1,9 +1,14 @@
 let
-  host = builtins.getEnv "HOST_UNDER_TEST";
   flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else "/home/krit/nix";
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
-  sys = flake.nixosConfigurations.${host};
+  sys = (import ../../lib/fixture-personal.nix flake).mk {
+    modules = [{
+      myconfig.services.tailscale.enable = true;
+      myconfig.krit.specializations.school.enable = true;
+      myconfig.specializations.secure-travel.enable = true;
+    }];
+  };
   cfg = sys.config;
   user = cfg.myconfig.constants.user;
 
@@ -29,13 +34,7 @@ let
   offWorst = if offLoops == null || offSleep == null || offSetTimeout == null then null else offLoops * (offSetTimeout + offSleep);
   offDeps = exitOff.after ++ exitOff.wants;
   offDangling = lib.filter (u: lib.hasSuffix ".service" u && !(school.systemd.services ? ${lib.removeSuffix ".service" u})) offDeps;
-  fx = (import ../../lib/fixture-host.nix flake).mkNixos [{
-    myconfig.services.tailscale.enable = true;
-    myconfig.specializations.secure-travel.enable = true;
-    services.tailscale.authKeyFile = "/run/fixture-tailscale-key";
-  }];
-  travelBase = fx.config;
-  travel = travelBase.specialisation.secure-travel.configuration;
+  travel = cfg.specialisation.secure-travel.configuration;
 
   disabled = (sys.extendModules { modules = [{ myconfig.services.tailscale.enable = lib.mkForce false; }]; }).config;
   otherUser = (sys.extendModules { modules = [{ myconfig.constants.user = lib.mkForce "ctrluser"; }]; }).config;
@@ -97,7 +96,7 @@ let
       "secure-travel needs the upstream tailscaled-autoconnect and not the removed repo unit";
     check-secure-travel-no-open-firewall = check (!travel.services.tailscale.openFirewall && !(has 41641 travel.networking.firewall.allowedUDPPorts))
       "secure-travel is outbound only: openFirewall=${lib.boolToString travel.services.tailscale.openFirewall}, udp ${builtins.toJSON travel.networking.firewall.allowedUDPPorts}";
-    check-secure-travel-control-base-opens-firewall = check travelBase.services.tailscale.openFirewall
+    check-secure-travel-control-base-opens-firewall = check cfg.services.tailscale.openFirewall
       "base host does not open the tailscale port, so the secure-travel no-open-firewall check is vacuous";
     check-secure-travel-tailscale0-untrusted = check (!(has "tailscale0" travel.networking.firewall.trustedInterfaces)) "tailscale0 trusted in secure-travel";
   };

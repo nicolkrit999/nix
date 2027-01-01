@@ -37,7 +37,7 @@ run_check() {
 }
 
 echo ""
-echo -e "${BOLD}=== Darwin module defaults (Krits-MacBook-Pro, eval-only) ===${NC}"
+echo -e "${BOLD}=== Darwin module defaults (darwin fixture, eval-only) ===${NC}"
 echo ""
 
 echo -e "${BOLD}stylix-darwin${NC}"
@@ -79,7 +79,7 @@ run_check check-role-enabled-program-not-doubled   "terminal kitty is an enabled
 run_check check-role-terminal-control              "control: a terminal whose program is disabled (alacritty) lands in systemPackages"
 run_check check-role-editor-control                "control: constants.editor = helix installs the helix package"
 run_check check-role-editor-translation            "editor nvim is translated to pkgs.neovim (no 'nvim' attr warning)"
-run_check check-role-no-warnings                   "no home-packages warning on the real host (empty browser is a silent opt-out)"
+run_check check-role-no-warnings                   "no home-packages warning on the fixture (empty browser is a silent opt-out)"
 run_check check-role-warning-control               "control: a role naming a non-package emits the home-packages warning"
 
 echo ""

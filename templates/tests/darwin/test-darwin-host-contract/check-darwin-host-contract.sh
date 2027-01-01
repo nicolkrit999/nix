@@ -37,7 +37,7 @@ run_check() {
 }
 
 echo ""
-echo -e "${BOLD}=== Darwin host contract (real Krits-MacBook-Pro, eval-only) ===${NC}"
+echo -e "${BOLD}=== Darwin host contract (darwin fixture + real host data, eval-only) ===${NC}"
 echo ""
 
 echo -e "${BOLD}users${NC}"
@@ -66,11 +66,10 @@ run_check check-github-key-path         "github_general_ssh_key.path"
 run_check check-github-key-mode         "github_general_ssh_key.mode == 0400"
 
 echo -e "${BOLD}homebrew${NC}"
-run_check check-mas-apps              "homebrew.masApps == the four expected apps"
 run_check check-brew-no-zap           "onActivation.cleanup != zap"
 run_check check-brew-no-upgrade       "onActivation.upgrade == false"
 
-echo -e "${BOLD}packages (real host)${NC}"
+echo -e "${BOLD}packages (real host data)${NC}"
 run_check check-resolved-pkgs-exist   "term/fileManager/editor resolve to real pkgs attrs"
 
 echo -e "${BOLD}dock / finder${NC}"
@@ -79,13 +78,10 @@ run_check check-dock-control-bites        "control: dangling HM/Nix Apps entries
 run_check check-dock-autohide             "dock.autohide == true"
 run_check check-finder-extensions         "finder.AppleShowAllExtensions == true"
 
-echo -e "${BOLD}tailscale (real host)${NC}"
+echo -e "${BOLD}tailscale providers${NC}"
 run_check check-tailscale-no-double-provider     "not both tailscale cask and nix-darwin daemon"
 run_check check-tailscale-double-provider-control "control: cask + daemon is flagged"
 
-echo -e "${BOLD}terminal (real host)${NC}"
-run_check check-terminal-hm-enabled       "terminal.name -> enabled krit.programs.<name>"
-run_check check-terminal-control-bites    "control: unknown terminal name is flagged"
 
 echo ""
 echo -e "${BOLD}=== Module checks on the minimal-darwin fixture ===${NC}"

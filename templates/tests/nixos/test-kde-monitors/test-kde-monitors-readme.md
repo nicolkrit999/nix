@@ -12,7 +12,7 @@ Eval only, no builds. `heavy-a` CI group, 4 minute cap (`test.conf`).
 
 ## How it works
 
-`01-scenario-kde-monitors.nix` builds twins of the minimal fixture host (`lib/fixture-host.nix`, from scratch, only KDE and the monitor list set) and compares the rendered `xdg.configFile."kde-monitors/plan"` line for line with an independent prediction written in the scenario. Assertion twins each break exactly one rule and the failing `programs.kde.monitors:` messages are read from `config.assertions`. The real laptop and desktop are only read (monitor values, plan, service presence).
+`01-scenario-kde-monitors.nix` builds twins of the minimal fixture host (`lib/fixture-host.nix`, from scratch, only KDE and the monitor list set) and compares the rendered `xdg.configFile."kde-monitors/plan"` line for line with an independent prediction written in the scenario. Assertion twins each break exactly one rule and the failing `programs.kde.monitors:` messages are read from `config.assertions`. No real host is read.
 
 ## Checks
 
@@ -26,5 +26,5 @@ Eval only, no builds. `heavy-a` CI group, 4 minute cap (`test.conf`).
 | assert: duplicate names, self-mirror, undeclared source, source that mirrors, bad chars in mirror and in output, scale 0 | the matching assertion fails (exactly one where the rule is isolated) |
 | assert: control | reader sees nothing on a valid twin and something on a bad one |
 | service | oneshot, `is-kde-session` ExecCondition, WantedBy graphical-session.target; absent with KDE off; control: checker flags a missing service |
-| real laptop | eDP-1 3200x2000@120, plan equals prediction, no assertion fails |
-| real desktop | plan equals prediction, `HDMI-A-1` mirrors `DP-1`, no assertion fails |
+| single panel with a fallback | plan equals the prediction, no assertion fails |
+| external mirror (`HDMI-A-1` mirrors `DP-1`) | plan equals the prediction and holds the mirror, no assertion fails |

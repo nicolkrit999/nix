@@ -1,10 +1,20 @@
-{ host, ciBuild ? "", ciDarwin ? "" }:
+{ ciBuild ? "", ciDarwin ? "" }:
 let
   flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else throw "FLAKE_ROOT is not set";
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  sys = flake.nixosConfigurations.${host};
+  fx = import ../../lib/fixture-host.nix flake;
+  sys = fx.mkNixos [{
+    boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+    myconfig.services.tailscale.enable = true;
+    myconfig.attic = {
+      enable = true;
+      serverUrl = "http://attic.invalid:8081";
+      cacheName = "fixture";
+      publicKey = "fixture:placeholder";
+    };
+  }];
   c = sys.config;
   twin = modules: (sys.extendModules { inherit modules; }).config;
   mk = lib.mkForce;

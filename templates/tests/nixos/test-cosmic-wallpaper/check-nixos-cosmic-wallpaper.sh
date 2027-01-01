@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# COSMIC wallpaper checker (twins of the minimal fixture host plus the real hosts).
+# COSMIC wallpaper checker (twins of the minimal fixture host only).
 #
 # Usage:
 #   bash check-nixos-cosmic-wallpaper.sh
@@ -45,8 +45,8 @@ if [[ -n "${json:-}" ]]; then
 fi
 
 echo ""
-if [[ $((PASS + FAIL)) -lt 17 ]]; then
-  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 17); refusing to pass.${NC}"
+if [[ $((PASS + FAIL)) -lt 21 ]]; then
+  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 21); refusing to pass.${NC}"
   exit 1
 fi
 echo -e "${DIM}──────────────────────────────────────────────────────────────────────${NC}"

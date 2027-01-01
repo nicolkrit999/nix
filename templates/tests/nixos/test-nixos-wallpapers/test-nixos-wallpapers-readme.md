@@ -14,7 +14,7 @@ The nix-tests part directly, from the repo root (the harness is pinned to one co
 nix run github:danielefongo/nix-tests/866429d23a6ebf6e03837434f18e4cace9c37bc5 --inputs-from . --override-input nixpkgs nixpkgs -- templates/tests/nixos/test-nixos-wallpapers
 ```
 
-The bash companion is run separately, see [asserts/](#asserts---mk-wallpaperd-asserts-real-host-wallpapers-empty-list-bash-companion).
+The bash companion is run separately, see [asserts/](#asserts---mk-wallpaperd-asserts-per-layout-wallpaper-lists-empty-list-bash-companion).
 
 ## How it works
 
@@ -230,7 +230,7 @@ Inverse of W16 (`shared/base-constants-mixed-inverse.nix`).
 - W03, W06, W07, W08 also run `noSupervisor` per WM (previously only `awww-daemon` absence).
 - GNOME background checks use `H.isStillUri`: a `/nix/store/` URI ending in the still's basename, so a gif/video store path no longer passes.
 
-## asserts/ - mk-wallpaperd asserts, real-host wallpapers, empty list (bash companion)
+## asserts/ - mk-wallpaperd asserts, per-layout wallpaper lists, empty list (bash companion)
 
 `asserts/check-nixos-wallpapers-asserts.sh` is a bash companion (nix-tests cannot read error messages). It runs `nix eval --raw --impure` per check against `asserts/01-scenario-wallpapers-asserts.nix` (about 1 minute), prints a PASS/FAIL line per check and exits non-zero on any failure.
 
@@ -242,7 +242,7 @@ bash templates/tests/nixos/test-nixos-wallpapers/asserts/check-nixos-wallpapers-
 
 From inside the directory: `bash asserts/check-nixos-wallpapers-asserts.sh`.
 
-Negative checks grep stderr for the documented `assertMsg` text. Real-host checks read `nixosConfigurations.<host>.config.myconfig.constants.wallpapers` and compare it against values recomputed independently in the scenario (no hash or URL is hardcoded). Scenario dirs `19-empty-wm`, `20-empty-gnome`, `21-empty-kde` (base `shared/base-constants-empty.nix`) and `22-nostar-wm`, `23-nostar-gnome`, `24-nostar-kde`, `25-star-second` (bases `shared/base-constants-no-star.nix` / `base-constants-star-second.nix`) and `26-lock-desktop-like`, `27-lock-laptop-like`, `28-lock-star-only`, `29-lock-desc-video`, `32-lock-nostar-one`, `33-lock-nostar-three`, `34-lock-catppuccin-desktop`, `35-lock-catppuccin-sizes`, `36-lock-sizes-catppuccin-off` (variants of `shared/base-constants-lock.nix`, hyprland only, for the hyprlock per-monitor and size checks; `34` and `35` have catppuccin on, `35` and `36` set non-default `services.hyprlock` size options (via the `hyprlock` spec field of `mk-fake-host.nix`)) and `30-video-only-gnome`, `31-video-only-kde` (base `shared/base-constants-video-only-primary.nix`) are used only by this script. These hosts are `minimal` (see `mk-fake-host.nix`): only what the check needs is enabled (`19`: the three WMs for hyprlock/startup; `20`/`23`/`30`: GNOME only; `21`/`24`/`31`: KDE only, plus `kde-kscreenlocker.nix` loaded through `getConfigWith`; `22`/`26`-`29`/`32`-`36`: hyprland only; `25`: nothing but the constants); no shell, waybar or swaync lines.
+Negative checks grep stderr for the documented `assertMsg` text. Layout checks run `mk-wallpaperd` on two wallpaper lists declared in the scenario (`desktop`: DP-1 and DP-2 with still and video plus a `*` still; `laptop`: eDP-1 and `*` stills). The full-host checks and the stylix twin use fixtures on `template-host-minimal` (`lib/fixture-host.nix`: Hyprland, stylix, catppuccin off, one of those lists). No real host is read. Scenario dirs `19-empty-wm`, `20-empty-gnome`, `21-empty-kde` (base `shared/base-constants-empty.nix`) and `22-nostar-wm`, `23-nostar-gnome`, `24-nostar-kde`, `25-star-second` (bases `shared/base-constants-no-star.nix` / `base-constants-star-second.nix`) and `26-lock-desktop-like`, `27-lock-laptop-like`, `28-lock-star-only`, `29-lock-desc-video`, `32-lock-nostar-one`, `33-lock-nostar-three`, `34-lock-catppuccin-desktop`, `35-lock-catppuccin-sizes`, `36-lock-sizes-catppuccin-off` (variants of `shared/base-constants-lock.nix`, hyprland only, for the hyprlock per-monitor and size checks; `34` and `35` have catppuccin on, `35` and `36` set non-default `services.hyprlock` size options (via the `hyprlock` spec field of `mk-fake-host.nix`)) and `30-video-only-gnome`, `31-video-only-kde` (base `shared/base-constants-video-only-primary.nix`) are used only by this script. These hosts are `minimal` (see `mk-fake-host.nix`): only what the check needs is enabled (`19`: the three WMs for hyprlock/startup; `20`/`23`/`30`: GNOME only; `21`/`24`/`31`: KDE only, plus `kde-kscreenlocker.nix` loaded through `getConfigWith`; `22`/`26`-`29`/`32`-`36`: hyprland only; `25`: nothing but the constants); no shell, waybar or swaync lines.
 
 | Check | Expected |
 |-------|----------|
@@ -251,9 +251,9 @@ Negative checks grep stderr for the documented `assertMsg` text. Real-host check
 | `targetMonitor = "$(hostname)"` / backticks | eval fails with `not a shell substitution` |
 | synthetic still / video / gif / mixed / empty | `needsAwww` iff any still, `needsMpv` iff any video/gif |
 | synthetic runtime inputs | `awww` / `mpvpaper` on the supervisor PATH iff `needsAwww` / `needsMpv` |
-| per real host (nixos-desktop, nixos-laptop) | list non-empty; every URL has a 52-char nix32 sha256; targets unique; spec count == entry count |
-| per real host | `needsAwww`/`needsMpv` match recomputation; mango PATH has `wlr-randr`; hyprland has `socat`; niri has neither; `WALLPAPERD_MPV_EXTRA=` exactly once in launcher; niri `startupArgv` is a list of string lists |
-| per real host | hyprland and mango launcher text pass `bash -n` |
+| per layout list (`desktop`, `laptop`) | spec count == entry count |
+| per layout list | `needsAwww`/`needsMpv` match recomputation; mango PATH has `wlr-randr`; hyprland has `socat`; niri has neither; `WALLPAPERD_MPV_EXTRA=` exactly once in launcher; niri `startupArgv` is a list of string lists |
+| per layout list | hyprland and mango launcher text pass `bash -n` |
 | fallback constant (`fallbackWallpaperURL`/`SHA256`) | set; sha256 is 52-char nix32 |
 | `wallpapers = [ ]`, WMs only | no wallpaperd / awww in hyprland, mango, niri startup |
 | `wallpapers = [ ]`, hyprlock | background uses the fetched fallback wallpaper constant |
@@ -268,8 +268,8 @@ Negative checks grep stderr for the documented `assertMsg` text. Real-host check
 | hyprlock `*` only (`28`) | single catch-all |
 | hyprlock `desc:` target with video-only entries (`29`) | `desc:` monitor passes through unchanged; video-only entries (`DP-3`, `*`) emit no background; the video-only `*` is no static `*`, so the catch-all is the fallback constant |
 | hyprlock control | a reverted single-`*` background fails the same predicate (`lockOk`) that the desktop-like case passes |
-| hyprlock on the real `nixos-laptop` | eDP-1 background uses its own wallpaper, catch-all uses `*`, and the two files differ |
-| `nixos-desktop` hyprlock (follows the host's `theme.catppuccin`) | per-monitor blocks for the host's non-`*` statics plus one catch-all (`*` entry, else fallback), recomputed from the host's constants. Every block carries only `monitor`, `path` and `zindex` (no blur, dimming or colour) with catppuccin on or off. Catppuccin on: `catppuccin.hyprlock` is on; off: it is off and no derived no-background conf is sourced |
+| hyprlock on a full fixture host, laptop list | eDP-1 background uses its own wallpaper, catch-all uses `*` |
+| hyprlock on a full fixture host, desktop list, catppuccin off | per-monitor blocks for DP-1 and DP-2 plus one catch-all with `*`; every block carries only `monitor`, `path` and `zindex`; `catppuccin.hyprlock` is off and no derived no-background conf is sourced |
 | hyprlock catppuccin on (`34`: DP-1, DP-2, `*`) | `catppuccin.hyprlock.enable`; exactly 3 blocks (two own, one catch-all) via the same `lockOk` predicate, each carrying only `monitor`/`path`/`zindex`; `xdg.configFile.background` no longer exists |
 | hyprlock catppuccin on, sourced config | `useDefaultConfig` is off, `settings.source` has exactly one entry, the derived `catppuccin-hyprlock-no-background.conf`; its `.drv` script text contains the awk strip of the `# BACKGROUND` block, the `hyprlock.conf` source and the `grep -q '^background'` guard |
 | hyprlock catppuccin controls | catppuccin off (`26`): the blocks are equally plain and no derived conf is sourced; a block with `blur_passes` or `scrimBrightness` added fails the plain predicate; an unrelated derivation fails the strip predicate |
@@ -282,7 +282,7 @@ Negative checks grep stderr for the documented `assertMsg` text. Real-host check
 | `*` entry that is not first (`25-star-second`, `shared/base-constants-star-second.nix`) | `primaryWallpaper` is the `*` entry |
 | primary `*` entry with only `videoURL` (`wallpaperURL == ""`), `30-video-only-gnome` (base `shared/base-constants-video-only-primary.nix`) | fixture sanity: `primaryWallpaper` has empty `wallpaperURL` and the video URL; `gnome-main` dconf settings use the fallback wallpaper and never the video URL |
 | same entries on KDE (`31-video-only-kde`: `*` video-only, `DP-1` gif-only, `HDMI-A-1` explicit still) | `kde-main` wallpaper list is exactly `[ fallback fallback own-explicit ]` (every entry, in order); `kde-kscreenlocker` is the fallback and not the explicit entry |
-| `stylix-nixos.nix` on a real `nixos-laptop` twin with `wallpapers` forced | video-only primary: `stylix.image` is the fallback; control: same entry with an explicit `wallpaperURL`/sha256 keeps its own url |
+| `stylix-nixos.nix` on a full fixture twin with `wallpapers` forced | video-only primary: `stylix.image` is the fallback; control: same entry with an explicit `wallpaperURL`/sha256 keeps its own url |
 | video-only mutations | a gnome result, a kde list and a stylix image built from the video URL (no fallback) are rejected by the same predicates (`usesFallback`, list equality, `== fallbackPath`) |
 
-Not covered for `[ ]`: `stylix-nixos.nix` (same `findFirst` fallback pattern; cannot be loaded next to the stub that already declares the `stylix` module). The video-only case is covered on the real laptop instead (twin above).
+Not covered for `[ ]`: `stylix-nixos.nix` (same `findFirst` fallback pattern; cannot be loaded next to the stub that already declares the `stylix` module). The video-only case is covered on the full fixture instead (twin above).

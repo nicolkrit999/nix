@@ -7,13 +7,6 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  hostNames = [
-    "nixos-desktop"
-    "nixos-laptop"
-  ];
-
-  variantsOf =
-    sys: { base = sys.config; } // lib.mapAttrs (_: s: s.configuration) sys.config.specialisation;
   hmOf = c: c.home-manager.users.${c.myconfig.constants.user};
   kdeOn = c: c.myconfig.programs.kde.enable;
 
@@ -45,25 +38,6 @@ let
       "kxkbrc LayoutList == services.xserver.xkb.layout" = same "LayoutList" (kxkbValue c "LayoutList") c.services.xserver.xkb.layout;
       "kxkbrc VariantList == services.xserver.xkb.variant" = same "VariantList" (kxkbValue c "VariantList") c.services.xserver.xkb.variant;
     };
-
-  report =
-    h:
-    let
-      vs = lib.filterAttrs (_: kdeOn) (variantsOf flake.nixosConfigurations.${h});
-    in
-    lib.concatLists (
-      lib.mapAttrsToList
-        (
-          n: c: lib.mapAttrsToList (k: v: { label = "${h}/${n}: ${k}"; result = v; }) (checksOf c)
-        )
-        vs
-    );
-
-  kdeVariants = lib.concatMap
-    (
-      h: lib.attrNames (lib.filterAttrs (_: kdeOn) (variantsOf flake.nixosConfigurations.${h}))
-    )
-    hostNames;
 
   fx = import ../../lib/fixture-host.nix flake;
   force = lib.mkForce;
@@ -117,16 +91,25 @@ let
     }
   ];
 
-  realCount = {
-    label = "real hosts: KDE variants checked (${toString (builtins.length kdeVariants)})";
-    result = "ok";
+  multi = kdeFixture {
+    keyboardLayout = "us,it,de,fr";
+    keyboardVariant = "alt-intl,,,";
+    keyboardOptions = "grp:ctrl_alt_toggle";
   };
+  multiChecks =
+    lib.mapAttrsToList
+      (k: v: { label = "fixture (multi-layout): ${k}"; result = if kdeOn multi then v else "FAIL: fixture lost KDE, check is vacuous"; })
+      (checksOf multi)
+    ++ [
+      {
+        label = "fixture (multi-layout): kxkbrc Options is set";
+        result = same "Options" (kxkbValue multi "Options") "grp:ctrl_alt_toggle";
+      }
+    ];
 
   render = rs: lib.concatMapStrings (r: "${r.label}\t${r.result}\n") rs;
 in
 {
-  report = render (
-    lib.concatMap report hostNames ++ [ realCount ]
-  );
+  report = render multiChecks;
   control = render (fixtureBaseChecks ++ controls);
 }

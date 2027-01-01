@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# School specialisation checks on the real nixos-desktop and nixos-laptop, eval only.
+# School specialisation checks on two from-scratch fixture hosts (desktop-like and laptop-like), eval only.
 #
 # Usage:
 #   bash check-nixos-spec-school.sh

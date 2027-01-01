@@ -70,12 +70,14 @@ let
     { output = "HDMI-A-2"; width = 1920; height = 1080; refresh = 59.94; scale = 2.0; x = 3000; y = -100; transform = 270; }
     { output = "eDP-1"; width = 1280; height = 800; refresh = 60; x = 7; y = 9; }
   ];
-  msOnlyDisabled = [ hdmi { output = "DP-9"; enable = false; } ];
+  msOnlyDisabled = [ hdmi { output = "DP-9"; enable = false; } { output = "A_b.c:d-9"; enable = false; } ];
+  msPanel = [{ output = "eDP-1"; width = 3200; height = 2000; refresh = 120; scale = 1.0; x = 0; y = 0; } fallback];
 
   tA = twin msA true;
   tB = twin msB true;
   tC = twin msC true;
   tD = twin msOnlyDisabled true;
+  tPanel = twin msPanel true;
   tOff = twin msA false;
 
   tDup = twin [ dp1 dp1 ] true;
@@ -101,20 +103,6 @@ let
     ++ lib.optional (!(lib.elem "graphical-session.target" (getL [ "Install" "WantedBy" ]))) "not WantedBy graphical-session.target"
     ++ lib.optional (!(lib.elem "graphical-session.target" (getL [ "Unit" "PartOf" ]))) "not PartOf graphical-session.target"
     ++ lib.optional (!(lib.elem "graphical-session.target" (getL [ "Unit" "After" ]))) "not After graphical-session.target";
-
-  desktop = flake.nixosConfigurations.nixos-desktop;
-  laptop = flake.nixosConfigurations.nixos-laptop;
-  monitorsOf = h: h.config.myconfig.programs.cosmic.monitors;
-  byName = ms: n: lib.findFirst (m: m.output == n) null ms;
-  expect = ms: n: want:
-    let m = byName ms n; in
-    if m == null then [ "${n} missing" ]
-    else lib.concatMap (k: lib.optional (m.${k} != want.${k}) "${n}.${k} is ${builtins.toJSON m.${k}}, expected ${builtins.toJSON want.${k}}") (builtins.attrNames want);
-  fallbacks = ms: lib.filter (m: m.output == "*") ms;
-
-  dm = monitorsOf desktop;
-  lm = monitorsOf laptop;
-  tReal = twin dm true;
 
   checks = {
     "plan: 2 enabled (one rotated) + disabled + fallback equals the independent prediction" = failIf (planProblems tA (predictPlan msA));
@@ -147,7 +135,7 @@ let
       detects "plan expected but absent" (planProblems tB (predictPlan msA));
 
     "assert: valid twins raise no monitors assertion" =
-      failIf (lib.concatMap monitorFailing [ tA tB tC tD tDisabledBare ]);
+      failIf (lib.concatMap monitorFailing [ tA tB tC tD tPanel tDisabledBare ]);
     "assert: duplicate output names" = onlyFailing "unique" tDup;
     "assert: two \"*\" fallbacks" = anyFailing "at most one" tTwoStar;
     "assert: enabled output without width" = onlyFailing "width, height and refresh" tNoW;
@@ -169,39 +157,9 @@ let
       if planFile tOff == null then ok else "FAIL: plan file present with cosmic off";
     "service: control, the checker flags a missing service" = detects "missing service" (svcProblems tB);
 
-    "real desktop: DP-1 3840x2160@240 scale 1.5 at 1440,560 unrotated" =
-      failIf (expect dm "DP-1" { width = 3840; height = 2160; refresh = 240; scale = 1.5; x = 1440; y = 560; transform = 0; enable = true; });
-    "real desktop: DP-2 3840x2160@144 scale 1.5 at 0,0 rotated 90" =
-      failIf (expect dm "DP-2" { width = 3840; height = 2160; refresh = 144; scale = 1.5; x = 0; y = 0; transform = 90; enable = true; });
-    "real desktop: HDMI-A-1 disabled" = failIf (expect dm "HDMI-A-1" { enable = false; });
-    "real desktop: exactly one \"*\" fallback and four entries" =
-      failIf (lib.optional (builtins.length (fallbacks dm) != 1) "fallback count ${toString (builtins.length (fallbacks dm))}"
-        ++ lib.optional (builtins.length dm != 4) "entry count ${toString (builtins.length dm)}");
-    "real desktop monitors: generated plan on a fixture host is the three expected lines" =
-      failIf (
-        let got = if planFile tReal == null then [ "no plan file" ] else linesOf (planText tReal); in
-        lib.optional
-          (got != [
-            "mode DP-1 3840 2160 --refresh 240 --scale 1.5 --transform normal --pos-x 1440 --pos-y 560"
-            "mode DP-2 3840 2160 --refresh 144 --scale 1.5 --transform rotate90 --pos-x 0 --pos-y 0"
-            "disable HDMI-A-1"
-          ]) "plan lines are [${lib.concatStringsSep " | " got}]"
-      );
-    "real desktop monitors: plan on a fixture host equals the independent prediction" =
-      failIf (planProblems tReal (predictPlan dm));
-    "real desktop monitors: cosmic-monitors service defined on a fixture host" = failIf (svcProblems tReal);
-    "real desktop monitors: no monitors assertion fails on a fixture host" = failIf (monitorFailing tReal);
-    "real laptop: eDP-1 3200x2000@120 scale 1.0 at 0,0" =
-      failIf (expect lm "eDP-1" { width = 3200; height = 2000; refresh = 120; scale = 1.0; x = 0; y = 0; transform = 0; enable = true; });
-    "real laptop: exactly one \"*\" fallback and two entries" =
-      failIf (lib.optional (builtins.length (fallbacks lm) != 1) "fallback count ${toString (builtins.length (fallbacks lm))}"
-        ++ lib.optional (builtins.length lm != 2) "entry count ${toString (builtins.length lm)}");
-    "real laptop: plan derived from its monitors is the single eDP-1 line" =
-      failIf (lib.optional (predictPlan lm != [ "mode eDP-1 3200 2000 --refresh 120 --scale 1 --transform normal --pos-x 0 --pos-y 0" ]) "prediction [${lib.concatStringsSep " | " (predictPlan lm)}]");
-    "real hosts: control, the expectation helper flags a wrong value and a missing output" =
-      detects "wrong expectation" (expect dm "DP-1" { refresh = 241; } ++ expect dm "DP-99" { enable = true; });
-    "real hosts: every declared output name is accepted by the name rule" =
-      failIf (map (m: "bad name ${m.output}") (lib.filter (m: m.output != "*" && builtins.match "[A-Za-z0-9_.:-]+" m.output == null) (dm ++ lm)));
+    "plan: a single HiDPI panel with a fallback gives exactly the eDP-1 line" =
+      let got = if planFile tPanel == null then [ "no plan file" ] else linesOf (planText tPanel); in
+      failIf (lib.optional (got != [ "mode eDP-1 3200 2000 --refresh 120 --scale 1 --transform normal --pos-x 0 --pos-y 0" ]) "plan lines are [${lib.concatStringsSep " | " got}]");
   };
 
   safe = v: let t = builtins.tryEval (builtins.deepSeq v v); in if t.success then t.value else "FAIL: eval error";

@@ -5,14 +5,102 @@ let
 
   hasNixos = flake.nixosConfigurations != { };
   fx = import ../../lib/fixture-host.nix flake;
-  nixosHosts =
-    if hasNixos then {
-      nixos-desktop = flake.nixosConfigurations.nixos-desktop;
-      nixos-laptop = flake.nixosConfigurations.nixos-laptop;
-    } else { };
-  darwinHosts = { Krits-MacBook-Pro = flake.darwinConfigurations.Krits-MacBook-Pro; };
+  fxDarwin = import ../../lib/fixture-host-darwin.nix flake;
+
+  fakeHostYaml = "${flake.outPath}/templates/tests/common/test-secret-wiring/fake-host-sops.yaml";
+
+  binaryCaches = { config, ... }: {
+    myconfig = {
+      cachix = { enable = true; push = true; authTokenPath = "/run/secrets/cachix-push-token"; };
+      attic = {
+        enable = true;
+        push = true;
+        serverUrl = "http://${config.myconfig.krit.services.nas.host}:8081";
+        cacheName = "fixture-cache";
+        publicKey = "fixture-cache:AAAA=";
+        authTokenPath = "/run/secrets/attic-push-token";
+      };
+    };
+  };
+
+  nixosModules = [
+    (flake.outPath + "/templates/krit/sops/service-wiring.nix")
+    binaryCaches
+    {
+      sops.defaultSopsFile = fakeHostYaml;
+      myconfig = {
+        krit.commonSopsSecrets.enable = true;
+        krit.programs.claude-code-personal.enable = true;
+        programs.claude-code.enable = true;
+        services.tailscale.enable = true;
+        krit.services.nas = {
+          smb.enable = true;
+          opencloud-mount.enable = true;
+          desktop-borg-backup.enable = true;
+        };
+        krit.specializations.school.enable = true;
+        specializations.guest.enable = true;
+        specializations.secure-travel.enable = true;
+      };
+    }
+  ];
+  nixosHosts = lib.optionalAttrs hasNixos { nixos = fx.mkNixos nixosModules; };
+
+  darwinHosts.darwin = fxDarwin.mkDarwin {
+    paths = map (p: fxDarwin.src + p) [
+      "/modules/common/toplevel/attic.nix"
+      "/modules/common/toplevel/cachix.nix"
+      "/modules/common/services/tailscale.nix"
+      "/modules/common/programs/claude-code.nix"
+      "/modules/common/programs/thunderbird.nix"
+      "/users/krit/common/programs/claude-code/claude-code-personal.nix"
+      "/users/krit/common/toplevel/sops-secrets.nix"
+      "/users/krit/common/toplevel/nas-identity.nix"
+      "/users/krit/darwin/services/nas/opencloud.nix"
+      "/users/krit/darwin/services/nas/smb.nix"
+      "/users/krit/darwin/services/nas/ssh.nix"
+      "/users/krit/darwin/services/nas/borg-backup/borg-backup-Krits-MacBook-Pro.nix"
+    ];
+    modules = [
+      binaryCaches
+      ({ config, ... }: {
+        homebrew.casks = [ "tailscale-app" ];
+        sops.defaultSopsFile = fakeHostYaml;
+        nix.extraOptions = "!include ${config.sops.secrets.github_fg_pat_token_nix.path}";
+        myconfig = {
+          krit.commonSopsSecrets.enable = true;
+          krit.programs.claude-code-personal.enable = true;
+          programs.claude-code.enable = true;
+          krit.services.nas = {
+            opencloud.enable = true;
+            smb.enable = true;
+            Krits-MacBook-Pro-borg-backup.enable = true;
+          };
+        };
+      })
+    ];
+  };
+
   allHosts = nixosHosts // darwinHosts;
-  nas = flake.homeConfigurations."krit@Nicol-NAS";
+  realHosts =
+    lib.optionalAttrs hasNixos { inherit (flake.nixosConfigurations) nixos-desktop nixos-laptop; }
+    // { inherit (flake.darwinConfigurations) Krits-MacBook-Pro; };
+
+  homeFixture = flake.homeConfigurations."krit@template-host-minimal".extendModules {
+    modules = [{
+      myconfig = {
+        krit.commonSopsSecrets.enable = true;
+        krit.programs.claude-code-personal = {
+          enable = true;
+          mcpSecrets = [
+            { sopsSecret = "claude_mcp_context7_api_key"; }
+            { sopsSecret = "claude_mcp_github_token"; }
+          ];
+        };
+        programs.claude-code.enable = true;
+      };
+    }];
+  };
 
   commonYaml = "${flake.outPath}/users/krit/common/sops/krit-common-secrets-sops.yaml";
   runSecrets = name: "/run/secrets/${name}";
@@ -64,7 +152,8 @@ let
     };
   };
   tbForced = host: withModules host [ ({ lib, ... }: { myconfig.programs.thunderbird = { enable = lib.mkForce true; sopsFile = lib.mkForce tbSopsFile; accounts = lib.mkForce tbAccounts; }; }) ];
-  tbOnHosts = (if hasNixos then { template-host-minimal = fx.mkNixos [ tbModule ]; } else { }) // lib.mapAttrs (_: tbForced) darwinHosts;
+  tbNixos = lib.optionalAttrs hasNixos { template-host-minimal = fx.mkNixos [ tbModule ]; };
+  tbOnHosts = tbNixos // lib.mapAttrs (_: tbForced) darwinHosts;
   tbExpectedPath = host: user:
     if host.pkgs.stdenv.hostPlatform.isDarwin
     then "/Users/${user}/Library/Thunderbird/Profiles/default/user.js"
@@ -118,6 +207,16 @@ let
   };
   cfgOfSpec = sp: sp.config or sp;
   specCfgs = h: lib.mapAttrs (_: sp: cfgOfSpec sp.configuration) (h.config.specialisation or { });
+  readHost = file: n: builtins.readFile "${flake.outPath}/hosts/${n}/${file}";
+  hostDefaultSources = lib.genAttrs [ "nixos-desktop" "nixos-laptop" "Krits-MacBook-Pro" ] (readHost "default.nix");
+  hostSystemSources = lib.genAttrs [ "nixos-desktop" "nixos-laptop" "Krits-MacBook-Pro" ] (readHost "system.nix");
+  hostLint = sources:
+    lib.concatLists (lib.mapAttrsToList
+      (n: t:
+        lib.optional (!lib.hasInfix "!include \${config.sops.secrets.github_fg_pat_token_nix.path}" t) "${n}: system.nix does not !include the PAT secret"
+        ++ lib.optional (lib.hasPrefix "nixos-" n && !lib.hasInfix "templates/krit/sops/service-wiring.nix" t) "${n}: system.nix does not import the sops service wiring")
+      sources);
+
   secretProblems = label: cfg:
     lib.concatLists (lib.mapAttrsToList
       (n: s:
@@ -165,8 +264,9 @@ in
     map (m: "${m.sopsSecret} missing from common yaml") (lib.filter (m: !(lib.elem m.sopsSecret keys)) (mcpOf h)));
 
   check-mcp-nas-home-wrapper =
+    if !hasNixos then "ok" else
     let
-      cfg = nas.config;
+      cfg = homeFixture.config;
       s = cfg.sops.secrets;
       mcp = cfg.myconfig.krit.programs.claude-code-personal.mcpSecrets;
       env = cfg.myconfig.krit.programs.claude-code-personal.mcpEnv;
@@ -179,7 +279,7 @@ in
     in
     failures (
       lib.optional (wrapper == [ ]) "no `claude` wrapper in home.packages for the home-only build"
-      ++ lib.optional (env == { }) "NAS mcpEnv empty: no-secret check would be vacuous"
+      ++ lib.optional (env == { }) "fixture mcpEnv empty: no-secret check would be vacuous"
       ++ map (m: "${m.sopsSecret} not in home sops.secrets") (lib.filter (m: !(s ? ${m.sopsSecret})) mcp)
       ++ lib.optionals (wrapper != [ ]) (
         lib.optional (lib.sort lib.lessThan exported != lib.sort lib.lessThan (lib.attrNames env))
@@ -219,10 +319,31 @@ in
       ++ lib.optional (!(lib.any (m: lib.hasInfix "no-such-token" m) (failedAssertions bad))) "attic assertion did not fire for an undeclared token secret"
     );
 
-  check-github-pat-include = perHost allHosts (h:
-    let p = (secretsOf h).github_fg_pat_token_nix.path; in
-    lib.optional (!lib.hasInfix "!include ${p}" h.config.nix.extraOptions) "nix.extraOptions does not !include ${p}"
-    ++ lib.optional (!(lib.elem "github_fg_pat_token_nix" (yamlKeys commonYaml))) "PAT key missing from common yaml");
+  check-github-pat-include = failures (
+    hostLint hostSystemSources
+    ++ lib.optional (!(lib.elem "github_fg_pat_token_nix" (yamlKeys commonYaml))) "PAT key missing from common yaml"
+  );
+
+  check-control-host-source-lint-bites =
+    let problems = hostLint { nixos-desktop = "nix.extraOptions = \"\";"; }; in
+    failures (lib.optional (lib.length problems != 2) "control: a host source without the PAT include and service wiring yields ${builtins.toJSON problems}");
+
+  check-host-sources-token-paths = failures (
+    let
+      perFile = lib.mapAttrs
+        (_: t: lib.concatMap
+          (l: let m = builtins.match "[[:space:]]*authTokenPath = \"([^\"]*)\";.*" l; in if m == null then [ ] else m)
+          (lib.splitString "\n" t))
+        hostDefaultSources;
+      paths = lib.concatLists (lib.attrValues perFile);
+      keys = yamlKeys commonYaml;
+    in
+    lib.optional (paths == [ ]) "no host source sets authTokenPath: the lint is vacuous"
+    ++ lib.concatLists (lib.mapAttrsToList
+      (n: ps: map (p: "${n}: ${p} is not /run/secrets/<key of the common yaml>")
+        (lib.filter (p: p != runSecrets (baseNameOf p) || !(lib.elem (baseNameOf p) keys)) ps))
+      perFile)
+  );
 
   check-github-pat-mode-consistent =
     let
@@ -236,6 +357,8 @@ in
     if perms == expected then "ok" else "FAIL: PAT owner/mode is not <user>/0400 on every host: ${builtins.toJSON perms}";
 
   check-sopsfiles-and-keys = perHost allHosts hostSecretProblems;
+
+  check-real-hosts-sopsfiles-and-keys = perHost realHosts hostSecretProblems;
 
   check-sopsfiles-spec-walk-bites = perHost nixosHosts (h:
     let
@@ -405,8 +528,9 @@ in
       ++ lib.optional (!(secretsOf off ? tailscale_key)) "personalSecrets=false dropped the non-personal tailscale_key"
     );
   check-mcp-nas-launchers =
+    if !hasNixos then "ok" else
     let
-      cfg = nas.config;
+      cfg = homeFixture.config;
       nc = builtins.unsafeDiscardStringContext;
       launcher = pkgs: n: lib.filter (p: (p.name or "") == n) pkgs;
       pkgsOf = c: c.home.packages;
@@ -416,7 +540,7 @@ in
       gh = textOf "claude-mcp-github";
       execLines = t: lib.filter (l: lib.hasInfix "exec " l) (lib.splitString "\n" t);
       one = n: sec: t:
-        if t == "" then [ "${n} missing from NAS home.packages" ]
+        if t == "" then [ "${n} missing from the standalone home.packages" ]
         else
           lib.optional (!lib.hasInfix (pathOf sec) t) "${n} does not read the HM sops path ${pathOf sec}"
           ++ lib.optional (!lib.hasInfix "/.config/sops-nix/" (pathOf sec)) "${sec} HM path is not under .config/sops-nix"
@@ -425,7 +549,7 @@ in
           ++ lib.optional (execLines t == [ ]) "${n} has no exec line (argv check would be vacuous)"
           ++ lib.concatMap (l: lib.optional (lib.hasInfix "$(cat" l || lib.hasInfix (pathOf sec) l) "${n} exec line carries the secret: ${l}") (execLines t);
       hasMcp = c: lib.filter (p: lib.hasPrefix "claude-mcp-" (p.name or "")) (pkgsOf c);
-      withoutCtx = nas.extendModules {
+      withoutCtx = homeFixture.extendModules {
         modules = [
           ({ lib, ... }: {
             myconfig.krit.programs.claude-code-personal.mcpSecrets = lib.mkForce
@@ -440,7 +564,7 @@ in
       ++ lib.optional (gh != "" && !lib.hasInfix "--header 'Authorization:\${AUTH_HEADER}'" gh) "github header is not the literal Authorization:\${AUTH_HEADER}"
       ++ lib.optional (map (p: p.name) (hasMcp withoutCtx.config) != [ "claude-mcp-github" ]) "control: dropping the context7 secret must drop exactly its launcher"
       ++ lib.optionals hasNixos (lib.optional
-        (hasMcp nixosHosts.nixos-desktop.config.home-manager.users.${userOf nixosHosts.nixos-desktop} != [ ])
+        (hasMcp nixosHosts.nixos.config.home-manager.users.${userOf nixosHosts.nixos} != [ ])
         "integrated NixOS home gained claude-mcp-* launchers (home-only gate broken)")
     );
 

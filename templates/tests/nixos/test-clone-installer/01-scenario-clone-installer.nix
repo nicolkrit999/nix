@@ -138,10 +138,22 @@ let
 
   controlsLaptop = {
     "control-original-as-clone-laptop" =
-      let ps = problems nixos.${laptop.original} nixos.${laptop.original} laptop.clone;
+      let
+        ps = problems nixos.${laptop.original} nixos.${laptop.original} laptop.clone;
+        luks = nixos.${laptop.original}.config.boot.initrd.luks.devices != { };
       in
-      if builtins.elem "hostname" ps && builtins.elem "luks-device" ps && builtins.elem "no-uuid" ps then "ok"
+      if builtins.elem "hostname" ps && builtins.elem "no-uuid" ps && (!luks || builtins.elem "luks-device" ps) then "ok"
       else "FAIL: the unmodified original passes as a clone: ${builtins.toJSON ps}";
+    "control-fixture-luks-partlabel" =
+      let
+        o = nixos.${laptop.original}.config;
+        luksHost = device: {
+          config = o // { boot = o.boot // { initrd = o.boot.initrd // { luks.devices.${layout.luksMapperName}.device = device; }; }; };
+        };
+        tagged = device: builtins.elem "luks-device" (problems (luksHost device) (luksHost device) laptop.clone);
+      in
+      if tagged "/dev/disk/by-uuid/0000" && !(tagged "/dev/disk/by-partlabel/${layout.luksPartLabel}") then "ok"
+      else "FAIL: a LUKS device outside the partlabel is not told apart from the generic one";
     "control-mutant-luks-device" =
       expectDetected "LUKS device by-uuid" "luks-device"
         (lProblems { boot.initrd.luks.devices.${layout.luksMapperName}.device = force "/dev/disk/by-uuid/0000"; });
@@ -216,10 +228,16 @@ let
     })
     promoted;
 
+  editorOk = c: !(c.boot.lanzaboote.enable or false) || !c.boot.loader.systemd-boot.editor;
+  editorControl = {
+    "control-fixture-editor-predicate" =
+      let fixture = lanza: editor: { boot = { lanzaboote.enable = lanza; loader.systemd-boot.editor = editor; }; };
+      in
+      if !(editorOk (fixture true true)) && editorOk (fixture true false) && editorOk (fixture false true) then "ok"
+      else "FAIL: editorOk does not reject exactly a lanzaboote config with the editor on";
+  };
   editorOff = host:
-    let c = nixos.${host}.config;
-    in
-    if !(c.boot.lanzaboote.enable or false) || !c.boot.loader.systemd-boot.editor then "ok"
+    if editorOk nixos.${host}.config then "ok"
     else "FAIL: ${host} is a lanzaboote host but boot.loader.systemd-boot.editor is on (kernel command line editable at boot)";
   editorChecks = lib.concatMapAttrs
     (pname: p: {
@@ -253,7 +271,7 @@ let
       })
     promoted;
 in
-existence // realChecks // promotedChecks // editorChecks
+existence // realChecks // promotedChecks // editorChecks // editorControl
 // lib.optionalAttrs (pairs ? desktop) controlsDesktop
 // lib.optionalAttrs (pairs ? laptop) controlsLaptop
   // outputs

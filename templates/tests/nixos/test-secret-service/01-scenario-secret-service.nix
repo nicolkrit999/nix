@@ -4,7 +4,16 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  sys = flake.nixosConfigurations.${host};
+  fx = import ../../lib/fixture-host.nix flake;
+  isFixture = host == "wm-fixture";
+  fixtureWms = [ "hyprland" "mango" "driftwm" "niri" "kde" "gnome" "cosmic" ];
+  sys =
+    if !isFixture then flake.nixosConfigurations.${host}
+    else
+      fx.mkNixos [{
+        myconfig.programs = lib.genAttrs fixtureWms (_: { enable = true; });
+        myconfig.specializations.ryoku.enable = true;
+      }];
   baseCfg = sys.config;
   cfgs = { base = baseCfg; } // lib.mapAttrs (_: s: s.configuration) baseCfg.specialisation;
 
@@ -222,12 +231,18 @@ let
     else if ryoku.xdg.portal.config != baseCfg.xdg.portal.config then "FAIL: the ryoku spec portal table differs from the base table (Ryoku's fragments leak in)"
     else "ok";
 
+  fixtureOff = lib.filter (n: !(baseCfg.myconfig.programs.${n}.enable or false)) fixtureWms;
+  fixtureLines = lib.optional isFixture
+    "fixture enables every compositor and has the ryoku spec\t${
+      if fixtureOff == [ ] && ryoku != null then "ok"
+      else "FAIL: not enabled: ${toString fixtureOff}; ryoku spec present: ${lib.boolToString (ryoku != null)}"}";
+
   pinned = lib.genAttrs [ "chromium" "google-chrome" "vscode" "signal-desktop" "vesktop" "teams-for-linux" "proton-pass" "drawio" "xmind" "whatsapp-electron" "github-desktop" "insomnia" ] (n: carries sys.pkgs.${n});
   pinVerdict =
     let bad = lib.filter (n: !pinned.${n}) (lib.attrNames pinned);
     in if bad == [ ] then "ok" else "FAIL: no --password-store flag: ${toString bad}";
 in
 {
-  report = lib.concatStringsSep "\n" (map (n: "${n}\t${verdict n}") names ++ [ "overlay pins every Chromium/Electron package\t${pinVerdict}" "ryoku spec: Secret portal is one gnome-keyring per Ryoku desktop, HM equals system equals base table\t${ryokuVerdict}" ]) + "\n";
+  report = lib.concatStringsSep "\n" (map (n: "${n}\t${verdict n}") names ++ [ "overlay pins every Chromium/Electron package\t${pinVerdict}" "ryoku spec: Secret portal is one gnome-keyring per Ryoku desktop, HM equals system equals base table\t${ryokuVerdict}" ] ++ fixtureLines) + "\n";
   configs = lib.concatStringsSep " " (lib.attrNames cfgs);
 }

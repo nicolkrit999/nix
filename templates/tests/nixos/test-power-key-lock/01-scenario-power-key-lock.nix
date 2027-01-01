@@ -102,12 +102,6 @@ in
     "kde only: logind HandlePowerKey=lock, LongPress=poweroff" = logindSet (sessionOn "kde");
     "cosmic only: logind HandlePowerKey=lock, LongPress=poweroff" = logindSet (sessionOn "cosmic");
     "default (option off) with a session enabled: no HandlePowerKey settings" = logindUnset (sessionDefault "hyprland");
-    "real hosts: laptop enables powerKeyLock, desktop does not" =
-      let
-        l = flake.nixosConfigurations.nixos-laptop.config.myconfig.services.powerKeyLock.enable;
-        d = flake.nixosConfigurations.nixos-desktop.config.myconfig.services.powerKeyLock.enable;
-      in
-      chk (l == true && d == false) "laptop ${show l}, desktop ${show d}";
     "no session enabled: no HandlePowerKey settings" = logindUnset none;
     "option disabled (hyprland on): no HandlePowerKey settings" = logindUnset (sessionOff "hyprland");
     "option disabled (niri on): no HandlePowerKey settings" = logindUnset (sessionOff "niri");

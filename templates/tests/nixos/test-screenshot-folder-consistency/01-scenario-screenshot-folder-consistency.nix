@@ -4,16 +4,19 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  laptop = flake.nixosConfigurations.nixos-laptop;
-  synthetic = programs: laptop.extendModules {
-    modules = [{ myconfig.programs = lib.mapAttrs (_: lib.mkForce) ({ kde.enable = false; niri.enable = false; } // programs); }];
+  fx = import ../../lib/fixture-host.nix flake;
+  fixtureEnabled = {
+    fixture-all = [ "hyprland" "mango" "driftwm" "niri" "gnome" "kde" "cosmic" ];
+    fixture-caelestia = [ "hyprland" "driftwm" "caelestia" ];
+    fixture-noctalia = [ "hyprland" "driftwm" "noctalia" ];
   };
+  fixture = names: fx.mkNixos [{
+    myconfig.programs = lib.genAttrs names (n: { enable = lib.mkForce true; } // lib.optionalAttrs (n == "caelestia") { enableOnHyprland = lib.mkForce true; });
+  }];
   variants = {
     nixos-desktop = flake.nixosConfigurations.nixos-desktop;
-    nixos-laptop = laptop;
-    synthetic-caelestia = synthetic { caelestia.enable = true; };
-    synthetic-noctalia = synthetic { noctalia.enable = true; };
-  };
+    nixos-laptop = flake.nixosConfigurations.nixos-laptop;
+  } // lib.mapAttrs (_: fixture) fixtureEnabled;
   sys = variants.${variant};
 
   c = sys.config;
@@ -105,8 +108,19 @@ let
   }.${n};
   distinct = lib.unique (map (s: normalise s.raw) sources);
 
+  fixtureChecks = lib.optionalAttrs (fixtureEnabled ? ${variant}) {
+    "fixture enables its DEs/shells and every driftwm source is extracted" =
+      let
+        off = lib.filter (n: !(en n)) fixtureEnabled.${variant};
+        missing = lib.optionals (lib.elem "driftwm" fixtureEnabled.${variant})
+          (lib.subtractLists (map (s: s.name) sources) [ "driftwm env XDG_SCREENSHOTS_DIR" "driftwm-screenshot script" ]);
+      in
+      chk (off == [ ] && missing == [ ]) "not enabled: ${toString off}; sources missing: ${lib.concatStringsSep ", " missing}";
+  };
+
   checks =
-    {
+    fixtureChecks
+    // {
       "every enabled screenshot-capable DE/WM has an extracted destination" =
         let missing = lib.filter (n: en n && !(hasSource n)) wmWithSources;
         in chk (missing == [ ]) "no destination extracted for: ${toString missing}";

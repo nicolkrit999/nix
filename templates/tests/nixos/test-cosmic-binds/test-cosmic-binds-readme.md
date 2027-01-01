@@ -110,16 +110,15 @@ Twins: defaults (editor in `terminalApps`, fileManager not), alternate constants
 
 ## Monitor layout (`02-scenario-cosmic-monitors.nix`)
 
-`check-nixos-cosmic-binds.sh` runs `01-scenario-cosmic-binds.nix`, `02-scenario-cosmic-monitors.nix`, `03-scenario-cosmic-input.nix`, `04-scenario-cosmic-idle.nix`, `05-scenario-cosmic-theme.nix` and `06-scenario-cosmic-panels.nix` in turn (same `results` shape) and needs at least 80 checks in total. The second scenario covers the `programs.cosmic.monitors` option and `cosmic-monitors.nix`, which turns it into a plan file (`~/.config/cosmic-monitors/plan`, one `cosmic-randr` argument line per output) and a user oneshot service that applies it inside a COSMIC session; it also reads the two real hosts' declared monitor values (the option values stay readable while cosmic is off there).
+`check-nixos-cosmic-binds.sh` runs `01-scenario-cosmic-binds.nix`, `02-scenario-cosmic-monitors.nix`, `03-scenario-cosmic-input.nix`, `04-scenario-cosmic-idle.nix`, `05-scenario-cosmic-theme.nix` and `06-scenario-cosmic-panels.nix` in turn (same `results` shape) and needs at least 200 checks in total. The second scenario covers the `programs.cosmic.monitors` option and `cosmic-monitors.nix`, which turns it into a plan file (`~/.config/cosmic-monitors/plan`, one `cosmic-randr` argument line per output) and a user oneshot service that applies it inside a COSMIC session.
 
 The scenario exposes `results` (`label -> "ok" | "FAIL: ..."`, each check wrapped in `tryEval`).
 
 - The predicted plan is an independent reimplementation inside the test: rotation 0/90/180/270 maps to `normal`/`rotate90`/`rotate180`/`rotate270`, a disabled output to `disable <name>`, the `"*"` fallback to nothing, numbers rendered through JSON (`1.5`, `240`, `143.999`, floats with an integral value without a fraction). It is compared with the generated plan text as an exact line set (missing, unexpected, count, sorted equality, trailing newline).
 - Assertions are read from `config.assertions` of twins; each bad twin must fail exactly the matching `programs.cosmic.monitors:` message, valid twins none.
 - The service is read from the home-manager config (`systemd.user.services.cosmic-monitors`); the plan from `xdg.configFile."cosmic-monitors/plan"`.
-- The real hosts are read from `nixosConfigurations.nixos-desktop` / `nixos-laptop` only for their declared option values (`myconfig.programs.cosmic.monitors`, input options, `pinnedApps`, hypridle timeout, theme constants), which stay readable while cosmic is disabled there. The generated plan, service, idle, input, theme and panel outputs are produced by a fixture twin that replays those values with cosmic on, so the checks do not depend on which modules the real hosts enable.
 
-Twins: mixed list (two enabled, one rotated, one disabled, fallback), fallback only, awkward numbers (143.999 refresh, 59.94, scale 1.25 and 2.0, negative positions, rotations 180 and 270), only disabled outputs, cosmic off with monitors declared, and the bad twins (duplicate name, two fallbacks, zero width, missing height, zero refresh, scale 0, shell metacharacters, space in a name, a lone disabled output without a mode).
+Twins: mixed list (two enabled, one rotated, one disabled, fallback), fallback only, awkward numbers (143.999 refresh, 59.94, scale 1.25 and 2.0, negative positions, rotations 180 and 270), only disabled outputs, cosmic off with monitors declared, and the bad twins (duplicate name, two fallbacks, zero width, missing height, zero refresh, scale 0, shell metacharacters, space in a name, a lone disabled output without a mode), and a single HiDPI panel with a fallback. The disabled-only twin also carries a name using every character class the name rule allows. No real host is read.
 
 ### Monitors: Plan text
 | Check | Expected |
@@ -129,7 +128,7 @@ Twins: mixed list (two enabled, one rotated, one disabled, fallback), fallback o
 | fallback | no plan line mentions `*` |
 | awkward numbers | non-integer refresh, negative positions, rotations 180/270, float scale match |
 | 143.999 | exact line present, not rounded |
-| only disabled outputs | only `disable` lines |
+| only disabled outputs | only `disable` lines, including a name with every allowed character class |
 | only fallback | no plan file, no service |
 | control: wrong refresh / wrong rotation / missing disable line / extra line / plan expected but absent | each flagged |
 
@@ -153,17 +152,10 @@ Twins: mixed list (two enabled, one rotated, one disabled, fallback), fallback o
 | cosmic off, monitors declared | no service, no plan file |
 | control: fallback-only twin | the service checker reports it |
 
-### Monitors: Real hosts
+### Monitors: Single panel
 | Check | Expected |
 |-------|----------|
-| desktop DP-1 / DP-2 / HDMI-A-1 | 3840x2160@240 scale 1.5 at 1440,560 unrotated / 3840x2160@144 scale 1.5 at 0,0 rotated 90 / disabled |
-| desktop fallback | one `"*"` entry, four entries |
-| desktop plan | the three expected lines; equals the prediction from its own monitors |
-| desktop service, assertions | service defined, no monitors assertion fails |
-| laptop eDP-1 | 3200x2000@120 scale 1.0 at 0,0 |
-| laptop fallback, plan | one `"*"` entry, two entries; predicted plan is the single eDP-1 line |
-| output names | every declared name matches the name rule |
-| control: expectation helper | flags a wrong value and a missing output |
+| HiDPI panel with a fallback | the generated plan is the single eDP-1 line |
 
 ## Input settings (`03-scenario-cosmic-input.nix`)
 
@@ -173,7 +165,7 @@ Covers `cosmic-input.nix` and the flat nullable `programs.cosmic` options `keybo
 |-------|----------|
 | xkb | `layout`, `variant` and `options` equal `constants.keyboardLayout` / `keyboardVariant` / `keyboardOptions` (empty gives None); rules `""`, model `pc104`, repeat 600/25 unless declared |
 | explicit false | `touchpadNaturalScroll`/`touchpadDisableWhileTyping` false are emitted as Some(false), not None |
-| real hosts | desktop evaluates xkb from constants, numlock BootOn, touchpad tap on / natural scroll off / disable-while-typing on, mouse natural scroll off; laptop declares the same options (cosmic off there) |
+| combined twin | every input option and multi-layout keyboard constants together: xkb from the constants, numlock BootOn, touchpad tap on / natural scroll off / disable-while-typing on, mouse natural scroll off |
 | repeat twin | declared delay and rate are used |
 | numlock | `keyboard_config.numlock_state` is the `BootOn` enum |
 | nothing set | no `input_touchpad`; `input_default` carries only the default `Flat` profile (speed 0, natural scroll None) |
@@ -185,23 +177,21 @@ Covers `cosmic-input.nix` and the flat nullable `programs.cosmic` options `keybo
 
 ## Idle timers (`04-scenario-cosmic-idle.nix`)
 
-Covers `cosmic-idle.nix`: COSMIC's idle manager follows the hypridle screen-off timeout so the screen behaves the same on every desktop, and never suspends on its own (suspend is the user's explicit action). Values are read from the home-manager config of minimal-fixture twins (default, `screenOffTimeout` 123, cosmic off with a timeout set) and from a fixture twin replaying the real desktop's timeout; both real hosts' timeouts are checked for being usable.
+Covers `cosmic-idle.nix`: COSMIC's idle manager follows the hypridle screen-off timeout so the screen behaves the same on every desktop, and never suspends on its own (suspend is the user's explicit action). Values are read from the home-manager config of minimal-fixture twins (default, `screenOffTimeout` 123, cosmic off with a timeout set).
 
 | Check | Expected |
 |-------|----------|
 | default twin | `screen_off_time` = `screenOffTimeout * 1000` as an optional, `suspend_on_ac_time` and `suspend_on_battery_time` = optional null, exactly those three keys |
 | custom timeout | 123 s gives `Some(123000)`, suspend timers stay None; the default and custom values differ (conversion is derived, not hardcoded) |
-| u32 | the default screen-off value in ms fits COSMIC's u32 |
+| u32 | the default `screenOffTimeout` is positive and its ms value fits COSMIC's u32 |
 | configFile | `com.system76.CosmicIdle` holds the idle settings as `entries`, version 1 |
 | coffee consistency | `COSMIC_IDLE_KEYS` in `coffee-lib.sh` are exactly the emitted keys and its directory is `com.system76.CosmicIdle/v1` |
 | cosmic off | no idle settings and no `CosmicIdle` configFile even with a timeout set |
-| real desktop | its own `screenOffTimeout` in ms, suspend timers None |
-| real hosts | desktop and laptop `screenOffTimeout` are positive ints whose ms value fits u32 |
 | control: seconds instead of ms / a set suspend timer / an extra key | each flagged by the idle checker |
 
 ## Theme (`05-scenario-cosmic-theme.nix`)
 
-Covers `cosmic-theme.nix`: the COSMIC theme is derived from the host's base16 scheme (stylix colours), so it works for any scheme. Minimal-fixture twins replace `stylix.base16Scheme` (Dark Violet, Windows NT Light, Catppuccin Mocha) and the theme constants; a fixture twin replays the real desktop's theme constants once (base16 catppuccin-mocha, catppuccin off). Colours only: toolkit (fonts, icons, density), corner radii, spacing, gaps and container backgrounds are never written.
+Covers `cosmic-theme.nix`: the COSMIC theme is derived from the host's base16 scheme (stylix colours), so it works for any scheme. Minimal-fixture twins replace `stylix.base16Scheme` (Dark Violet, Windows NT Light, Catppuccin Mocha) and the theme constants; one twin has catppuccin off on a catppuccin-mocha scheme. Colours only: toolkit (fonts, icons, density), corner radii, spacing, gaps and container backgrounds are never written.
 
 | Check | Expected |
 |-------|----------|
@@ -210,12 +200,12 @@ Covers `cosmic-theme.nix`: the COSMIC theme is derived from the host's base16 sc
 | palette shape | variant `Dark` or `Light` wrapping one palette; exactly the 32 legal slot names plus `name`; every channel in 0..1, alpha 1.0 |
 | grey ramp | `gray_1`/`neutral_1` = base00, `gray_2`/`neutral_2` = base01, `neutral_3` = base02, `neutral_10` = base07, interpolated steps lie between their neighbours (same direction for light schemes) |
 | hue slots | red/orange/yellow/green/blue/purple/warm grey = base08/09/0A/0B/0D/0E/0F, `ext_blue` = base0C, indigo and pink lie between their neighbours; destructive/success/warning = base08/0B/0A |
-| float precision | every colour channel and alpha (palette, accent, destructive, success, warning; dark, light, accent override, catppuccin, real desktop) satisfies `x == fromJSON (toString x)`, the `lib.strings.floatToString` predicate, so cosmic-manager emits no "Imprecise conversion" warning; an unrounded `236/255.0` is flagged |
+| float precision | every colour channel and alpha (palette, accent, destructive, success, warning; dark, light, accent override, catppuccin, catppuccin off) satisfies `x == fromJSON (toString x)`, the `lib.strings.floatToString` predicate, so cosmic-manager emits no "Imprecise conversion" warning; an unrounded `236/255.0` is flagged |
 | second scheme | the light NT scheme gives its own ramp ends, hues and accent; the two palettes differ |
 | accent | default base0D (catppuccin off); `themeAccent = base0E` overrides it, also over catppuccin on; catppuccin on uses the palette colour (latte blue `1e66f5`) |
 | opt-out | `followTheme = false` and cosmic off write no theme, no Mode file, no Builder file; `followTheme` defaults to true |
 | scope | no `toolkit`, no `CosmicTk` file, no radii/spacing/gaps/`active_hint`/background overrides |
-| real desktop | dark mode, accent = the scheme's base0D (catppuccin is off on the desktop, so no catppuccinAccent), `gray_1` = base00 |
+| catppuccin off | a dark fixture with catppuccin off but flavor and accent constants set: dark mode, accent = the scheme's base0D, `gray_1` = base00 |
 | controls | illegal slot, missing slot, out-of-range channel, translucent slot, imprecise float and indistinguishable accents are each flagged |
 
 ## Panels and dock (`06-scenario-cosmic-panels.nix`)
@@ -231,6 +221,6 @@ Covers `cosmic-panels.nix`: `wayland.desktopManager.cosmic.panels` reproduces CO
 | autohide | defaults Panel `Never` / Dock `OnOverlap` in the component files; changed options propagate to their own component only; merge with the panel entries keeps version 1, `name` and `autohide_behavior`; only the three legal variants are accepted; cosmic off writes no panel files; the `panels` option itself leaves `autohide` unset |
 | restart | the `restartCosmicPanel` activation exists with panels declared |
 | pinned apps | favorites = `pinnedApps` with `.desktop` stripped, order kept, duplicates dropped; they reach the `CosmicAppList` file; an empty list writes neither favorites nor the file |
-| real hosts | desktop favorites derive from its `pinnedApps` (equal to the gnome and kde lists); the laptop declares the same list |
+| non-empty list | `Panel` and `Dock` are still emitted |
 | cosmic off | no panels, no panel files, no app-list file, no restart activation |
 | controls | module-default output, wrong anchor, dropped applet and missing panel are each flagged |

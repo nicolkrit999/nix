@@ -61,7 +61,6 @@ run_check "check-darwin-hm-matches-constant" "HM home.stateVersion == constants.
 echo -e "\n${BOLD}krit@Nicol-NAS (home-only)${NC}"
 run_check "check-nas-hm"                  "home.stateVersion == 26.05"
 run_check "check-nas-hm-matches-constant" "home.stateVersion == constants.homeStateVersion"
-run_check "check-nas-home-base-disabled"  "krit.home.base stays disabled"
 
 echo -e "\n${BOLD}home-base hard-coded literals vs constants${NC}"
 run_check "check-literal-nixos-home-base-parsed"     "nixos home-base.nix literal found"

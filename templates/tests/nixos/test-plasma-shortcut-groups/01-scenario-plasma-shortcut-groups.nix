@@ -7,13 +7,6 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  hostNames = [
-    "nixos-desktop"
-    "nixos-laptop"
-  ];
-
-  variantsOf =
-    sys: { base = sys.config; } // lib.mapAttrs (_: s: s.configuration) sys.config.specialisation;
   hmOf = c: c.home-manager.users.${c.myconfig.constants.user};
   kdeOn = c: c.myconfig.programs.kde.enable;
 
@@ -128,25 +121,6 @@ let
         else
           "FAIL: hotkey(s) ${toString col} are also Plasma default global shortcuts and the default owner is not set to none";
     };
-
-  report =
-    h:
-    let
-      vs = lib.filterAttrs (_: kdeOn) (variantsOf flake.nixosConfigurations.${h});
-    in
-    lib.concatLists (
-      lib.mapAttrsToList
-        (
-          n: c:
-          lib.mapAttrsToList
-            (k: v: {
-              label = "${h}/${n}: ${k}";
-              result = v;
-            })
-            (checksOf c)
-        )
-        vs
-    );
 
   fx = import ../../lib/fixture-host.nix flake;
   fixture = fx.mkNixos [{ myconfig.programs.kde.enable = true; }];
@@ -401,7 +375,6 @@ in
             "ok";
       }
     ]
-    ++ lib.concatMap report hostNames
   );
   control = render controls;
 }

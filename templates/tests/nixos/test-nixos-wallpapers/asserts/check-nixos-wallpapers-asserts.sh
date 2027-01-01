@@ -54,13 +54,13 @@ for k in still video gif mixed empty inputsStill inputsVideo inputsMixed; do
   expect_ok "matrix.$k" "matrix: $k"
 done
 
-for host in nixos-desktop nixos-laptop; do
-  echo "=== real host $host ==="
-  for k in nonEmpty hashes uniqueTargets specCount needsAwww needsMpv mangoNeedsRandr hyprNeedsSocat niriNoWmTools mpvExtraOnce niriArgvShape; do
-    expect_ok "real.$host.$k" "$host: $k"
+for host in desktop laptop; do
+  echo "=== $host-like wallpaper list ==="
+  for k in specCount needsAwww needsMpv mangoNeedsRandr hyprNeedsSocat niriNoWmTools mpvExtraOnce niriArgvShape; do
+    expect_ok "layout.$host.$k" "$host: $k"
   done
-  expect_bash_n "real.$host.launcherText" "$host: hyprland launcher passes bash -n"
-  expect_bash_n "real.$host.mangoLauncherText" "$host: mango launcher passes bash -n"
+  expect_bash_n "layout.$host.launcherText" "$host: hyprland launcher passes bash -n"
+  expect_bash_n "layout.$host.mangoLauncherText" "$host: mango launcher passes bash -n"
 done
 
 echo "=== wallpapers = [ ] ==="
@@ -84,7 +84,7 @@ expect_ok videoOnlyPrimaryIsPrimary   "fixture: the primary entry has an empty w
 expect_ok videoOnlyGnome              "gnome-main resolves to the fallback wallpaper"
 expect_ok videoOnlyKdeEveryEntry      "kde-main: video-only and gif-only entries use the fallback, the explicit entry keeps its own"
 expect_ok videoOnlyKscreenlocker      "kde-kscreenlocker resolves to the fallback wallpaper"
-expect_ok videoOnlyStylix             "stylix-nixos (nixos-laptop twin) image is the fallback wallpaper"
+expect_ok videoOnlyStylix             "stylix-nixos (full-host twin) image is the fallback wallpaper"
 expect_ok explicitStylixKeepsOwn      "control: stylix-nixos with an explicit wallpaperURL keeps its own url"
 expect_ok videoOnlyMutantGnomeFails   "mutation: a gnome result without the fallback is rejected"
 expect_ok videoOnlyMutantKdeFails     "mutation: a kde list without the fallback is rejected"
@@ -99,8 +99,8 @@ expect_ok lockLaptopLike             "laptop-like (eDP-1, *): eDP-1 background p
 expect_ok lockStarOnly               "only a * entry: single catch-all background"
 expect_ok lockDescVideo              "desc: monitor passes through; video-only entries emit no background; catch-all is the fallback"
 expect_ok lockNoVideoPaths           "video-only entries never reach hyprlock"
-expect_ok lockRealLaptop             "real nixos-laptop: eDP-1 background uses its own wallpaper, catch-all uses *"
-expect_ok lockReal                   "real nixos-desktop: per-monitor blocks plus catch-all from its wallpapers, look matches its catppuccin setting"
+expect_ok lockFullLaptop             "full host, laptop-like list: eDP-1 background uses its own wallpaper, catch-all uses *"
+expect_ok lockFullDesktop            "full host, desktop-like list, catppuccin off: per-monitor blocks plus catch-all, plain blocks, no derived conf"
 expect_ok lockCatppuccinDesktop      "catppuccin on, 3-monitor fixture: per-monitor blocks plus catch-all, exactly 3 blocks, each carrying only monitor/path/zindex"
 expect_ok lockCatppuccinNoOwnBackgroundFile "catppuccin on: ~/.config/background is no longer written"
 expect_ok lockCatppuccinLookControl  "backgrounds carry only monitor/path/zindex (no blur, dimming or colour); control: a block with blur_passes or scrimBrightness fails"

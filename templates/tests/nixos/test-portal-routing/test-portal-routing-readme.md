@@ -1,7 +1,7 @@
 # test-portal-routing
 
 Checks which backend xdg-desktop-portal (xdp 1.22) really selects per interface, in every session
-desktop of every portal case the real hosts use (base system and every specialisation). Routing is
+desktop of every portal case the real hosts and two from-scratch fixture hosts use (base system and every specialisation). Routing is
 tested by behaviour (the real xdp binary), not by `UseIn=` strings: on xdp 1.22 `UseIn` only feeds a
 deprecated fallback and no longer gates loading.
 
@@ -19,8 +19,8 @@ From this folder:
 bash check-nixos-portal-routing.sh
 ```
 
-Needs network access to cache.nixos.org. No profile is built, no VM, no session switch. About 3 min
-local warm (`NIX_CONFIG='max-jobs = 0'`, 2026-10-18); 871 s on 2026-11-12 with the ryoku case added (the cache.nixos.org scan alone took ~5.5 min; the ryoku spec adds 88 of ~770 scanned store paths and one fake case, so the rest is network and host growth, not measured separately); `test.conf`: group `heavy-c`, timeout 25 (the 871 s run left too little margin under the former 15). On an
+Needs network access to cache.nixos.org. No profile is built, no VM, no session switch. About 5 min
+local warm with the two fixture hosts (2027-01-01; about 4 min without them); before that about 3 min (`NIX_CONFIG='max-jobs = 0'`, 2026-10-18) and 871 s on 2026-11-12 with the ryoku case added (the cache.nixos.org scan alone took ~5.5 min; the ryoku spec adds 88 of ~770 scanned store paths and one fake case, so the rest is network and host growth, not measured separately); `test.conf`: group `heavy-c`, timeout 25 (the 871 s run left too little margin under the former 15). On an
 empty store the test fetches ~450 MiB from cache.nixos.org (xdp, dbus and the closures of the trivial
 builds) and builds 13 trivial derivations (stand-ins, manifests, NixOS helper scripts).
 
@@ -32,7 +32,8 @@ stylix-themed school `inkscape` + `gtksourceview4`, opencloud, openlogi, noctali
 the stylix theme), held up only by the evicting krit-nixos cachix; every eviction meant a source
 build and a 30/45 min timeout (runs 38135221346, 38275067935, 39159226790). Now:
 
-- **Real hosts are only evaluated** (`01-scenario-portal-routing.nix`): per base/specialisation the
+- **Fixture hosts** (`01-scenario-portal-routing.nix`, `templates/tests/lib/fixture-host.nix`): `fixture-driftwm` (hyprland, driftwm, kde, plus the guest, safe-mode and secure-travel specialisations) and `fixture-wms` (niri, mango, gnome, cosmic; hyprland is on by default). They are treated like real hosts (cases, drift check, real portal files), so no portal case depends on what a real host enables.
+- **Real and fixture hosts are only evaluated** (`01-scenario-portal-routing.nix`): per base/specialisation the
   portal case (`desktops` among hyprland/niri/mango/driftwm/kde/gnome/cosmic/xfce/icewm, `hmPortal`, `ryoku`), the
   system and HM `xdg.portal.config`, the names of `xdg.portal.extraPortals ++ configPackages` (system
   and HM), the session names (`providedSessions`), the xdp store path and the profile entries.
@@ -41,7 +42,7 @@ build and a 30/45 min timeout (runs 38135221346, 38275067935, 39159226790). Now:
   specialisations, no documentation. `fake-host/nixos-extra.nix` mirrors what real hosts get from
   modules it does not load (XFCE/IceWM from the guest/safemode specialisations, HM Hyprland, the
   gnome-keyring service). Today the real base/specs collapse into 7 cases (the ryoku case among them).
-- **The ryoku specialisation is a case of its own.** It turns all seven `myconfig` desktop toggles off (so `desktops` is empty) and gets its desktops from the Ryoku flake module, so the case id is `ryoku` (`case.ryoku = programs.ryoku.enable`). The real Ryoku portal and session packages (Ryoku's pinned Hyprland, niri, portal, mango, the session runCommands that reference them) are compiled locally and are never built here. The fake host (`fake-host/nixos-extra.nix`) instead turns on nixpkgs `programs.hyprland` and `programs.niri` (cached, same portal names), adds the stock wlr portal, and installs stand-in session entries (`portal-common.nix` `ryokuSessions`: ryoku-hyprland and ryoku-niri only, the spec filters ryoku-mango out of `sessionData`, and the real-host session names are read from `sessionData.sessionNames`; trivial `runCommandLocal` packages with `providedSessions` and a `.desktop` carrying the upstream `DesktopNames`; an eval assertion fails when `nix/modules/ryoku.nix` of the flake input stops declaring those sessions and desktop names; `withUWSM` stays off like in the spec, so the nixpkgs module's `-no-uwsm` session wrapper provides only `hyprland`). Only trivial entries are built; the heavy Ryoku packages stay out. Without this case the empty desktop list would collapse into a fake host that reproduces nothing and the drift check would fail by design.
+- **The ryoku specialisation is a case of its own, only when a real host enables it** (no fixture covers it: the fake case does not model the `xdg-desktop-portal-umbriel` package the Ryoku module now adds, so a ryoku fixture fails the drift check). It turns all seven `myconfig` desktop toggles off (so `desktops` is empty) and gets its desktops from the Ryoku flake module, so the case id is `ryoku` (`case.ryoku = programs.ryoku.enable`). The real Ryoku portal and session packages (Ryoku's pinned Hyprland, niri, portal, mango, the session runCommands that reference them) are compiled locally and are never built here. The fake host (`fake-host/nixos-extra.nix`) instead turns on nixpkgs `programs.hyprland` and `programs.niri` (cached, same portal names), adds the stock wlr portal, and installs stand-in session entries (`portal-common.nix` `ryokuSessions`: ryoku-hyprland and ryoku-niri only, the spec filters ryoku-mango out of `sessionData`, and the real-host session names are read from `sessionData.sessionNames`; trivial `runCommandLocal` packages with `providedSessions` and a `.desktop` carrying the upstream `DesktopNames`; an eval assertion fails when `nix/modules/ryoku.nix` of the flake input stops declaring those sessions and desktop names; `withUWSM` stays off like in the spec, so the nixpkgs module's `-no-uwsm` session wrapper provides only `hyprland`). Only trivial entries are built; the heavy Ryoku packages stay out. Without this case the empty desktop list would collapse into a fake host that reproduces nothing and the drift check would fail by design.
 - **Drift check:** for every real spec the fake case must reproduce `xdg.portal.config` (system and
   HM), the portal package names, the session names and the xdp store path; otherwise the case's
   routing says nothing about the real host and the test fails.
@@ -85,10 +86,11 @@ build and a 30/45 min timeout (runs 38135221346, 38275067935, 39159226790). Now:
 
 | Check | Expected |
 |---|---|
-| evaluate (real hosts, fake cases) | everything evaluates; stand-in assertions hold |
+| driftwm routed | the `fixture-driftwm` base case ran the routing simulation for the `driftwm` session desktop |
+| evaluate (real and fixture hosts, fake cases) | everything evaluates; stand-in assertions hold |
 | HM config equals system config | `home-manager.users.<constants.user>.xdg.portal.config == xdg.portal.config` per real spec |
 | fake reproduces real | config, portal package names, session names, xdp path equal per real spec |
-| ryoku case | the ryoku spec maps to its own case (`ryoku`), the fake case reproduces its portal config, portal packages (incl. the wlr portal), the four sessions (`hyprland`, `niri`, `ryoku-hyprland`, `ryoku-niri`) and xdp; session stand-ins are asserted against `nix/modules/ryoku.nix` of the flake input |
+| ryoku case (only when a real host enables ryoku) | the ryoku spec maps to its own case (`ryoku`), the fake case reproduces its portal config, portal packages (incl. the wlr portal), the four sessions (`hyprland`, `niri`, `ryoku-hyprland`, `ryoku-niri`) and xdp; session stand-ins are asserted against `nix/modules/ryoku.nix` of the flake input |
 | uncached entries | stand-in or trivial |
 | guard | empty-store dry run against cache.nixos.org builds nothing non-trivial |
 | build | `nix build` of the build set exits 0 and every output exists, including every stand-in and trivial-entry path that `info` names; outputs are GC-rooted under the test's work dir until it exits |

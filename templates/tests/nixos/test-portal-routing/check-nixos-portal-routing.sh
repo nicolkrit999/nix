@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Which backend xdg-desktop-portal actually selects, per portal case and session desktop, with
-# no session switch. The real hosts are only evaluated: each base/specialisation maps to a
+# no session switch. The real hosts and two from-scratch fixture hosts are only evaluated: each base/specialisation maps to a
 # portal case (its desktops + whether the HM portal is on), and a slim fake host per case
 # (02-fake-case.nix) must reproduce the real portal facts. The fake host's portal data is
 # read from cache.nixos.org NAR listings or rebuilt by stand-ins (portal-common.nix); the
@@ -19,7 +19,7 @@ FAKE="$DIR/02-fake-case.nix"
 HELPER="$DIR/portal_routing.py"
 SHARE="$DIR/portal_share.py"
 SIM="$DIR/portal-xdp-sim.sh"
-HOSTS=(nixos-desktop nixos-laptop)
+HOSTS=(nixos-desktop nixos-laptop fixture-driftwm fixture-wms)
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BOLD='\033[1m'; DIM='\033[2m'; NC='\033[0m'
@@ -56,7 +56,7 @@ finish() {
 echo ""
 echo -e "${BOLD}=== xdg-desktop-portal backend routing (slim fake hosts, real xdp, private bus) ===${NC}"
 echo ""
-echo -e "${BOLD}real hosts (eval only)${NC}"
+echo -e "${BOLD}real and fixture hosts (eval only)${NC}"
 REALS=()
 for h in "${HOSTS[@]}"; do
   row "$h: evaluate portal facts for base and specialisations"
@@ -232,5 +232,10 @@ print("XFCE" if "XFCE" in toks else (toks[0] if toks else ""))' "$WORK/$cid.ctl/
     if [[ $r == ok ]]; then pass; else fail "$cid: $d" "$r"; fi
   done
 done
+
+echo ""
+row "driftwm session desktop was routed in the fixture-driftwm base case"
+cid=$(awk -F'\t' '$1=="fixture-driftwm/base"{print $2}' "$WORK/specs.tsv")
+if [[ -n $cid && -s $WORK/$cid.driftwm.sim ]]; then pass; else fail "fixtures: driftwm routing" "no driftwm routing output for case '${cid:-none}'"; fi
 
 finish

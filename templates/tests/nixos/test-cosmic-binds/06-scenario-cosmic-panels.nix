@@ -13,14 +13,10 @@ let
 
   twin = extra: fx.mkNixos [{ myconfig.programs.cosmic.enable = mk true; } extra];
   plain = twin { };
-  pinned = twin { myconfig.programs.cosmic.pinnedApps = mk [ "zen-beta.desktop" "org.kde.dolphin.desktop" "plainid" "zen-beta.desktop" ]; };
+  pinned = twin { myconfig.programs.cosmic.pinnedApps = mk [ "zen-beta.desktop" "org.kde.dolphin.desktop" "plainid" "zen-beta.desktop" "LocalSend.desktop" "io.github.tobagin.karere.desktop" ]; };
   hidden = twin { myconfig.programs.cosmic.panelAutohide = mk "Always"; myconfig.programs.cosmic.dockAutohide = mk "Never"; };
   swapped = twin { myconfig.programs.cosmic.panelAutohide = mk "OnOverlap"; myconfig.programs.cosmic.dockAutohide = mk "Always"; };
   off = fx.mkNixos [{ myconfig.programs.cosmic.enable = mk false; myconfig.programs.cosmic.pinnedApps = mk [ "a.desktop" ]; }];
-
-  desktop = flake.nixosConfigurations.nixos-desktop;
-  laptop = flake.nixosConfigurations.nixos-laptop;
-  desktopT = twin { myconfig.programs.cosmic.pinnedApps = mk desktop.config.myconfig.programs.cosmic.pinnedApps; };
 
   cosmicOf = t: (fx.hmOf t).wayland.desktopManager.cosmic;
   panelsOf = t: (cosmicOf t).panels;
@@ -109,7 +105,6 @@ let
         (lib.attrNames expected.${name})
     );
 
-  stripDesktop = map (lib.removeSuffix ".desktop");
 in
 {
   results = {
@@ -195,10 +190,10 @@ in
     "panels: panel restart activation exists when panels are declared" =
       if (fx.hmOf plain).home.activation ? restartCosmicPanel then ok else "FAIL: no restartCosmicPanel activation";
     "pinned: favorites are the pinnedApps with .desktop stripped, order kept, duplicates dropped" =
-      if favoritesOf pinned == [ "zen-beta" "org.kde.dolphin" "plainid" ] then ok else "FAIL: favorites ${builtins.toJSON (favoritesOf pinned)}";
+      if favoritesOf pinned == [ "zen-beta" "org.kde.dolphin" "plainid" "LocalSend" "io.github.tobagin.karere" ] then ok else "FAIL: favorites ${builtins.toJSON (favoritesOf pinned)}";
     "pinned: favorites reach the CosmicAppList config file (version 1)" =
       let f = (cosmicOf pinned).configFile."com.system76.CosmicAppList" or null; in
-      if f != null && f.version == 1 && f.entries.favorites == [ "zen-beta" "org.kde.dolphin" "plainid" ] then ok else "FAIL: ${builtins.toJSON f}";
+      if f != null && f.version == 1 && f.entries.favorites == [ "zen-beta" "org.kde.dolphin" "plainid" "LocalSend" "io.github.tobagin.karere" ] then ok else "FAIL: ${builtins.toJSON f}";
     "pinned: empty pinnedApps writes no favorites and no app list file, panels still set" =
       failIf (
         lib.optional (favoritesOf plain != null) "favorites set for an empty list"
@@ -207,22 +202,8 @@ in
       );
     "pinned: pinnedApps defaults to an empty list" =
       if plain.config.myconfig.programs.cosmic.pinnedApps == [ ] then ok else "FAIL: default not empty";
-    "pinned: real desktop pinnedApps on a fixture host: favorites derive from its pinnedApps (same list as gnome and kde)" =
-      let
-        c = desktop.config.myconfig.programs;
-        f = favoritesOf desktopT;
-      in
-      failIf (
-        lib.optional (c.cosmic.pinnedApps == [ ]) "desktop cosmic pinnedApps empty"
-        ++ lib.optional (c.cosmic.pinnedApps != c.gnome.pinnedApps || c.cosmic.pinnedApps != c.kde.pinnedApps) "cosmic list differs from gnome/kde"
-        ++ lib.optional (f != stripDesktop c.cosmic.pinnedApps) "favorites ${builtins.toJSON f}"
-        ++ lib.optional (lib.any (lib.hasInfix ".desktop") f) "a favorite still has .desktop"
-      );
-    "pinned: real laptop declares the same pinnedApps (cosmic off there)" =
-      let c = laptop.config.myconfig.programs; in
-      if c.cosmic.pinnedApps != [ ] && c.cosmic.pinnedApps == c.gnome.pinnedApps then ok else "FAIL: laptop cosmic pinnedApps ${builtins.toJSON c.cosmic.pinnedApps}";
-    "panels: real desktop pinnedApps on a fixture host still emits Panel and Dock" =
-      let ns = map (x: x.name) (panelsOf desktopT); in
+    "panels: a non-empty pinnedApps list still emits Panel and Dock" =
+      let ns = map (x: x.name) (panelsOf pinned); in
       if ns == [ "Panel" "Dock" ] then ok else "FAIL: ${builtins.toJSON ns}";
     "panels: cosmic off emits no panels, no panel files, no app list, no restart" =
       failIf (

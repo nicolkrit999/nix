@@ -26,7 +26,7 @@ Eval only, no builds. Runs in the `nixos-b` CI group with a 5 minute cap (`test.
 
 `01-scenario-ibus-autostart-hidden.nix` exposes `label<TAB>result` lines (`ok` or `FAIL: ...`) as `report` and `control`.
 
-The positive checks run on a minimal fixture host (`lib/fixture-host.nix` `mkNixos`, i.e. `template-host-minimal`) that enables only `myconfig.programs.gnome`, so they do not depend on which desktops the real hosts choose. The real `nixos-desktop` and `nixos-laptop` (base plus every specialisation) are kept only for the two cross-file invariants (no `kde-ibus-kill` autostart; the override exists exactly when GNOME and ibus are on); no real host is required to enable GNOME.
+The positive checks run on a minimal fixture host (`lib/fixture-host.nix` `mkNixos`, i.e. `template-host-minimal`) that enables only `myconfig.programs.gnome`. The two invariants (no `kde-ibus-kill` autostart; the override exists exactly when GNOME and ibus are on) also run on a fixture without any desktop and on one with KDE and Hyprland, the desktops that carried the old workarounds. No real host is read.
 
 `control` builds fixture variants: no GNOME, GNOME with ibus disabled (`enable = false`), GNOME with another input method type (`fcitx5`), and GNOME forced off with ibus forced on; none may define the override. The GNOME-off variant first asserts its own premises (GNOME off, ibus on) so it cannot pass vacuously. The `Hidden=true` parser is also fed planted wrong texts that it must reject.
 
@@ -43,7 +43,7 @@ Fixture host with GNOME enabled (label prefix `fixture GNOME:`):
 | override has Hidden=true | text has the `[Desktop Entry]` header and a `Hidden=true` line, no `Hidden=false` |
 | only the exact ibus-daemon.desktop name is defined | the only configFile name containing `ibus` is `autostart/ibus-daemon.desktop` |
 
-Fixture GNOME host and every real-host variant (any):
+Fixture hosts `fixture GNOME:`, `fixture no desktop:` and `fixture KDE + Hyprland:`:
 
 | Check | Expected |
 |-------|----------|
@@ -54,6 +54,7 @@ Controls and source guards:
 
 | Check | Expected |
 |-------|----------|
+| control: the KDE + Hyprland fixture really has both on | non-vacuity of its two checks |
 | control: fixture without GNOME has no override | fixture without GNOME: file absent |
 | control: ibus disabled drops the override | GNOME fixture with `i18n.inputMethod.enable = false`: file absent |
 | control: non-ibus input method drops the override | GNOME fixture with `type = "fcitx5"`: file absent |

@@ -4,7 +4,16 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  sys = flake.nixosConfigurations.${host};
+  fx = import ../../lib/fixture-host.nix flake;
+  isFixture = host == "fixture";
+  paletteWms = [ "hyprland" "mango" "driftwm" "niri" ];
+  sys =
+    if !isFixture then flake.nixosConfigurations.${host}
+    else
+      fx.mkNixos [{
+        myconfig.programs = lib.genAttrs (paletteWms ++ [ "kde" "waybar-hyprland" "waybar-mango" "waybar-driftwm" "waybar-niri" ])
+          (_: { enable = lib.mkForce true; });
+      }];
   force = attrs: sys.extendModules { modules = [{ myconfig.constants.theme = lib.mapAttrs (_: lib.mkForce) attrs; }]; };
   variants = {
     base = sys;
@@ -120,7 +129,6 @@ let
 
   sysOff = variants.catppuccin-off;
   sysOn = variants.catppuccin-on;
-  kdeOnHost = sys.config.myconfig.programs.kde.enable or false;
   hmMutant = mod: sysOff.extendModules { modules = [{ home-manager.users.krit = mod; }]; };
   mutants = {
     "mutation: module ignores catppuccin (no catppuccin-kde) is caught" = {
@@ -153,8 +161,7 @@ let
   };
   mutantLine = n:
     let m = mutants.${n}; r = m.r.${m.label}; in
-    if !kdeOnHost then "ok"
-    else if lib.hasPrefix "FAIL" r then "ok" else "FAIL: mutant not detected, check still passes";
+    if lib.hasPrefix "FAIL" r then "ok" else "FAIL: mutant not detected, check still passes";
 
   fallbackCheck =
     let
@@ -245,15 +252,15 @@ let
       hm = c.home-manager.users.krit;
       r = builtins.tryEval (builtins.deepSeq hm.programs.niri.settings.layout.focus-ring hm.stylix.enable);
     in
-    if !(c.myconfig.programs.niri.enable or false) then "ok"
-    else if r.success && r.value == false then "ok"
+    if r.success && r.value == false then "ok"
     else "FAIL: niri settings or the stub-provided hm.stylix.enable (false) do not evaluate with stylix off";
+  missingRows = lib.filter (w: !(lib.any (lib.hasPrefix "${w} ") (lib.attrNames offRes))) paletteWms;
   paletteLines =
     lib.mapAttrsToList (n: r: "palette\tstylix off: ${n} is the catppuccin-mocha fallback\t${r}") offRes
     ++ lib.mapAttrsToList (n: r: "palette\tstylix on: ${n} is the stylix palette\t${r}") onRes
     ++ [
       "stub\tniri-stylix-off-enable-stub: niri settings evaluate with stylix off and no extra HM declaration\t${stubCheck}"
-      "palette\tstylix off: at least one WM renders\t${if offRes != { } then "ok" else "FAIL: no hyprland/mango/niri enabled"}"
+      "palette\tstylix off: hyprland, mango, driftwm and niri all render\t${if missingRows == [ ] then "ok" else "FAIL: no rows for ${toString missingRows}"}"
       "control\tmutation: stylix-on colours checked against the fallback palette are caught\t${if allFail (paletteCheck themed fallbackPalette) then "ok" else "FAIL: mutant not detected, stylix-on render equals the fallback"}"
       "control\tmutation: stylix-off colours checked against the stylix palette are caught\t${if allFail (paletteCheck stylixOff stylixPalette) then "ok" else "FAIL: mutant not detected, stylix-off render equals the stylix palette"}"
     ];
@@ -265,7 +272,7 @@ in
   report = lib.concatStringsSep "\n"
     (lib.concatMap (v: map (n: "${v}\t${n}\t${perVariant.${v}.${n}}") names) (lib.attrNames variants)
       ++ lib.mapAttrsToList (n: r: "files\t${n}\t${r}") fileChecks
-      ++ paletteLines
-      ++ map (n: "control\t${n}\t${mutantLine n}") (lib.attrNames mutants)) + "\n";
+      ++ lib.optionals isFixture (paletteLines
+      ++ map (n: "control\t${n}\t${mutantLine n}") (lib.attrNames mutants))) + "\n";
   variants = lib.concatStringsSep " " (lib.attrNames variants);
 }

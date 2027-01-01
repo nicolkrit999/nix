@@ -1,9 +1,10 @@
 let
   flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else "/home/krit/nix";
   flake = builtins.getFlake "path:${flakeRoot}";
-  excludes = host: conf: flake.nixosConfigurations.${host}.config.services.borgmatic.configurations.${conf}.exclude_patterns;
+  fixtures = import ./fixtures.nix flake;
+  excludes = key: fixtures.${key}.config.services.borgmatic.configurations."${key}-data".exclude_patterns;
 in
 {
-  desktop = excludes "nixos-desktop" "desktop-data";
-  laptop = excludes "nixos-laptop" "laptop-data";
+  desktop = excludes "desktop";
+  laptop = excludes "laptop";
 }

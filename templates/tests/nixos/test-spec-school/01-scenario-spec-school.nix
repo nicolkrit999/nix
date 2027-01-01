@@ -4,7 +4,8 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  base = flake.nixosConfigurations.${host}.config;
+  sys = import ./fixture-school.nix flake host;
+  base = sys.config;
   spec = base.specialisation.school.configuration;
   c = spec.config or spec;
   baseUser = base.myconfig.constants.user;
@@ -14,7 +15,7 @@ let
   home = hm.home.homeDirectory;
   baseHome = base.users.users.${baseUser}.home;
   mountPoint = "${home}/opencloud";
-  sysPkgs = flake.nixosConfigurations.${host}.pkgs;
+  sysPkgs = sys.pkgs;
   chromeBin = builtins.unsafeDiscardStringContext "${sysPkgs.google-chrome}/bin/google-chrome-stable";
 
   chk = cond: msg: if cond then "ok" else "FAIL: ${msg}";
@@ -342,7 +343,7 @@ let
   realRules = c.systemd.tmpfiles.rules;
   homeRuleLine = "d ${home} ${c.users.users.${userName}.homeMode} ${userName} ${schoolGroup} -";
   mutCfg = m:
-    let s = (flake.nixosConfigurations.${host}.extendModules { modules = [{ specialisation.school.configuration = m; }]; }).config.specialisation.school.configuration;
+    let s = (sys.extendModules { modules = [{ specialisation.school.configuration = m; }]; }).config.specialisation.school.configuration;
     in s.config or s;
   mutRules = f: { systemd.tmpfiles.rules = lib.mkOverride 40 (f realRules); };
   mNiri = mutCfg { myconfig.programs.niri.enable = lib.mkOverride 40 true; };
@@ -518,6 +519,7 @@ let
   caiText = caiTextOf c;
 
   checks = [
+    [ "school: no failing assertions" (let bad = map (a: a.message) (lib.filter (a: !a.assertion) c.assertions); in chk (bad == [ ]) (lib.concatStringsSep " | " bad)) ]
     [ "specialisation.school evaluates for ${host}" (chk (base.specialisation ? school && c.system.nixos.tags == [ "school" ]) "specialisation.school missing or tags differ") ]
     [ "constants.shell == bash" (chk (c.myconfig.constants.shell == "bash") "shell is ${c.myconfig.constants.shell}") ]
     [ "myconfig.services.tailscale.enable" (chk c.myconfig.services.tailscale.enable "tailscale not forced on") ]

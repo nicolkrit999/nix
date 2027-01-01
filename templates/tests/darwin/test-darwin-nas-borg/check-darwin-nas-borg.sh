@@ -37,7 +37,7 @@ run_check() {
 }
 
 echo ""
-echo -e "${BOLD}=== Darwin NAS + borgmatic (Krits-MacBook-Pro, eval-only) ===${NC}"
+echo -e "${BOLD}=== Darwin NAS + borgmatic (darwin fixture, eval-only) ===${NC}"
 echo ""
 
 echo -e "${BOLD}NAS constants and host-key pin${NC}"

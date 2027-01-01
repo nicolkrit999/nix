@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Snapper config names vs snapshot helper scripts on the real hosts, eval only.
+# Snapper config names vs snapshot helper scripts on two fixture hosts, eval only.
 #
 # Usage:
 #   bash check-nixos-snapshots-contract.sh
@@ -12,7 +12,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$DIR/../../../.." && pwd)"
 export FLAKE_ROOT="${FLAKE_ROOT:-$REPO_ROOT}"
 SCENARIO="$DIR/01-scenario-snapshots-contract.nix"
-HOSTS=(nixos-desktop nixos-laptop)
+HOSTS=(data-disk no-data-disk)
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BOLD='\033[1m'; DIM='\033[2m'; NC='\033[0m'

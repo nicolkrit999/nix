@@ -8,18 +8,6 @@ let
   lib = flake.inputs.nixpkgs.lib;
 
   entry = "autostart/ibus-daemon.desktop";
-  hostNames = [
-    "nixos-desktop"
-    "nixos-laptop"
-  ];
-
-  variantsOf =
-    sys:
-    let
-      base = sys.config;
-    in
-    { inherit base; } // lib.mapAttrs (_: s: s.configuration) base.specialisation;
-
   hmOf = c: c.home-manager.users.${c.myconfig.constants.user};
   files = c: (hmOf c).xdg.configFile;
   ibusOn = c: c.i18n.inputMethod.enable && c.i18n.inputMethod.type == "ibus";
@@ -77,22 +65,6 @@ let
   fx = import ../../lib/fixture-host.nix flake;
   fixture = mods: (fx.mkNixos mods).config;
 
-  hostReport =
-    h:
-    lib.concatLists (
-      lib.mapAttrsToList
-        (
-          n: c:
-          lib.mapAttrsToList
-            (k: v: {
-              label = "${h}/${n}: ${k}";
-              result = v;
-            })
-            (anyChecks c)
-        )
-        (variantsOf flake.nixosConfigurations.${h})
-    );
-
   gnomeFixture = fixture [{ myconfig.programs.gnome.enable = true; }];
 
   positives = lib.mapAttrsToList
@@ -102,12 +74,34 @@ let
     })
     (gnomeChecks gnomeFixture // anyChecks gnomeFixture);
 
+  otherFixtures = {
+    "no desktop" = fixture [ ];
+    "KDE + Hyprland" = fixture [{
+      myconfig.programs.kde.enable = true;
+      myconfig.programs.hyprland.enable = true;
+    }];
+  };
+
+  invariants = lib.concatLists (
+    lib.mapAttrsToList
+      (n: c: lib.mapAttrsToList (k: v: { label = "fixture ${n}: ${k}"; result = v; }) (anyChecks c))
+      otherFixtures
+  );
+
   twin = mod: fixture [{ myconfig.programs.gnome.enable = true; } mod];
 
   absentIf =
     what: c: if !(files c ? ${entry}) then "ok" else "FAIL: override still defined with ${what}";
 
   controls = [
+    {
+      label = "control: the KDE + Hyprland fixture really has both on";
+      result =
+        let
+          p = otherFixtures."KDE + Hyprland".myconfig.programs;
+        in
+        if p.kde.enable && p.hyprland.enable then "ok" else "FAIL: KDE or Hyprland off, its checks are vacuous";
+    }
     {
       label = "control: fixture without GNOME has no override";
       result = absentIf "GNOME off" (fixture [ ]);
@@ -159,6 +153,6 @@ let
   render = rs: lib.concatMapStrings (r: "${r.label}\t${r.result}\n") rs;
 in
 {
-  report = render (positives ++ lib.concatMap hostReport hostNames);
+  report = render (positives ++ invariants);
   control = render controls;
 }

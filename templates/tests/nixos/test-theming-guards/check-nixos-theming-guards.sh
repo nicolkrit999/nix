@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Theming guards on the real nixos-desktop and nixos-laptop (base, catppuccin on/off, light polarity), eval only.
+# Theming guards on the real nixos-desktop and nixos-laptop and a from-scratch fixture host (base, catppuccin on/off, light polarity), eval only.
 #
 # Usage:
 #   bash check-nixos-theming-guards.sh
@@ -12,7 +12,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$DIR/../../../.." && pwd)"
 export FLAKE_ROOT="${FLAKE_ROOT:-$REPO_ROOT}"
 SCENARIO="$DIR/01-scenario-theming-guards.nix"
-HOSTS=(nixos-desktop nixos-laptop)
+HOSTS=(nixos-desktop nixos-laptop fixture)
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BOLD='\033[1m'; DIM='\033[2m'; NC='\033[0m'

@@ -4,7 +4,15 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  sys = flake.nixosConfigurations.${host};
+  fx = import ../../lib/fixture-host.nix flake;
+  sys = fx.mkNixos [{
+    myconfig.services.snapshots.enable = true;
+    myconfig.services.impermanence.enable = true;
+    myconfig.krit.services.data-disk = lib.mkIf (host == "data-disk") {
+      enable = true;
+      uuid = "00000000-0000-0000-0000-000000000000";
+    };
+  }];
   variant = sys.extendModules {
     modules = [{ myconfig.services.impermanence.enable = lib.mkForce false; }];
   };

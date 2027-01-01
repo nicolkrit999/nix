@@ -1,6 +1,6 @@
 # test-tailscale-contract
 
-Verifies the tailscale wiring on the real hosts: operator flags, firewall, login through the upstream `tailscaled-autoconnect` unit (`authKeyFile` set) with the removed repo unit `tailscale-autoconnect` staying gone, forbidden up/set flags, the school exit-node-off ordering and the secure-travel contract (tailscale is the VPN, outbound only).
+Verifies the tailscale wiring on a from-scratch fixture host: operator flags, firewall, login through the upstream `tailscaled-autoconnect` unit (`authKeyFile` set) with the removed repo unit `tailscale-autoconnect` staying gone, forbidden up/set flags, the school exit-node-off ordering and the secure-travel contract (tailscale is the VPN, outbound only).
 
 ## Run
 
@@ -18,20 +18,22 @@ bash check-nixos-tailscale-contract.sh
 
 ## How it works
 
-`01-scenario-tailscale-contract.nix` evaluates the real flake (`nixosConfigurations.$HOST_UNDER_TEST`, including `specialisation.school`) and exposes check results as strings (`"ok"` / `"FAIL: ..."`). Two `extendModules` controls prove checks can bite: tailscale disabled (no `tailscaled-autoconnect`) and `constants.user` overridden (operator flags must follow it). The secure-travel checks do not read the real hosts (a host may leave that specialisation off): they run on a from-scratch fixture (`template-host-minimal` plus tailscale, the secure-travel specialisation and a dummy `authKeyFile` path). The flag detectors get their own control on literal sample lists. Loop budget numbers are parsed from the generated exit-node-off script, nothing is hardcoded.
+Two layers: the fixture scenario (`01`) proves the wiring; `02-scenario-real-hosts.nix` re-applies the bans and invariants to each real NixOS host found under `hosts/` (`template-*` skipped), on the host's own data. `flag-rules.nix` holds the flag detectors both use, so the fixture's detector control covers both.
 
-`check-nixos-tailscale-contract.sh` runs one `nix eval --json --impure` per host (desktop, laptop) and prints a PASS/FAIL line per check; exit 1 on any failure.
+`01-scenario-tailscale-contract.nix` builds one host with `lib/fixture-personal.nix`, enabling tailscale and the school and secure-travel specialisations (the shared sops wiring provides `authKeyFile`), and exposes check results as strings (`"ok"` / `"FAIL: ..."`). Two `extendModules` controls prove checks can bite: tailscale disabled (no `tailscaled-autoconnect`) and `constants.user` overridden (operator flags must follow it). The flag detectors get their own control on literal sample lists. Loop budget numbers are parsed from the generated exit-node-off script, nothing is hardcoded.
+
+`check-nixos-tailscale-contract.sh` runs one `nix eval --json --impure` for the fixture and one per real NixOS host, and prints a line per check; exit 1 on any failure.
 
 Design notes:
-- Login is upstream nixpkgs `tailscaled-autoconnect`, which exists only when `services.tailscale.authKeyFile` is set (both hosts, via `templates/krit/sops/service-wiring.nix`). The repo unit `tailscale-autoconnect` was removed (audit B3-01): its `tailscale up --timeout=20s` was refused on every boot because `up` with any flag must restate every non-default pref.
-- `--accept-dns=false` (in any Go bool spelling, `-`/`--`) must never appear in `extraUpFlags`/`extraSetFlags` on the base host or the school spec: tailnet DNS outages are fixed in the tailnet console, not by turning MagicDNS off. `--accept-routes` (enabled) must not appear either (B3-03): the NAS advertises the home LAN subnet, so it would route the desktop's own LAN through the NAS on the next re-login.
+- Login is upstream nixpkgs `tailscaled-autoconnect`, which exists only when `services.tailscale.authKeyFile` is set (via `templates/krit/sops/service-wiring.nix`). The repo unit `tailscale-autoconnect` was removed (audit B3-01): its `tailscale up --timeout=20s` was refused on every boot because `up` with any flag must restate every non-default pref.
+- `--accept-dns=false` (in any Go bool spelling, `-`/`--`) must never appear in `extraUpFlags`/`extraSetFlags` on the base host or the school spec: tailnet DNS outages are fixed in the tailnet console, not by turning MagicDNS off. `--accept-routes` (enabled) must not appear either (B3-03): the NAS advertises the home LAN subnet, so it would route a client's own LAN through the NAS on the next re-login.
 - School exit-node-off is `Type=exec` (never a blocking oneshot on multi-user.target) and retries `timeout N tailscale set --exit-node=` in a bounded loop (a prefs edit that works while logged out or offline). Every unit it orders after or wants must exist in the spec, and its `path` uses `services.tailscale.package`.
 - secure-travel keeps tailscale ON (it is the VPN; an exit node is picked by hand and a user timer warns while none is active), with `openFirewall = false` and no trusted `tailscale0`: outbound only. The upstream `tailscaled-autoconnect` is allowed there; the removed repo unit stays gone. The NAS consumers are still disabled in the spec.
-- Only real hosts are evaluated, so there is no synthetic host; host choices (whether a host enables tailscale) are not asserted.
+- Real hosts never have to enable anything: a check whose feature is off is reported `n/a` and does not count. Whether a host enables tailscale is not asserted.
 
 ## Checks
 
-### Per host (nixos-desktop, nixos-laptop)
+### Base host
 | Check | Expected |
 |-------|----------|
 | `operator-set-flag` / `operator-up-flag` | `--operator=<constants.user>` in `extraSetFlags` / `extraUpFlags` |
@@ -60,7 +62,7 @@ Design notes:
 | `school-exitoff-loop-bounded` | loops <= 100 and loops*(set timeout+sleep) <= 900s, parsed from the script |
 | `school-exitoff-gives-up` | exit-off exits 1 when retries are exhausted |
 
-### secure-travel specialisation (fixture host, same result under both host runs)
+### secure-travel specialisation
 | Check | Expected |
 |-------|----------|
 | `secure-travel-tailscale-on` | myconfig wrapper on and `services.tailscale.enable == true` |
@@ -68,3 +70,19 @@ Design notes:
 | `secure-travel-no-open-firewall` | `services.tailscale.openFirewall == false` and UDP 41641 not in `allowedUDPPorts` |
 | `secure-travel-control-base-opens-firewall` | base host has `openFirewall == true` (control for the check above) |
 | `secure-travel-tailscale0-untrusted` | `tailscale0` not in trusted interfaces |
+
+### Real hosts (`02-scenario-real-hosts.nix`, per NixOS host)
+| Check | Applies when | Expected |
+|-------|--------------|----------|
+| `no-accept-dns-false` | tailscale on in the base or any specialisation | no `accept-dns` flag with a false value, in every config with tailscale on |
+| `no-accept-routes` | same | no enabled `accept-routes` flag, same scope |
+| `no-repo-autoconnect-unit` | always | no `tailscale-autoconnect` unit, base and specialisations |
+| `operator-flags-follow-user` | tailscale module on | set/up `--operator=` flags equal and name that config's `constants.user` |
+| `firewall-trusted-iface-and-loose-rpfilter` | module and firewall on | `tailscale0` trusted, `checkReversePath == "loose"` |
+| `firewall-udp-port-open` | module, firewall and `openFirewall` on | tailscale UDP port open |
+| `authkey-secret-is-wired` | module on and `tailscale_key` secret declared | `authKeyFile` set, upstream `tailscaled-autoconnect` exists |
+| `school-exitoff-unit` / `prefs-edit` / `type-exec` / `bounded` | school spec with tailscale on | same ordering, path, `wantedBy`, `tailscale set`, `Type=exec` and loop bounds as the fixture |
+| `school-upstream-autoconnect` | that, and the base has the unit | spec has `tailscaled-autoconnect` |
+| `secure-travel-tailscale-on` | secure-travel spec and base tailscale on | spec keeps tailscale on |
+| `secure-travel-autoconnect-allowed` | that, and the base has the unit | spec has `tailscaled-autoconnect` |
+| `secure-travel-outbound-only` | secure-travel spec with tailscale on | `openFirewall` off, port closed, `tailscale0` untrusted |

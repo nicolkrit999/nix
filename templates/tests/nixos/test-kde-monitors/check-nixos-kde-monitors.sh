@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KDE monitor-plan checker (twins of the minimal fixture host plus the real hosts).
+# KDE monitor-plan checker (twins of the minimal fixture host only).
 #
 # Usage:
 #   bash check-nixos-kde-monitors.sh
@@ -53,8 +53,8 @@ unset json
 done
 
 echo ""
-if [[ $((PASS + FAIL)) -lt 20 ]]; then
-  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 20); refusing to pass.${NC}"
+if [[ $((PASS + FAIL)) -lt 26 ]]; then
+  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 26); refusing to pass.${NC}"
   exit 1
 fi
 echo -e "${DIM}──────────────────────────────────────────────────────────────────────${NC}"

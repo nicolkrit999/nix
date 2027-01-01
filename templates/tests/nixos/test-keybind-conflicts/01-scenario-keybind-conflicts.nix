@@ -4,13 +4,23 @@ let
   lib = flake.inputs.nixpkgs.lib;
 
   fx = import ../../lib/fixture-host.nix flake;
-  driftwmFixture = tools: (fx.mkNixos [{
-    myconfig.programs = lib.genAttrs [ "driftwm" "waybar-driftwm" ] (_: { enable = lib.mkForce true; })
-      // lib.genAttrs [ "vicinae" "swayosd" ] (_: { enable = lib.mkForce tools; });
-  }]).config;
-  driftwmFixtures = {
-    fixture-driftwm = driftwmFixture false;
-    fixture-driftwm-tools = driftwmFixture true;
+  fixtureWith = on: off: extra: (fx.mkNixos [
+    {
+      myconfig.programs = lib.genAttrs on (_: { enable = lib.mkForce true; })
+        // lib.genAttrs off (_: { enable = lib.mkForce false; });
+    }
+    extra
+  ]).config;
+  compositors = [ "hyprland" "mango" "driftwm" "niri" "gnome" "kde" "cosmic" ];
+  fixtures = {
+    fixture-driftwm = fixtureWith [ "driftwm" "waybar-driftwm" ] [ "vicinae" "swayosd" ] { };
+    fixture-all = fixtureWith
+      (compositors ++ [ "waybar-hyprland" "waybar-mango" "waybar-driftwm" "waybar-niri" "vicinae" "swayosd" ]) [ ]
+      { myconfig.programs.gnome.wmKeybindings = { minimize = [ "<Super>h" ]; toggle-maximized = [ "<Super>m" ]; }; };
+  };
+  fixtureCompositors = {
+    fixture-driftwm = [ "driftwm" ];
+    fixture-all = compositors;
   };
 
   hostNames = [ "nixos-desktop" "nixos-laptop" ];
@@ -268,7 +278,7 @@ let
     (_: c:
       let d = (hmOf c).wayland.windowManager.driftwm; in
       { binds = d.settings.keybindings; inherit (d) checkConfig; })
-    (driftwmFixtures // lib.filterAttrs (_: c: enabled c "driftwm") variants);
+    fixtures;
 
   cosmicShadowKeys = [ "super+escape" "shift+super+escape" "super+q" "super+f11" "super+t" ];
   cosmicBindChecks = all:
@@ -309,14 +319,18 @@ let
   perVariant = _name: c:
     lib.optionalAttrs (enabled c "hyprland") (hyprChecks c)
     // lib.optionalAttrs (enabled c "mango") (mangoChecks c)
-    // lib.optionalAttrs (enabled c "driftwm") (driftwmChecks c)
     // lib.optionalAttrs (enabled c "niri") (niriChecks c)
     // lib.optionalAttrs (enabled c "gnome") (gnomeChecks c)
     // lib.optionalAttrs (enabled c "kde") (kdeChecks c)
     // lib.optionalAttrs (enabled c "cosmic") (cosmicChecks c);
 
+  fixtureResults = name: c:
+    let off = lib.filter (n: !(enabled c n)) fixtureCompositors.${name}; in
+    { "fixture-enables-its-compositors" = chk (off == [ ]) "not enabled: ${toString off}"; }
+    // perVariant name c
+    // lib.optionalAttrs (enabled c "driftwm") (driftwmChecks c);
+
   isFail = lib.hasPrefix "FAIL";
-  laptop = variants."nixos-laptop";
   synthMedia = k: { action.spawn = [ "true" ]; } // lib.optionalAttrs (lib.elem k lockedMediaKeys) { allow-when-locked = true; };
   synthNiri = {
     binds =
@@ -326,7 +340,7 @@ let
         "Mod+Shift+R".action.spawn = [ "niri" "msg" "action" "load-config-file" ];
       };
     startup = [ [ "foot" ] ];
-    actions = niriActionSets laptop;
+    actions = niriActionSets fixtures.fixture-all;
   };
   niriMut = f: niriBindChecks (synthNiri // { binds = f synthNiri.binds; });
   synthCosmic = [
@@ -357,7 +371,7 @@ let
   ];
 in
 {
-  results = lib.mapAttrs (_: driftwmChecks) driftwmFixtures
+  results = lib.mapAttrs fixtureResults fixtures
     // lib.filterAttrs (_: v: v != { }) (lib.mapAttrs perVariant variants);
 
   driftwm = {
@@ -378,7 +392,7 @@ in
       in
       chk (lib.filter (k: lib.elem k (map plusNorm sc)) (map plusNorm cm) != [ ]) "kde collision matcher misses a case-variant collision";
     "niri-action-lists-parsed" =
-      let a = niriActionSets laptop; in
+      let a = niriActionSets fixtures.fixture-all; in
       chk (lib.elem "close-window" a.bindable && lib.elem "spawn" a.bindable && !(lib.elem "load-config-file" a.bindable) && lib.elem "load-config-file" a.ipc && lib.elem "focus-column-first" a.ipc && !(lib.elem "reload-config" a.ipc) && builtins.length a.bindable > 100)
         "niri action lists wrong: bindable ${toString (builtins.length a.bindable)}, ipc ${toString (builtins.length a.ipc)}";
     "niri-synthetic-baseline-passes" =

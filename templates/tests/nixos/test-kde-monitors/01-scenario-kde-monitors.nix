@@ -88,13 +88,15 @@ let
     ++ lib.optional (!(lib.hasSuffix "is-kde-session" (toString (get [ "Service" "ExecCondition" ])))) "ExecCondition is not the is-kde-session script"
     ++ lib.optional (!(lib.elem "graphical-session.target" (lib.attrByPath [ "Install" "WantedBy" ] [ ] s))) "not WantedBy graphical-session.target";
 
-  desktop = flake.nixosConfigurations.nixos-desktop;
-  laptop = flake.nixosConfigurations.nixos-laptop;
-  lm = laptop.config.myconfig.programs.kde.monitors;
-  edpLaptop = lib.findFirst (m: m.output == "eDP-1") null lm;
-  dm = desktop.config.myconfig.programs.kde.monitors;
-  desktopPlan = (hmOf desktop).xdg.configFile."kde-monitors/plan" or null;
-  laptopPlan = (hmOf laptop).xdg.configFile."kde-monitors/plan" or null;
+  msDesk = [
+    { output = "DP-1"; width = 3840; height = 2160; refresh = 240; scale = 1.5; x = 1440; y = 560; }
+    { output = "DP-2"; width = 3840; height = 2160; refresh = 144; scale = 1.5; x = 0; y = 0; transform = 90; }
+    { output = "HDMI-A-1"; width = 1920; height = 1080; refresh = 60; mirror = "DP-1"; }
+    fallback
+  ];
+  msPanel = [{ output = "eDP-1"; width = 3200; height = 2000; refresh = 120; } fallback];
+  tDesk = twin msDesk true;
+  tPanel = twin msPanel true;
 
   checks = {
     "plan: 2 enabled (rotated + mirror replica) + disabled + fallback equals the prediction" = failIf (planProblems tA (predictPlan msA));
@@ -140,17 +142,12 @@ let
       if serviceOf tOff == null && planFile tOff == null then ok else "FAIL: service or plan present with kde off";
     "service: control, the checker flags a missing service" = detects "missing service" (svcProblems tB);
 
-    "real laptop: eDP-1 3200x2000@120" =
-      failIf (lib.optional (edpLaptop == null) "eDP-1 missing"
-        ++ lib.optionals (edpLaptop != null) (lib.concatMap (k: lib.optional (edpLaptop.${k} != { width = 3200; height = 2000; refresh = 120; enable = true; }.${k}) "eDP-1.${k} is ${builtins.toJSON edpLaptop.${k}}") [ "width" "height" "refresh" "enable" ]));
-    "real laptop: plan equals the prediction from its own monitors" =
-      failIf (if laptopPlan == null then [ "no plan file" ] else lib.optional (linesOf laptopPlan.text != predictPlan lm) "plan differs from prediction");
-    "real laptop: no monitors assertion fails" = failIf (monitorFailing laptop);
-    "real desktop: plan equals the prediction from its own monitors, HDMI-A-1 mirrors DP-1" =
-      failIf (if desktopPlan == null then [ "no plan file" ] else
-      lib.optional (linesOf desktopPlan.text != predictPlan dm) "plan differs from prediction"
-      ++ lib.optional (!(lib.any (l: lib.hasInfix "output.HDMI-A-1.mirror.DP-1" l) (linesOf desktopPlan.text))) "HDMI-A-1 does not mirror DP-1");
-    "real desktop: no monitors assertion fails" = failIf (monitorFailing desktop);
+    "plan: single panel with a fallback equals the prediction" = failIf (planProblems tPanel (predictPlan msPanel));
+    "assert: single panel with a fallback raises no monitors assertion" = failIf (monitorFailing tPanel);
+    "plan: external mirror twin equals the prediction, HDMI-A-1 mirrors DP-1" =
+      failIf (planProblems tDesk (predictPlan msDesk)
+        ++ lib.optional (planFile tDesk == null || !(lib.any (l: lib.hasInfix "output.HDMI-A-1.mirror.DP-1" l) (linesOf (planFile tDesk).text))) "HDMI-A-1 does not mirror DP-1");
+    "assert: external mirror twin raises no monitors assertion" = failIf (monitorFailing tDesk);
   };
 
   safe = v: let t = builtins.tryEval (builtins.deepSeq v v); in if t.success then t.value else "FAIL: eval error";

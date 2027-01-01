@@ -34,20 +34,10 @@ run_check() {
   rm -f "$stderr_file"
 }
 
-activation_expr() {
-  case "$1" in
-    desktop) echo "(f.nixosConfigurations.nixos-desktop.config.home-manager.users.krit.home)" ;;
-    laptop) echo "(f.nixosConfigurations.nixos-laptop.config.home-manager.users.krit.home)" ;;
-    nas) echo "(f.homeConfigurations.\"krit@Nicol-NAS\".config.home)" ;;
-    mac) echo "(f.darwinConfigurations.Krits-MacBook-Pro.config.home-manager.users.krit.home)" ;;
-  esac
-}
+SCENARIO="$DIR/01-scenario-ext-dotfiles-mappings.nix"
 
 dump_activation() {
-  local h="$1"
-  nix eval --raw --impure --expr \
-    "let f = builtins.getFlake \"path:$FLAKE_ROOT\"; in $(activation_expr "$h").activation.syncBackDotfilesPrivate.data" \
-    > "$WORK/act-$h.sh"
+  nix eval --raw --impure --file "$SCENARIO" "act-$1" > "$WORK/act-$1.sh"
 }
 
 echo ""
@@ -57,7 +47,7 @@ for h in desktop laptop nas mac; do
   echo -e "\n${BOLD}$h${NC}"
   run_check "check-$h-leaves-unique"   "no leaf in two enabled packages"
   run_check "check-$h-extra-disjoint"  "extraMappings keys disjoint from package leaves"
-  run_check "check-$h-hostname-known"  "hostname has a packagesPerHost entry"
+  run_check "check-$h-hostname-known"  "real host source hostname has a packagesPerHost entry"
   run_check "check-$h-packages-exist"  "every enabled package exists in packageLeaves"
   run_check "check-$h-links"           "home.file links match mappings (target, force)"
   run_check "check-$h-syncback-calls"  "activation sync_back calls match syncBack ∩ mappings"
@@ -160,13 +150,12 @@ broken=$(extract_fn "$WORK/act-mac.sh" | sed -E 's#^( *)run (/nix/store/[a-z0-9]
 if ! mac_store_guard "$broken" "$(extract_fn "$WORK/act-desktop.sh")" >/dev/null; then pass
 else fail "$label" "a bare rm -rf was not caught by the guard"; fi
 
-echo -e "\n${BOLD}sandbox run of the real desktop activation${NC}"
+echo -e "\n${BOLD}sandbox run of the desktop activation${NC}"
 realise_desktop_refs() {
   local -a targets
   mapfile -t targets < <(nix eval --raw --impure --expr "
     let
-      f = builtins.getFlake \"path:$FLAKE_ROOT\";
-      ctx = builtins.getContext $(activation_expr desktop).activation.syncBackDotfilesPrivate.data;
+      ctx = builtins.getContext (import $SCENARIO).act-desktop;
       target = n: let c = ctx.\${n}; in
         if c ? outputs then \"\${n}^\${builtins.concatStringsSep \",\" c.outputs}\"
         else if c.allOutputs or false then \"\${n}^*\"

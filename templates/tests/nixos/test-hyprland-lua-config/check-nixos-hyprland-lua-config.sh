@@ -35,7 +35,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 echo ""
-echo -e "${BOLD}=== Hyprland lua config (both hosts + Hyprland specialisations) ===${NC}"
+echo -e "${BOLD}=== Hyprland lua config (fixture host + Hyprland specialisations) ===${NC}"
 echo ""
 
 if ! nix eval --json --impure --file "$SCENARIO" results >"$WORK/results.json" 2>"$WORK/err"; then

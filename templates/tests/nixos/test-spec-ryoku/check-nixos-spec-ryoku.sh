@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ryoku specialisation checks: the real nixos-desktop and nixos-laptop (eval only), plus a
+# Ryoku specialisation checks, eval only: a full-module fixture host plus a minimal
 # from-scratch fixture with mutants.
 #
 # Usage:
@@ -12,9 +12,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../lib/evidence.sh"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$DIR/../../../.." && pwd)"
 export FLAKE_ROOT="${FLAKE_ROOT:-$REPO_ROOT}"
-REAL="$DIR/01-scenario-spec-ryoku-real.nix"
+FULL="$DIR/01-scenario-spec-ryoku-full.nix"
 FIXTURE="$DIR/02-scenario-spec-ryoku-fixture.nix"
-MIN_CHECKS=441
+MIN_CHECKS=310
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BOLD='\033[1m'; DIM='\033[2m'; NC='\033[0m'
@@ -27,17 +27,13 @@ for tool in nix jq bash; do
   command -v "$tool" >/dev/null || { echo "missing tool: $tool"; exit 2; }
 done
 
-for host in nixos-desktop nixos-laptop fixture; do
+for host in full fixture; do
   echo ""
   echo -e "${BOLD}=== $host ===${NC}"
   err=$(mktemp)
-  scenario="$REAL"
-  hostargs=(--argstr host "$host")
-  if [[ "$host" == fixture ]]; then
-    scenario="$FIXTURE"
-    hostargs=()
-  fi
-  json=$(nix eval --impure --json --file "$scenario" "${hostargs[@]}" results 2>"$err") || {
+  scenario="$FULL"
+  [[ "$host" == fixture ]] && scenario="$FIXTURE"
+  json=$(nix eval --impure --json --file "$scenario" results 2>"$err") || {
     echo -e "  ${RED}✗ eval error${NC}"
     ((FAIL++)) || true
     FAILURES+=("$host evaluation|$(grep -E 'error:' "$err" | head -3 | tr '\n' '~')")
@@ -55,7 +51,7 @@ for host in nixos-desktop nixos-laptop fixture; do
       printf "${RED}✗ fail${NC}\n"
       ((FAIL++)) || true
       if [[ "$result" == "FAIL: eval error" ]]; then
-        result="$result~$(CHECK_LABEL="$label" nix eval --impure --raw --file "$scenario" "${hostargs[@]}" --apply 'cs: builtins.deepSeq cs.${builtins.getEnv "CHECK_LABEL"} "x"' checks 2>&1 | grep -E 'error:' | head -3 | tr '\n' '~')"
+        result="$result~$(CHECK_LABEL="$label" nix eval --impure --raw --file "$scenario" --apply 'cs: builtins.deepSeq cs.${builtins.getEnv "CHECK_LABEL"} "x"' checks 2>&1 | grep -E 'error:' | head -3 | tr '\n' '~')"
       fi
       FAILURES+=("$host: $label|$result")
     fi

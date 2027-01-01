@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MIME default resolution checker: real-host evals plus a hermetic GIO / xdg-mime sandbox.
+# MIME default resolution checker: fixture-host evals plus a hermetic GIO / xdg-mime sandbox.
 #
 # Usage:
 #   bash check-nixos-mime-resolution.sh
@@ -12,7 +12,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$DIR/../../../.." && pwd)"
 export FLAKE_ROOT="${FLAKE_ROOT:-$REPO_ROOT}"
 SCENARIO="$DIR/01-scenario-mime-resolution.nix"
-HOSTS=(nixos-desktop nixos-laptop)
+HOSTS=(fixture)
 
 if [[ "${1:-}" == "--sandbox" ]]; then
   WORK="$2"
@@ -152,14 +152,11 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 for host in "${HOSTS[@]}"; do
-  (
-    for attr in results profileResults; do
-      nix eval --impure --json --file "$SCENARIO" --argstr host "$host" "$attr" >"$WORK/$host.$attr.json" 2>"$WORK/$host.$attr.err" || echo 1 >"$WORK/$host.$attr.rc"
-    done
-    nix eval --impure --raw --file "$SCENARIO" --argstr host "$host" mimeappsList >"$WORK/$host.mimeapps" 2>"$WORK/$host.list.err" || echo 1 >"$WORK/$host.list.rc"
-  ) &
+  for attr in results profileResults; do
+    nix eval --impure --json --file "$SCENARIO" "$attr" >"$WORK/$host.$attr.json" 2>"$WORK/$host.$attr.err" || echo 1 >"$WORK/$host.$attr.rc"
+  done
+  nix eval --impure --raw --file "$SCENARIO" mimeappsList >"$WORK/$host.mimeapps" 2>"$WORK/$host.list.err" || echo 1 >"$WORK/$host.list.rc"
 done
-wait
 
 report() {
   local host="$1" attr="$2" json="$WORK/$1.$2.json" checks_attr=checks
@@ -179,7 +176,7 @@ report() {
       printf "${RED}✗ fail${NC}\n"
       ((FAIL++)) || true
       if [[ "$result" == "FAIL: eval error" ]]; then
-        result="$result~$(CHECK_LABEL="$label" nix eval --impure --raw --file "$SCENARIO" --argstr host "$host" --apply 'cs: builtins.deepSeq cs.${builtins.getEnv "CHECK_LABEL"} "x"' "$checks_attr" 2>&1 | grep -E 'error:' | head -3 | tr '\n' '~')"
+        result="$result~$(CHECK_LABEL="$label" nix eval --impure --raw --file "$SCENARIO" --apply 'cs: builtins.deepSeq cs.${builtins.getEnv "CHECK_LABEL"} "x"' "$checks_attr" 2>&1 | grep -E 'error:' | head -3 | tr '\n' '~')"
       fi
       FAILURES+=("$host: $label|$result")
     fi
@@ -226,8 +223,8 @@ if [[ $LIST_OK -eq 1 ]]; then
 fi
 
 echo ""
-if [[ $((PASS + FAIL)) -lt 90 ]]; then
-  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 90); refusing to pass.${NC}"
+if [[ $((PASS + FAIL)) -lt 45 ]]; then
+  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 45); refusing to pass.${NC}"
   exit 1
 fi
 echo -e "${DIM}──────────────────────────────────────────────────────────────────────${NC}"

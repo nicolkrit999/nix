@@ -17,31 +17,38 @@ let
   force = x: builtins.deepSeq (builtins.attrNames x) "ok";
   build = wallpapers: mk { wm = "hyprland"; inherit wallpapers; };
 
-  hosts = [ "nixos-desktop" "nixos-laptop" ];
-  wallpapersOf = h: flake.nixosConfigurations.${h}.config.myconfig.constants.wallpapers;
+  entry = name: targetMonitor: still // {
+    inherit targetMonitor;
+    wallpaperURL = "https://example.invalid/${name}.png";
+  };
+  withVideo = name: w: w // {
+    videoURL = "https://example.invalid/${name}.mp4";
+    videoSHA256 = still.wallpaperSHA256;
+  };
+  layouts = {
+    desktop = [
+      (withVideo "desk-dp1" (entry "desk-dp1" "DP-1"))
+      (withVideo "desk-dp2" (entry "desk-dp2" "DP-2"))
+      (entry "desk-star" "*")
+    ];
+    laptop = [ (entry "lap-edp1" "eDP-1") (entry "lap-star" "*") ];
+  };
   nix32 = s: builtins.match "[0-9a-df-np-sv-z]{52}" s != null;
-  hashOk = url: sha: url == "" || nix32 sha;
-  entryOk = w: hashOk w.wallpaperURL w.wallpaperSHA256 && hashOk w.gifURL w.gifSHA256 && hashOk w.videoURL w.videoSHA256
-    && (w.wallpaperURL != "" || w.gifURL != "" || w.videoURL != "");
   isVideo = w: w.videoURL != "" || w.gifURL != "";
   pathLine = drv: builtins.head (builtins.match ".*(export PATH=\"[^\n]*)\n.*" drv.package.text);
   hasInput = drv: name: lib.hasInfix "-${name}-" (pathLine drv);
   count = needle: hay: builtins.length (lib.splitString needle hay) - 1;
   guard = b: if b then "ok" else "FAIL";
 
-  realFor = h:
+  layoutFor = h:
     let
-      ws = wallpapersOf h;
-      targets = map (w: w.targetMonitor) ws;
+      ws = layouts.${h};
       mkWm = wm: mk { inherit wm; wallpapers = ws; };
       hypr = mkWm "hyprland";
       mango = mkWm "mango";
       niri = mkWm "niri";
     in
     {
-      nonEmpty = guard (ws != [ ]);
-      hashes = guard (builtins.all entryOk ws);
-      uniqueTargets = guard (builtins.length (lib.unique targets) == builtins.length targets);
       needsAwww = guard (hypr.needsAwww == builtins.any (w: !(isVideo w)) ws);
       needsMpv = guard (hypr.needsMpv == builtins.any isVideo ws);
       launcherText = builtins.unsafeDiscardStringContext hypr.launcher.text;
@@ -150,15 +157,16 @@ let
     specific = [{ monitor = "DP-1"; path = lockPath "lock-dp1"; } { monitor = "DP-2"; path = lockPath "lock-dp2"; }];
     catchAll = lockPath "lock-star";
   };
-  desktopStatics = lib.filter (w: w.wallpaperURL != "") (wallpapersOf "nixos-desktop");
-  desktopCatchAll = lib.findFirst (w: w.targetMonitor == "*") null desktopStatics;
-  desktopSpecific = lib.filter (w: w.targetMonitor != "*") desktopStatics;
-  desktopHm = H.getHm flake.nixosConfigurations.nixos-desktop.config;
-  laptopWs = wallpapersOf "nixos-laptop";
-  laptopEdp = lib.findFirst (w: w.targetMonitor == "eDP-1") null laptopWs;
-  laptopStar = lib.findFirst (w: w.targetMonitor == "*") null laptopWs;
-  fetchPath = w: builtins.unsafeDiscardStringContext "${pkgs.fetchurl { url = w.wallpaperURL; sha256 = w.wallpaperSHA256; }}";
-  laptopBgs = (H.getHm flake.nixosConfigurations.nixos-laptop.config).programs.hyprlock.settings.background;
+  fx = import ../../../lib/fixture-host.nix flake;
+  fullHost = layout: fx.mkNixos [{
+    myconfig.programs.hyprland.enable = true;
+    myconfig.stylix.enable = true;
+    myconfig.constants.theme.catppuccin = false;
+    myconfig.constants.wallpapers = layouts.${layout};
+  }];
+  deskFull = (fullHost "desktop").config;
+  deskHm = H.getHm deskFull;
+  lap = fullHost "laptop";
   fb = emptyWm.myconfig.constants;
   fallbackPath = builtins.unsafeDiscardStringContext "${pkgs.fetchurl { url = fb.fallbackWallpaperURL; sha256 = fb.fallbackWallpaperSHA256; }}";
   usesFallback = x: lib.hasInfix fallbackPath (builtins.unsafeDiscardStringContext (builtins.toJSON x));
@@ -168,7 +176,6 @@ let
   videoOnlyPaths = [ (storePath "https://example.invalid/video-only-primary.mp4") (storePath "https://example.invalid/gif-only-second.gif") explicitThird ];
   kdeWallpapers = map builtins.unsafeDiscardStringContext (H.getHm videoKdeCfg).programs.plasma.workspace.wallpaper;
   mentions = needle: x: lib.hasInfix needle (builtins.unsafeDiscardStringContext (builtins.toJSON x));
-  lap = flake.nixosConfigurations.nixos-laptop;
   videoOnlyEntry = still // { wallpaperURL = ""; wallpaperSHA256 = ""; videoURL = "https://example.invalid/stylix-video.mp4"; videoSHA256 = still.wallpaperSHA256; };
   lapImage = ws: builtins.unsafeDiscardStringContext "${(lap.extendModules { modules = [{ myconfig.constants.wallpapers = lib.mkForce ws; }]; }).config.stylix.image}";
 in
@@ -216,27 +223,18 @@ in
     let j = builtins.unsafeDiscardStringContext (builtins.toJSON (bgsOf (lockHost "29-lock-desc-video")));
     in !lib.hasInfix "lock-dp3-video" j && !lib.hasInfix "lock-star-video" j && !lib.hasInfix "DP-3" j
   );
-  lockRealLaptop = guard (laptopEdp != null && laptopStar != null && lockOk
-    { specific = [{ monitor = "eDP-1"; path = fetchPath laptopEdp; }]; catchAll = fetchPath laptopStar; }
-    laptopBgs);
-  lockReal = guard (
-    let
-      dcfg = flake.nixosConfigurations.nixos-desktop.config;
-      catppuccinOn = dcfg.myconfig.constants.theme.catppuccin;
-      dbgs = desktopHm.programs.hyprlock.settings.background;
-    in
-    desktopStatics != [ ]
-    && lockOk
+  lockFullLaptop = guard (lockOk
+    { specific = [{ monitor = "eDP-1"; path = lockPath "lap-edp1"; }]; catchAll = lockPath "lap-star"; }
+    (bgsOf lap.config));
+  lockFullDesktop = guard (
+    let dbgs = bgsOf deskFull; in
+    lockOk
       {
-        specific = map (w: { monitor = w.targetMonitor; path = fetchPath w; }) desktopSpecific;
-        catchAll = if desktopCatchAll != null then fetchPath desktopCatchAll else fallbackPath;
+        specific = [{ monitor = "DP-1"; path = lockPath "desk-dp1"; } { monitor = "DP-2"; path = lockPath "desk-dp2"; }];
+        catchAll = lockPath "desk-star";
       }
       dbgs
-    && (
-      if catppuccinOn
-      then desktopHm.catppuccin.hyprlock.enable && builtins.all bgPlain dbgs
-      else !desktopHm.catppuccin.hyprlock.enable && builtins.all bgPlain dbgs && ourConf dcfg == [ ]
-    )
+    && !deskHm.catppuccin.hyprlock.enable && builtins.all bgPlain dbgs && ourConf deskFull == [ ]
   );
   lockCatppuccinDesktop = guard (
     let c = lockHost "34-lock-catppuccin-desktop"; bgs = bgsOf c;
@@ -346,5 +344,5 @@ in
   dollarParen = force (build [ (still // { targetMonitor = "$(hostname)"; }) ]);
   backtick = force (build [ (still // { targetMonitor = "`id`"; }) ]);
   control = force (build [ (still // { targetMonitor = "DP-1"; }) (still // { targetMonitor = "desc:Foo Bar 123"; }) (still // { targetMonitor = "*"; }) ]);
-  real = lib.genAttrs hosts realFor;
+  layout = lib.genAttrs (builtins.attrNames layouts) layoutFor;
 }

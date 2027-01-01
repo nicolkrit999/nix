@@ -1,6 +1,6 @@
 # test-idle-lock-wiring
 
-Wiring contract for the idle/lock chain of the REAL `nixos-desktop` and `nixos-laptop` configurations: the generated hypridle listeners and their nix-busy guard, the hyprlock PAM service, swaync versus a shell's notifications, and the SDDM theme modules. The coffee linger directory in the impermanence persist list is checked on a minimal fixture host (coffee + impermanence only), not on the real hosts. It does not test which WMs, shells or SDDM theme a host picks.
+Wiring contract for the idle/lock chain on two from-scratch fixture hosts (`pixie`: sddm-pixie with default hypridle timeouts; `qylock`: sddm-qylock with custom timeouts; both with Hyprland, hypridle, media-idle-inhibit and impermanence): the generated hypridle listeners and their nix-busy guard, the hyprlock PAM service, swaync versus a shell's notifications, and the SDDM theme modules. The coffee linger directory in the impermanence persist list is checked on a third minimal fixture. No real host is read.
 
 ## Run
 
@@ -18,11 +18,11 @@ Or from inside the directory:
 bash check-nixos-idle-lock-wiring.sh
 ```
 
-Needs `nix`, `jq`, `bash`. Eval plus one tiny build (the `nix-busy` script is read at eval time); about 25 s per host.
+Needs `nix`, `jq`, `bash`. Eval plus one tiny build (the `nix-busy` script is read at eval time); about 25 s per fixture.
 
 ## How it works
 
-`01-scenario-idle-lock-wiring.nix` takes `{ host }`, loads `flake.nixosConfigurations.<host>` via `builtins.getFlake` (`FLAKE_ROOT` is exported by the runner) and exposes `results`, an attrset of `label -> "ok" | "FAIL: ..."`. Every property is a function from a config to a list of problems; the real config must give `[]`. A `control(...)` check applies the SAME function to a broken `extendModules` twin (or a literal bad input) and passes only when a problem is reported. `02-scenario-coffee-linger.nix` takes no host: it builds `template-host-minimal` through `lib/fixture-host.nix` with only coffee and impermanence forced on. `check-nixos-idle-lock-wiring.sh` runs the first scenario per host and the second once, and refuses to pass with fewer than 45 checks. Results go through `builtins.tryEval`, which turns a module-system throw (e.g. conflicting `mkForce` definitions in a twin) into `FAIL: eval error`; for such a check the script re-evaluates that one check without `tryEval` and prints the `error:` lines and their `at` locations.
+`01-scenario-idle-lock-wiring.nix` takes `{ host }` (the fixture name), builds it on `template-host-minimal` through `lib/fixture-host.nix` (`FLAKE_ROOT` is exported by the runner) and exposes `results`, an attrset of `label -> "ok" | "FAIL: ..."`. Every property is a function from a config to a list of problems; the fixture config must give `[]`. A `control(...)` check applies the SAME function to a broken `extendModules` twin (or a literal bad input) and passes only when a problem is reported. `02-scenario-coffee-linger.nix` takes no host: it builds `template-host-minimal` through `lib/fixture-host.nix` with only coffee and impermanence forced on. `check-nixos-idle-lock-wiring.sh` runs the first scenario per fixture and the second once, and refuses to pass with fewer than 45 checks. Results go through `builtins.tryEval`, which turns a module-system throw (e.g. conflicting `mkForce` definitions in a twin) into `FAIL: eval error`; for such a check the script re-evaluates that one check without `tryEval` and prints the `error:` lines and their `at` locations.
 
 Busy guard: each hypridle `on-timeout` has the form `<store>-nix-busy && exit 0; <command>`. When nix is busy the guard exits 0 and the command is skipped; otherwise `pgrep` fails and the command runs. The test pins that shape (`&&`, then `;`, a real command after it) and reads the `nix-busy` script body at eval time: it must contain `pgrep` for nix build / nixos-rebuild and must not swallow the status (`|| true`, `exit N`, `set -e`), because that would make the guard skip every on-timeout or none. This is the nearest eval-only stand-in for "on-timeout runs when not busy"; a real idle run (a compositor, hypridle and a busy nix process) is NOT covered.
 
@@ -32,7 +32,7 @@ SDDM: the exclusivity check is split from the wiring check because enabling both
 
 ## Checks
 
-### Both real hosts
+### Both fixtures
 | Check | Expected |
 |-------|----------|
 | hypridle listeners | exactly 3 listeners; each `on-timeout` is `<nix-busy> && exit 0; <cmd>` with one shared guard script and a non-`exit` command; dim runs `backlight-dim dim` and its `on-resume` `backlight-dim restore`, lock runs `loginctl lock-session`, screen-off switches dpms off; no `on-resume` behind the guard; timeouts equal the hypridle options and strictly increase; `before_sleep_cmd` is `loginctl lock-session`; `lock_cmd` is the binary of a `universal-lock` package in `home.packages` followed by the `hyprlock` argument; every `on-timeout` appears in the generated `hypridle.conf` |

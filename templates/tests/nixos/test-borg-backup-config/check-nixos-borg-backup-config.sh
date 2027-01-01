@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real nixos-desktop and nixos-laptop borgmatic configs: excludes lint, sops wiring, repository, timer.
+# Both borg-backup modules on fixture hosts: excludes lint, sops wiring, repository, timer.
 #
 # Usage:
 #   bash check-nixos-borg-backup-config.sh
@@ -26,7 +26,7 @@ FAIL=0
 declare -a FAILURES=()
 
 echo ""
-echo -e "${BOLD}=== borgmatic on the real nixos-desktop and nixos-laptop hosts ===${NC}"
+echo -e "${BOLD}=== borgmatic: desktop and laptop backup modules ===${NC}"
 echo ""
 
 err=$(mktemp)
@@ -103,9 +103,9 @@ if ! exp=$(nix eval --json --impure --file "$EXPORT" 2>"$err"); then
   echo -e "${RED}${BOLD}EVAL ERROR (excludes export):${NC} $(grep -E 'error:' "$err" | head -3 | tr '\n' ' ')"
   exit 1
 fi
-echo "$exp" >"$WORK/real.json"
-game_policy desktop desktop "$WORK/real.json"
-game_policy laptop laptop "$WORK/real.json"
+echo "$exp" >"$WORK/fixtures.json"
+game_policy desktop desktop "$WORK/fixtures.json"
+game_policy laptop laptop "$WORK/fixtures.json"
 
 printf '%s' '{"bad":["/home/*/.local/share/Steam"],"none":[]}' >"$WORK/planted.json"
 bad_lost=$(excluded_by bad "$WORK/planted.json")

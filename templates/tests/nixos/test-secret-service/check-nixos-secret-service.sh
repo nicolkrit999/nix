@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Single Secret Service design on the real nixos-desktop and nixos-laptop (base + every specialisation), eval only.
+# Single Secret Service design on the real nixos-desktop, nixos-laptop and an every-compositor fixture host (base + every specialisation), eval only.
 # Plus minimal-fixture positive cases and controls for browser pinning.
 #
 # Usage:
@@ -15,7 +15,7 @@ export FLAKE_ROOT="${FLAKE_ROOT:-$REPO_ROOT}"
 SCENARIO="$DIR/01-scenario-secret-service.nix"
 FIXTURE="$DIR/02-scenario-fixture-browsers.nix"
 RYOKU_FIXTURE="$DIR/03-scenario-fixture-ryoku-portal.nix"
-HOSTS=(nixos-desktop nixos-laptop)
+HOSTS=(nixos-desktop nixos-laptop wm-fixture)
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BOLD='\033[1m'; DIM='\033[2m'; NC='\033[0m'

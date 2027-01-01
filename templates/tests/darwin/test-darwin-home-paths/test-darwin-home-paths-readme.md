@@ -20,17 +20,17 @@ Runtime is about 1 to 2 minutes (lazy eval, no builds, one `nix eval` per check)
 
 ## How it works
 
-`01-scenario-darwin-home-paths.nix` loads the real flake (`FLAKE_ROOT`, default `/home/krit/nix`) and reads `darwinConfigurations.Krits-MacBook-Pro`. It sweeps rendered strings for the substring `/home/`: `home.file.*.text`, `xdg.configFile.*.text`, `home.sessionVariables`, `home.activation.*.data`, `system.activationScripts.*.text` (except the aggregate `script`), `environment.variables` and `sops.templates.*.path`.
+`01-scenario-darwin-home-paths.nix` builds its own fake Mac (`minimal-darwin`, all darwin module trees loaded, the module set a real Mac uses enabled explicitly in the scenario). No real host is evaluated; the Mac's own `hosts/Krits-MacBook-Pro/*.nix` are only linted as text. It sweeps rendered strings for the substring `/home/`: `home.file.*.text`, `xdg.configFile.*.text`, `home.sessionVariables`, `home.activation.*.data`, `system.activationScripts.*.text` (except the aggregate `script`), `environment.variables` and `sops.templates.*.path`.
 
-Two configurations are swept. The base host is the positive control and must be clean. The variant (`host.extendModules` forcing `krit.programs.librewolf`, `krit.programs.firefox` and `programs.thunderbird` on) activates those common modules; there the sweep also covers the Firefox/LibreWolf `user.js` files, both browsers' profile `settings` and the `sops.templates` paths (Thunderbird renders its `user.js` through a sops template under `/Users`).
+Two configurations are swept. The base fake host is the positive control and must be clean. The variant (`host.extendModules` forcing `krit.programs.librewolf`, `krit.programs.firefox` and `programs.thunderbird` on) activates those common modules; there the sweep also covers the Firefox/LibreWolf `user.js` files, both browsers' profile `settings` and the `sops.templates` paths (Thunderbird renders its `user.js` through a sops template under `/Users`).
 
-The variant only forces the module toggles it needs on top of the real host; it does not assert which programs the real host enables (a host choice). Control checks prove the sweeps can bite: the file-text sweep is non-empty, the base activation sweep and the variant sops-template sweep see `/Users` paths, and the variant checks that both browsers (and both LibreWolf profiles plus three `user.js` files) are actually active. The sops-template control runs on the variant, not the base host, because the base host may enable no module with a `/Users` sops template (only `attic-netrc` under `/run/secrets/rendered`).
+The variant only forces the three extra module toggles on top of the base fake host. Control checks prove the sweeps can bite: the file-text sweep is non-empty, the base activation sweep and the variant sops-template sweep see `/Users` paths, and the variant checks that both browsers (and both LibreWolf profiles plus three `user.js` files) are actually active. The sops-template control runs on the variant, not the base host, because the base fake host enables no module with a `/Users` sops template (only `attic-netrc` under `/run/secrets/rendered`).
 
-Regression guard: the browser modules derive the home from `moduleSystem` (darwin `/Users`, else `/home`), so the Firefox/LibreWolf `browser.download.dir`/`lastDir`, must follow the platform. Three variants force both browsers on: the Darwin host, `nixosConfigurations.template-host-minimal` (HM) and the standalone `homeConfigurations."krit@template-host-minimal"` (`moduleSystem == "home"`); the Linux two must resolve to `/home/<user>`. The Linux checks report `ok` when `nixosConfigurations` is hidden (Darwin IFD guard).
+Regression guard: the browser modules derive the home from `moduleSystem` (darwin `/Users`, else `/home`), so the Firefox/LibreWolf `browser.download.dir`/`lastDir`, must follow the platform. Three variants force both browsers on: the darwin fake host, `nixosConfigurations.template-host-minimal` (HM) and the standalone `homeConfigurations."krit@template-host-minimal"` (`moduleSystem == "home"`); the Linux two must resolve to `/home/<user>`. The Linux checks report `ok` when `nixosConfigurations` is hidden (Darwin IFD guard).
 
 ## Checks
 
-### base host
+### base fake host
 
 | Check | Expected |
 |-------|----------|
@@ -50,6 +50,13 @@ Regression guard: the browser modules derive the home from `moduleSystem` (darwi
 | Firefox/LibreWolf `user.js` | none contains `/home/` |
 | `programs.librewolf` / `programs.firefox` profile settings | none contains `/home/` |
 | LibreWolf package | the stock `pkgs.librewolf` (no wrapper script), no `~/.librewolf-policyroot` file, `programs.librewolf.policies` empty |
+
+### host sources (lint, no eval)
+
+| Check | Expected |
+|-------|----------|
+| `hosts/Krits-MacBook-Pro/*.nix` | none contains `/home/` |
+| control | the scan reads files and flags a synthetic `/home/` path |
 
 ### browser home regression guard
 

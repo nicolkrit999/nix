@@ -6,8 +6,8 @@ let
   chk = cond: msg: if cond then "ok" else "FAIL: ${msg}";
 
   hosts = {
-    desktop = { name = "nixos-desktop"; conf = "desktop-data"; other = "laptop-data"; time = "18:00"; onBattery = false; };
-    laptop = { name = "nixos-laptop"; conf = "laptop-data"; other = "desktop-data"; time = "10:00"; onBattery = true; };
+    desktop = { conf = "desktop-data"; other = "laptop-data"; time = "18:00"; onBattery = false; };
+    laptop = { conf = "laptop-data"; other = "desktop-data"; time = "10:00"; onBattery = true; };
   };
 
   asList = v: if builtins.isList v then v else [ v ];
@@ -25,10 +25,13 @@ let
 
   selftestList = [ "/home/*/ok" "/home/*/dotfiles " " /home/*/lead" "/home/*/.clouflared" "/dup" "/dup" ];
 
+  fixtures = import ./fixtures.nix flake;
+
   mk = key:
     let
       h = hosts.${key};
-      cfg = flake.nixosConfigurations.${h.name}.config;
+      sys = fixtures.${key};
+      cfg = sys.config;
       cfg' = { config = cfg; };
       bm = cfg.services.borgmatic.configurations;
       c = bm.${h.conf};
@@ -42,8 +45,7 @@ let
       repoHost = lib.head (lib.splitString "/" (lib.last (lib.splitString "@" repo.path)));
       onCal = asList (cfg.systemd.timers.borgmatic.timerConfig.OnCalendar or [ ]);
       acPower = cfg.systemd.services.borgmatic.unitConfig.ConditionACPower or null;
-      sys = flake.nixosConfigurations.${h.name};
-      noImperm = (sys.extendModules { modules = [{ myconfig.services.impermanence.enable = lib.mkForce false; }]; }).config;
+      noImperm = (sys.extendModules { modules = [{ myconfig.services.impermanence.enable = lib.mkOverride 10 false; }]; }).config;
       emptyPass = sys.extendModules { modules = [{ myconfig.krit.services.nas."${key}-borg-backup".passphraseFile = lib.mkForce ""; }]; };
       emptyKey = sys.extendModules { modules = [{ myconfig.krit.services.nas."${key}-borg-backup".sshKeyPath = lib.mkForce ""; }]; };
       sb = cfg.myconfig.services.lanzaboote;
@@ -112,7 +114,7 @@ let
           "excludes must contain /home/*/.ssh and /home/*/dotfiles-private and not /home/*/wallpapers-repo";
       "check-${key}-empty-secret-path-assertions-fire" =
         chk (failingWith "borg-backup" cfg' == [ ] && lib.length (failingWith "passphraseFile is empty" emptyPass) == 1 && lib.length (failingWith "sshKeyPath is empty" emptyKey) == 1)
-          "borg-backup assertions: real host must pass; empty passphraseFile and empty sshKeyPath must each fire exactly once";
+          "borg-backup assertions: the fixture host must pass; empty passphraseFile and empty sshKeyPath must each fire exactly once";
       "check-${key}-excludes-signing-key" =
         chk (keyExcluded sb.enable sb.pkiBundle excludes)
           "services.lanzaboote is on but its pkiBundle '${sb.pkiBundle}' is not an exclude pattern under /persist (the signing keys would be copied to the NAS repository)";

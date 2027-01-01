@@ -12,14 +12,19 @@ let
   detects = what: problems:
     if problems != [ ] then ok else "FAIL: control did not detect: ${what}";
 
-  # Minimal-fixture twins (stylix is on by default there); each replaces the base16 scheme so the
-  # palette is known, plus the theme constants. The real desktop's theme constants are replayed on a fixture twin at the end.
-  desktop = flake.nixosConfigurations.nixos-desktop;
+  # Minimal-fixture twins (stylix is on by default there); each replaces the base16 scheme so the palette is known.
   mocha = import (libDir + "/scheme-catppuccin-mocha.nix");
   violet = import (libDir + "/scheme-darkviolet.nix");
   nt = import (libDir + "/scheme-windows-nt-light.nix");
   twin = scheme: extras: fx.mkNixos ([{ stylix.base16Scheme = mk scheme; myconfig.programs.cosmic.enable = mk true; }] ++ extras);
-  desktopT = twin mocha [{ myconfig.constants.theme = lib.mapAttrs (_: mk) desktop.config.myconfig.constants.theme; }];
+  catOffT = twin mocha [{
+    myconfig.constants.theme = {
+      polarity = mk "dark";
+      catppuccin = mk false;
+      catppuccinFlavor = mk "mocha";
+      catppuccinAccent = mk "sapphire";
+    };
+  }];
   plain = { myconfig.constants.theme.catppuccin = mk false; };
 
   darkT = twin violet [ plain ];
@@ -273,18 +278,15 @@ in
     "theme: no corner radii, spacing, gaps or hint widths are written" =
       let b = builderOf darkT; in
       failIf (lib.concatMap (k: lib.optional (b.${k} or null != null) "${k} set") [ "corner_radii" "spacing" "gaps" "active_hint" "bg_color" "primary_container_bg" "secondary_container_bg" ]);
-    "theme: real desktop theme constants on a fixture host follow its base16 accent (base0D) in dark mode" =
-      let
-        t = desktopT;
-        th = themeOf t;
-      in
+    "theme: catppuccin off ignores the flavor and accent constants, dark accent is the scheme's base0D" =
+      let th = themeOf catOffT; in
       failIf (
         lib.optional (th.mode != "dark") "mode"
-        ++ lib.optional (!(isHex (accentOf t) mocha.palette.base0D)) "accent ${builtins.toJSON (accentOf t)}"
-        ++ lib.optional (!(slotIs t "gray_1" mocha.palette.base00)) "gray_1"
+        ++ lib.optional (!(isHex (accentOf catOffT) mocha.palette.base0D)) "accent ${builtins.toJSON (accentOf catOffT)}"
+        ++ lib.optional (!(slotIs catOffT "gray_1" mocha.palette.base00)) "gray_1"
       );
     "theme: every colour float round-trips through toString (no floatToString imprecision warning)" =
-      failIf (lib.concatMap themeColours [ darkT lightT accentT catT latteT catOverrideT desktopT ]);
+      failIf (lib.concatMap themeColours [ darkT lightT accentT catT latteT catOverrideT catOffT ]);
     "theme: control, an unrounded byte/255 float is detected as imprecise" =
       detects "236/255" (preciseProblems "x" { red = 236 / 255.0; });
     "theme: control, an illegal slot name is detected" =

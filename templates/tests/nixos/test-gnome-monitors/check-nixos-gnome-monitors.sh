@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GNOME monitors.xml checker (twins of the minimal fixture host plus the real desktop).
+# GNOME monitors.xml checker (twins of the minimal fixture host only).
 #
 # Usage:
 #   bash check-nixos-gnome-monitors.sh
@@ -53,8 +53,8 @@ unset json
 done
 
 echo ""
-if [[ $((PASS + FAIL)) -lt 20 ]]; then
-  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 20); refusing to pass.${NC}"
+if [[ $((PASS + FAIL)) -lt 40 ]]; then
+  echo -e "${RED}${BOLD}Only $((PASS + FAIL)) checks ran (expected at least 40); refusing to pass.${NC}"
   exit 1
 fi
 echo -e "${DIM}──────────────────────────────────────────────────────────────────────${NC}"

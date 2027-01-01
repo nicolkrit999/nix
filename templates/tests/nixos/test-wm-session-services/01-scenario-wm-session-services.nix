@@ -5,19 +5,14 @@ let
 
   fx = import ../../lib/fixture-host.nix flake;
   niriFixture = (fx.mkNixos [{ myconfig.programs.niri.enable = lib.mkForce true; }]).config;
+  coexisting = (fx.mkNixos [{
+    myconfig.programs.niri.enable = lib.mkForce true;
+    myconfig.programs.hyprland.enable = lib.mkForce true;
+    myconfig.programs.kde.enable = lib.mkForce true;
+    myconfig.programs.gnome.enable = lib.mkForce true;
+  }]).config;
 
-  hostNames = [ "nixos-desktop" "nixos-laptop" ];
   hmOf = c: c.home-manager.users.${c.myconfig.constants.user};
-  enabled = c: n: c.myconfig.programs.${n}.enable or false;
-
-  variants = lib.listToAttrs (lib.concatMap
-    (h:
-      let c = flake.nixosConfigurations.${h}.config; in
-      [{ name = h; value = c; }]
-      ++ map
-        (n: { name = "${h}+${n}"; value = c.specialisation.${n}.configuration; })
-        (builtins.attrNames c.specialisation))
-    hostNames);
 
   chk = cond: msg: if cond then "ok" else "FAIL: ${msg}";
   isFail = lib.hasPrefix "FAIL";
@@ -71,9 +66,10 @@ let
         "DISPLAY is set in: ${toString displaySet}";
     };
 
-  realResults = lib.filterAttrs (_: v: v != { })
-    (lib.mapAttrs (_: c: lib.optionalAttrs (enabled c "niri") (sessionChecks (niriFacts c))) variants);
-  results = { fixture-niri = sessionChecks (niriFacts niriFixture); } // realResults;
+  results = {
+    fixture-niri = sessionChecks (niriFacts niriFixture);
+    fixture-niri-with-hyprland-kde-gnome = sessionChecks (niriFacts coexisting);
+  };
 
   real = niriFacts niriFixture;
   mut = f: sessionChecks (real // f);
@@ -84,6 +80,8 @@ in
   inherit results;
 
   control = {
+    "coexisting-fixture-really-has-all-four" =
+      chk (lib.all (n: coexisting.myconfig.programs.${n}.enable) [ "niri" "hyprland" "kde" "gnome" ]) "one of niri/hyprland/kde/gnome is off, the coexistence checks are vacuous";
     "baseline-fixture-has-one-agent" =
       chk ((mut { })."niri-exactly-one-polkit-agent" == "ok") "unmutated fixture niri facts no longer show exactly one agent";
     "polkit-two-agents-fails" =

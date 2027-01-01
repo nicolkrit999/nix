@@ -1,8 +1,8 @@
 # test-darwin-module-defaults
 
-Eval-only test of the module-derived defaults of the darwin toplevel modules (`stylix-darwin`, `common-configuration-darwin`, `nix-darwin`, `user-darwin`, `home-packages-darwin`) on the REAL `Krits-MacBook-Pro`.
+Eval-only test of the module-derived defaults of the darwin toplevel modules (`stylix-darwin`, `common-configuration-darwin`, `nix-darwin`, `user-darwin`, `home-packages-darwin`) on a from-scratch fake Mac.
 
-Covers gap #8 (B10). Does not duplicate `test-darwin-host-contract` (primaryUser, uid, dock/finder, nixbld, gc, masApps, resolved pkgs) or `test-minimal-defaults` (bare constants-only host). Which programs the host enables is not asserted; only how the modules turn constants into settings.
+Covers gap #8 (B10). Does not duplicate `test-darwin-host-contract` (primaryUser, uid, dock/finder, nixbld, gc, masApps, resolved pkgs) or `test-minimal-defaults` (bare constants-only host). No real host is evaluated; only how the modules turn constants into settings is asserted.
 
 ## Run
 
@@ -24,9 +24,9 @@ Runtime is well under a minute (lazy eval, no builds).
 
 ## How it works
 
-`01-scenario-darwin-module-defaults.nix` loads the real flake (`FLAKE_ROOT`, default `/home/krit/nix`) and reads `darwinConfigurations.Krits-MacBook-Pro`, so config fixes are verified without a rebuild. Each `check-*` attribute is `"ok"` or `"FAIL: ..."`. `check-darwin-module-defaults.sh` runs `nix eval --raw --impure` per check and exits non-zero on any failure.
+`01-scenario-darwin-module-defaults.nix` builds a fake host with `templates/tests/lib/fixture-host-darwin.nix`, loading stylix, home-packages and kitty; it sets terminal kitty (enabled), shell fish, browser `""`, editor nvim, fileManager yazi, dark polarity. Each `check-*` attribute is `"ok"` or `"FAIL: ..."`. `check-darwin-module-defaults.sh` runs `nix eval --raw --impure` per check and exits non-zero on any failure.
 
-Each derived value is compared with the constant it comes from (polarity, hostname, darwinStateVersion, catppuccin, shell, editor), or checked against a forced variant of the host built with `extendModules` (light polarity, stylix off, zsh/bash, helix editor, alacritty terminal, bogus fileManager). `system.stateVersion` is only read and compared, never changed.
+Each derived value is compared with the constant it comes from (polarity, hostname, darwinStateVersion, catppuccin, shell, editor), or checked against a forced variant of the fake host built with `extendModules` (light polarity, stylix off, zsh/bash, helix editor, alacritty terminal, bogus fileManager). `system.stateVersion` is only read and compared, never changed.
 
 ## Checks
 
@@ -55,7 +55,7 @@ Each derived value is compared with the constant it comes from (polarity, hostna
 |-------|----------|
 | `check-dark-style-dark` | NSGlobalDomain.AppleInterfaceStyle for polarity dark |
 | `check-light-style-null` | control: polarity light leaves AppleInterfaceStyle unset (null) |
-| `check-polarity-is-dark` | this host's polarity (guards the dark branch above) |
+| `check-polarity-is-dark` | fixture polarity (guards the dark branch above) |
 
 ### common-configuration-darwin and nix-darwin
 
@@ -87,5 +87,5 @@ Each derived value is compared with the constant it comes from (polarity, hostna
 | `check-role-terminal-control` | control: a terminal whose program is disabled (alacritty) lands in systemPackages |
 | `check-role-editor-control` | control: constants.editor = helix installs the helix package |
 | `check-role-editor-translation` | editor nvim is translated to pkgs.neovim (no 'nvim' attr warning) |
-| `check-role-no-warnings` | no home-packages warning on the real host (empty browser is a silent opt-out) |
+| `check-role-no-warnings` | no home-packages warning (empty browser is a silent opt-out) |
 | `check-role-warning-control` | control: a role naming a non-package emits the home-packages warning |

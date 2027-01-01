@@ -1,10 +1,22 @@
-{ host }:
 let
   flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else throw "FLAKE_ROOT is not set";
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  sys = flake.nixosConfigurations.${host};
+  fx = import ../../lib/fixture-host.nix flake;
+  sys = fx.mkNixos [{
+    myconfig.mime = {
+      enable = true;
+      videoPlayer = "vlc";
+      audioPlayer = "vlc";
+      docEditor = "ai.storyteller.wordcraft";
+      sheetEditor = "ai.storyteller.gridcraft";
+      slideEditor = "ai.storyteller.deckcraft";
+    };
+    myconfig.home-packages.enable = true;
+    myconfig.programs.flatpak.enable = true;
+    myconfig.krit.services.flatpak-common.enable = true;
+  }];
   base = sys.config;
   user = base.myconfig.constants.user;
   hm = c: c.home-manager.users.${user};
@@ -92,15 +104,15 @@ let
     "control: a role whose types resolve to two apps is reported" =
       detects "two apps" (singleIdProblems filmcraftMp4 "videoPlayer");
 
-    "host contract (user decision): video and audio -> vlc.desktop" =
+    "chosen role apps: video and audio -> vlc.desktop" =
       all [ (eq "video/mp4" (mimeOf base "video/mp4") [ "vlc.desktop" ]) (eq "audio/flac" (mimeOf base "audio/flac") [ "vlc.desktop" ]) ];
-    "host contract (user decision): docx / xlsx / pptx -> wordcraft / gridcraft / deckcraft" =
+    "chosen role apps: docx / xlsx / pptx -> wordcraft / gridcraft / deckcraft" =
       all [
         (eq "docx" (mimeOf base "application/vnd.openxmlformats-officedocument.wordprocessingml.document") [ "ai.storyteller.wordcraft.desktop" ])
         (eq "xlsx" (mimeOf base "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") [ "ai.storyteller.gridcraft.desktop" ])
         (eq "pptx" (mimeOf base "application/vnd.openxmlformats-officedocument.presentationml.presentation") [ "ai.storyteller.deckcraft.desktop" ])
       ];
-    "host contract (user decision): image types go to Gwenview, not to a Craft app" =
+    "unset image role: image types go to the Gwenview default, not to a Craft app" =
       failIf (craftProblems base types.imageViewer ++ lib.concatMap (t: lib.optional (mimeOf base t != [ "org.kde.gwenview.desktop" ]) "${t} -> ${builtins.toJSON (mimeOf base t)}") types.imageViewer);
   }
   // lib.listToAttrs (map (r: lib.nameValuePair "${r}: every owned type has an explicit default" (failIf (missingProblems base types.${r}))) roles)

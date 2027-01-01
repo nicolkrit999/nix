@@ -1,8 +1,8 @@
 # test-darwin-nas-borg
 
-Eval-only contract for the NAS wiring of the REAL `darwinConfigurations.Krits-MacBook-Pro`: NAS constants and host-key pin, the borgmatic config (repository URL, secret excludes, strict host-key policy, schedule) and the nix-darwin activation script text. The Mac is CI-only, so nothing here runs on hardware.
+Eval-only contract for the darwin NAS modules, on a from-scratch fake Mac: NAS constants and host-key pin, the borgmatic config (repository URL, secret excludes, strict host-key policy, schedule) and the nix-darwin activation script text. Nothing here runs on hardware.
 
-Covers gap E-13a. The activation checks target the bug class where a custom `system.activationScripts.<name>` is never spliced by nix-darwin: the mkdir/chown lines must sit in `postActivation`. NOT covered: that the mounts, borg run or ssh pin actually work on a Mac (no hardware; the module comments list the unverified points). `opencloud` and `sshfs` are disabled on the host, so their mkdir lines are only covered through a control that force-enables them via `extendModules`.
+Covers gap E-13a. The activation checks target the bug class where a custom `system.activationScripts.<name>` is never spliced by nix-darwin: the mkdir/chown lines must sit in `postActivation`. NOT covered: that the mounts, borg run or ssh pin actually work on a Mac (no hardware; the module comments list the unverified points). `sshfs` is off on the fake host, so its mkdir line is only covered through a control that force-enables it via `extendModules`.
 
 ## Run
 
@@ -24,7 +24,7 @@ Runtime is well under a minute (lazy eval, no builds).
 
 ## How it works
 
-`01-scenario-darwin-nas-borg.nix` loads the real flake (`FLAKE_ROOT`, default `/home/krit/nix`) and reads `darwinConfigurations.Krits-MacBook-Pro`, so config fixes are verified without a rebuild. Each `check-*` attribute is `"ok"` or `"FAIL: ..."`. `check-darwin-nas-borg.sh` runs `nix eval --raw --impure` per check and exits non-zero on any failure.
+`01-scenario-darwin-nas-borg.nix` builds a fake host with `templates/tests/lib/fixture-host-darwin.nix` that enables the NAS `opencloud`, `smb` and borg-backup modules and installs the `tailscale-app` cask. No real host is evaluated. Each `check-*` attribute is `"ok"` or `"FAIL: ..."`. `check-darwin-nas-borg.sh` runs `nix eval --raw --impure` per check and exits non-zero on any failure.
 
 `hasLine` matches whole lines of the `postActivation` text, so `mkdir -p <mountRoot>/smb` is not satisfied by a longer path. The smb-disabled control proves the line check bites. The host-key-policy predicate also has a self-test against an `accept-new` string. No key or fingerprint is hardcoded: the pin is compared to `nas.hostKey`, only its `ssh-ed25519 ` prefix is checked.
 

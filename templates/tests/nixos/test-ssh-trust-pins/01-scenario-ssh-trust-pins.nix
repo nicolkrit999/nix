@@ -4,15 +4,97 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  isDarwinHost = !(flake.nixosConfigurations ? ${host});
-  sys = flake.nixosConfigurations.${host} or flake.darwinConfigurations.${host};
+  isDarwinHost = host == "fx-darwin";
+
+  fx = import ../../lib/fixture-personal.nix flake;
+  fxDarwin = import ../../lib/fixture-host-darwin.nix flake;
+
+  peerOf = {
+    fx-desktop = { name = "fx-laptop"; type = "laptop"; user = "peeruser"; };
+    fx-laptop = { name = "fx-desktop"; type = "desktop"; user = "peeruser"; };
+  };
+  mkNixos = name: fx.mk {
+    hostname = name;
+    type = if name == "fx-laptop" then "laptop" else "desktop";
+    peer = peerOf.${name};
+    modules = [{
+      myconfig = {
+        constants = {
+          gitUserName = "Fixture";
+          gitUserEmail = "fixture@example.invalid";
+        };
+        nh.enable = true;
+        services.impermanence.enable = true;
+        krit = {
+          specializations.school.enable = true;
+          services.nas."${lib.removePrefix "fx-" name}-borg-backup".enable = true;
+          system = {
+            git-ssh-signing.enable = true;
+            ssh-config.gatewayAlias = true;
+          };
+        };
+      };
+    }];
+  };
+  mkDarwinHost = fxDarwin.mkDarwin {
+    paths = map (p: fxDarwin.src + p) [
+      "/modules/common/services/tailscale.nix"
+      "/users/krit/common/toplevel/sops-secrets.nix"
+      "/users/krit/common/toplevel/nas-identity.nix"
+      "/users/krit/darwin/services/nas/ssh.nix"
+      "/users/krit/darwin/services/nas/borg-backup/borg-backup-Krits-MacBook-Pro.nix"
+      "/users/krit/darwin/system/ssh-config.nix"
+      "/users/krit/darwin/system/git-ssh-signing.nix"
+      "/modules/common/programs/shells/git.nix"
+    ];
+    modules = [
+      ({ options, ... }: {
+        homebrew.casks = [ "tailscale-app" ];
+        sops.defaultSopsFile = fxDarwin.src + "/users/krit/common/sops/krit-common-secrets-sops.yaml";
+        myconfig = {
+          constants = {
+            gitUserName = "Fixture";
+            gitUserEmail = options.myconfig.krit.system.git-ssh-signing.allowedSignersEmail.default;
+          };
+          krit.system = {
+            ssh-config.enable = true;
+            git-ssh-signing.enable = true;
+          };
+        };
+      })
+    ];
+  };
+
+  sys = if isDarwinHost then mkDarwinHost else mkNixos host;
   cfg = sys.config;
   user = cfg.myconfig.constants.user;
   hmNixos = cfg.home-manager.users.${user};
-  hmHome = flake.homeConfigurations."${user}@${host}".config;
+  hmHome = (flake.inputs.denix.lib.configurations {
+    moduleSystem = "home";
+    homeManagerUser = "krit";
+    extensions = with flake.inputs.denix.lib.extensions; [
+      args
+      (base.withConfig {
+        args.enable = true;
+        rices.enable = false;
+      })
+    ];
+    specialArgs = {
+      inherit (flake) inputs;
+      moduleSystem = "home";
+    };
+    paths = [ ./fixture-home-host.nix ] ++ map (p: /. + builtins.unsafeDiscardStringContext flake.outPath + p) [
+      "/modules/common/config/constants.nix"
+      "/modules/nixos/config/constants-nixos.nix"
+      "/modules/common/config/fonts.nix"
+      "/modules/common/programs/shells/nix-alias-browser.nix"
+      "/users/krit/nixos/shared/system/ssh-config.nix"
+    ];
+    exclude = [ ];
+  })."krit@fx-home".config;
 
-  lines = text: lib.filter (l: lib.trim l != "") (lib.splitString "\n" text);
-  fields = l: lib.filter (f: f != "") (lib.splitString " " (lib.trim l));
+  rules = import ./rules.nix { inherit lib; };
+  inherit (rules) lines fields parseExtra plain show expect noComments;
 
   hmKnownText = hmHome.home.file.".ssh/known_hosts".text;
   hmKnownLines = lines hmKnownText;
@@ -23,28 +105,10 @@ let
   keyOf = l: let f = fields l; in "${lib.elemAt f 1} ${lib.elemAt f 2}";
   hmKeysFor = h: map keyOf (lib.filter (l: lib.head (fields l) == h) hmKnownLines);
 
-  parseExtra = text:
-    let
-      step = acc: raw:
-        let
-          l = lib.trim raw;
-          f = fields l;
-        in
-        if l == "" || lib.hasPrefix "#" l then acc
-        else if lib.head f == "Host" then acc // { cur = lib.concatStringsSep " " (lib.tail f); hosts = acc.hosts // { ${lib.concatStringsSep " " (lib.tail f)} = { }; }; }
-        else acc // { hosts = acc.hosts // { ${acc.cur} = acc.hosts.${acc.cur} // { ${lib.head f} = lib.concatStringsSep " " (lib.tail f); }; }; };
-    in
-    (lib.foldl' step { cur = ""; hosts = { }; } (lib.splitString "\n" text)).hosts;
-
   extra = parseExtra cfg.programs.ssh.extraConfig;
   hmSettings = hmNixos.programs.ssh.settings;
   hmHomeSettings = hmHome.programs.ssh.settings;
   aliasesOf = lib.attrNames;
-  plain = v: removeAttrs (v.data or v) [ "header" ];
-
-  show = builtins.toJSON;
-  expect = name: ok: detail: if ok then "ok" else "FAIL: ${name}: ${detail}";
-
   commonChecks = {
     "NixOS knownHosts pins at least one host with a literal key" =
       expect "knownHosts" (nixosKnown != { } && lib.all (k: k != null && builtins.length (fields k) == 2) (lib.attrValues nixosKnown))
@@ -74,9 +138,10 @@ let
   sshfsOptions = withSshfs.fileSystems."${nas.mountRoot}/ssh/system_root".options;
   borgSshCommands = lib.mapAttrsToList (_: c: c.ssh_command or "") cfg.services.borgmatic.configurations;
 
-  peer = lib.head (lib.filter (n: n != host) [ "nixos-desktop" "nixos-laptop" ]);
+  peer = peerOf.${host}.name;
+  peerUser = peerOf.${host}.user;
   hmAliases = hmNixos.home.shellAliases;
-  isLaptop = host == "nixos-laptop";
+  isLaptop = host == "fx-laptop";
   peerOpts = plain (hmSettings.${peer} or { });
   authFiles = cfg.services.openssh.authorizedKeysFiles;
 
@@ -88,7 +153,7 @@ let
     "peer Host entry exists in NixOS extraConfig and HM settings, with the tailnet name, user and identity, and never for the host itself" =
       let
         norm = s: lib.mapAttrs (_: toString) s;
-        want = { HostName = peer; User = user; IdentitiesOnly = "yes"; IdentityFile = "/home/${user}/.ssh/id_github"; };
+        want = { HostName = peer; User = peerUser; IdentitiesOnly = "yes"; IdentityFile = "/home/${user}/.ssh/id_github"; };
       in
       expect "peer-host"
         (norm (extra.${peer} or { }) == want && norm peerOpts == want && !(extra ? ${host}) && !(hmSettings ? ${host}))
@@ -106,13 +171,13 @@ let
       expect "ssh-alias"
         (hmAliases."ssh-${peer}" or "" == "ssh ${peer}" && !(hmAliases ? "ssh-${host}"))
         "aliases=${show (lib.filterAttrs (n: _: lib.hasPrefix "ssh-" n) hmAliases)}";
-    "remote-build aliases (sw-/swboot-/build-laptop-with-desktop) exist only on the laptop and use the nixos-desktop Host entry" =
+    "remote-build aliases (sw-/swboot-/build-laptop-with-desktop) exist only on the laptop and use the desktop peer Host entry" =
       let
         sw = hmAliases.sw-laptop-with-desktop or "";
         bd = hmAliases.build-laptop-with-desktop or "";
         bt = hmAliases.swboot-laptop-with-desktop or "";
         pre = verb: "cd ~/${cfg.myconfig.constants.flakeDir} && git add -A && nh os ${verb} ";
-        flags = "--hostname nixos-laptop --build-host ${user}@nixos-desktop; ssh ${user}@nixos-desktop \"sh -c '[ -L ~/result ] && readlink ~/result | grep -q ^/nix/store/ && rm -f ~/result; true'\"";
+        flags = "--hostname fx-laptop --build-host ${peerUser}@fx-desktop; ssh ${peerUser}@fx-desktop \"sh -c '[ -L ~/result ] && readlink ~/result | grep -q ^/nix/store/ && rm -f ~/result; true'\"";
       in
       expect "remote-build"
         (if isLaptop
@@ -193,56 +258,10 @@ let
   borgText = c: c.environment.etc."borgmatic/config.yaml".text;
   sshfsScript = c: c.launchd.user.agents.sshfs-nas.script;
   pinOf = c: c.programs.ssh.knownHosts."nicol-nas-tailnet" or { hostNames = [ ]; publicKey = ""; };
-  noComments = text: lib.concatStringsSep "\n" (lib.filter (l: !(lib.hasPrefix "#" (lib.trim l))) (lib.splitString "\n" text));
-
-  pinOk = c:
-    let p = pinOf c; in
-    lib.hasPrefix "ssh-ed25519 " p.publicKey && p.publicKey == nas.hostKey
-    && builtins.elem nas.host p.hostNames && builtins.elem nas.tailnetIp p.hostNames;
-  borgTrustOk = c: pin:
-    let
-      b = builtins.fromJSON (borgText c);
-      cmd = b.ssh_command or "";
-      hostOf = path: lib.last (lib.splitString "@" (lib.head (lib.splitString "/" (lib.removePrefix "ssh://" path))));
-    in
-    b.repositories != [ ]
-    && lib.all (r: lib.hasPrefix "ssh://${nas.user}@${nas.host}/" r.path && builtins.elem (hostOf r.path) pin.hostNames) b.repositories
-    && lib.hasInfix "IdentitiesOnly=yes" cmd
-    && !(lib.hasInfix "StrictHostKeyChecking" cmd) && !(lib.hasInfix "accept-new" cmd);
-  sshfsTrustOk = c: pin:
-    let code = noComments (sshfsScript c); in
-    lib.hasInfix "sshfs " code
-    && lib.any (h: lib.hasInfix "@${h}:" code) pin.hostNames
-    && !(lib.hasInfix "StrictHostKeyChecking" code) && !(lib.hasInfix "accept-new" code);
-
-  gitFailures = c:
-    let
-      home = c.users.users.${user}.home;
-      hm = dHm c;
-      ini = hm.programs.git.iniContent;
-      gs = hm.programs.git.settings;
-      school = lib.filter (i: i.condition == "gitdir:~/school-workspace/**") hm.programs.git.includes;
-      su = if school == [ ] then { } else (lib.head school).contents.user;
-      schoolEmail = su.email or "";
-      schoolKey = su.signingKey or su.signingkey or "";
-      baseKey = ini.user.signingKey or "";
-      signerLines = lines ((hm.home.file.".ssh/allowed_signers" or { }).text or "");
-      signerFields = map fields signerLines;
-      principals = map lib.head signerFields;
-      sshDir = "${home}/.ssh/";
-    in
-    lib.optional ((ini.gpg.format or "") != "ssh") "gpg.format is not ssh"
-    ++ lib.optional ((ini.commit.gpgSign or false) != true) "commit.gpgSign is not true"
-    ++ lib.optional ((ini.tag.gpgSign or false) != true) "tag.gpgSign is not true"
-    ++ lib.optional (!(lib.hasPrefix sshDir baseKey)) "user.signingKey '${baseKey}' is not under ${sshDir}"
-    ++ lib.optional ((ini.gpg.ssh.allowedSignersFile or "") != "${sshDir}allowed_signers") "allowedSignersFile is '${ini.gpg.ssh.allowedSignersFile or "unset"}'"
-    ++ lib.optional (builtins.length school != 1) "expected exactly one gitdir:~/school-workspace/** include, got ${toString (builtins.length school)}"
-    ++ lib.optional (schoolEmail == "" || schoolEmail == (ini.user.email or "")) "school include email '${schoolEmail}' empty or equal to the base email"
-    ++ lib.optional (!(lib.hasPrefix sshDir schoolKey) || schoolKey == baseKey) "school include signing key '${schoolKey}' not under ${sshDir} or equal to the base key"
-    ++ lib.optional (signerLines == [ ] || lib.any (f: builtins.length f != 3 || lib.elemAt f 1 != "ssh-ed25519") signerFields) "allowed_signers lines are not '<principal> ssh-ed25519 <key>': ${show signerLines}"
-    ++ lib.optional (principals == [ ] || lib.head principals != (ini.user.email or "")) "first allowed_signers principal is not the git user.email"
-    ++ lib.optional (!(builtins.elem schoolEmail principals)) "school principal missing from allowed_signers"
-    ++ lib.optional (hm.programs.git.signing.key != null || gs.user ? signingkey) "signing.key or lowercase user.signingkey is set (single source: git-ssh-signing)";
+  pinOk = rules.pinOk { inherit nas pinOf; };
+  borgTrustOk = rules.borgTrustOk { inherit nas borgText; };
+  sshfsTrustOk = rules.sshfsTrustOk { inherit sshfsScript; };
+  gitFailures = rules.gitFailures { inherit user dHm; };
 
   dBroken = twin [{
     programs.ssh.knownHosts = lib.mkForce { };
@@ -307,7 +326,7 @@ let
       expect "ctl-school-signer" (builtins.elem "school principal missing from allowed_signers" (gitFailures dBroken)) "got ${show (gitFailures dBroken)}";
   };
 
-  nixosGiteaKey = flake.nixosConfigurations.nixos-desktop.config.programs.ssh.knownHosts."[gitea-ssh.nicolkrit.ch]:2222".publicKey;
+  nixosGiteaKey = (mkNixos "fx-desktop").config.programs.ssh.knownHosts."[gitea-ssh.nicolkrit.ch]:2222".publicKey;
   darwinCheck = {
     "Darwin gitea pin equals the NixOS gitea pin" =
       expect "darwin-vs-nixos" (nixosKnown."[gitea-ssh.nicolkrit.ch]:2222" == nixosGiteaKey)

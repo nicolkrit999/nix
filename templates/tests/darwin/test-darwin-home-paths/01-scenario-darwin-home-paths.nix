@@ -3,7 +3,114 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
-  host = flake.darwinConfigurations.Krits-MacBook-Pro;
+  src = /. + builtins.unsafeDiscardStringContext flake.outPath;
+  commonYaml = src + "/users/krit/common/sops/krit-common-secrets-sops.yaml";
+
+  fixtureHosts = flake.inputs.denix.lib.configurations {
+    moduleSystem = "darwin";
+    homeManagerUser = "krit";
+    extensions = with flake.inputs.denix.lib.extensions; [
+      args
+      (base.withConfig {
+        args.enable = true;
+        rices.enable = false;
+      })
+    ];
+    specialArgs = {
+      inherit (flake) inputs;
+      moduleSystem = "darwin";
+    };
+    paths = map (p: src + p) [
+      "/templates/tests/darwin/test-minimal-defaults/shared/host-minimal-darwin.nix"
+      "/modules/common"
+      "/modules/darwin"
+      "/users/krit/common"
+      "/users/krit/darwin"
+    ];
+    exclude = [ (src + "/users/krit/common/programs/gui-programs/librewolf/profiles") ];
+  };
+
+  host = fixtureHosts.minimal-darwin.extendModules {
+    modules = [
+      ({ lib, ... }: {
+        homebrew.casks = [ "tailscale-app" ];
+        sops.defaultSopsFile = commonYaml;
+        sops.age.keyFile = "/Users/krit/.config/sops/age/keys.txt";
+        environment.variables.SOPS_AGE_KEY_FILE = "/Users/krit/.config/sops/age/keys.txt";
+
+        myconfig = {
+          constants = {
+            terminal.name = "kitty";
+            shell = "fish";
+            browser = "";
+            editor = "nvim";
+            fileManager = "yazi";
+          };
+          cachix = { enable = true; push = true; authTokenPath = "/run/secrets/cachix-push-token"; };
+          attic = {
+            enable = true;
+            push = true;
+            serverUrl = "http://attic.example:8081";
+            cacheName = "fixture-cache";
+            publicKey = "fixture-cache:AAAA=";
+            authTokenPath = "/run/secrets/attic-push-token";
+          };
+          nh.enable = true;
+          nix-sweeps.enable = false;
+          home-packages.enable = true;
+          stylix.enable = true;
+          programs = lib.genAttrs [
+            "bat"
+            "obs"
+            "direnv"
+            "eza"
+            "fastfetch"
+            "comma"
+            "git"
+            "lazygit"
+            "starship"
+            "tmux"
+            "fzf"
+            "zoxide"
+            "nix-alias-browser"
+            "agent-reach"
+            "claude-code"
+            "npm"
+            "pay-respects"
+            "shell-aliases"
+          ]
+            (_: { enable = true; }) // { shell-env.javaHome = true; agent-reach = { enable = true; browserChannels = false; }; };
+          darwin.services.external = { dotfiles.enable = true; dotfiles-private.enable = true; };
+          krit = {
+            commonSopsSecrets.enable = true;
+            programs = {
+              discord.enable = true;
+              neovim.enable = true;
+              shell-aliases.enable = true;
+              claude-code-personal.enable = true;
+              claude-code-wrappers = { enable = true; pythonEnv = false; };
+              kitty.enable = true;
+            };
+            services = {
+              nas = {
+                Krits-MacBook-Pro-borg-backup.enable = true;
+                opencloud.enable = true;
+                smb.enable = true;
+              };
+              local-packages-common.enable = true;
+              npm-common.enable = true;
+              network-tools.enable = true;
+            };
+            home.base.enable = true;
+            system = {
+              git-ssh-signing.enable = true;
+              ssh-config = { enable = true; gatewayAlias = true; };
+            };
+          };
+        };
+      })
+    ];
+  };
   variant = host.extendModules {
     modules = [
       ({ lib, ... }: {
@@ -23,6 +130,9 @@ let
   linuxStandalone = flake.homeConfigurations."krit@template-host-minimal".extendModules { modules = [ forceBrowsers ]; };
 
   user = host.config.myconfig.constants.user;
+  hostSourceDir = src + "/hosts/Krits-MacBook-Pro";
+  hostSources = lib.filterAttrs (n: _: lib.hasSuffix ".nix" n) (builtins.readDir hostSourceDir);
+  sourceHits = texts: builtins.attrNames (lib.filterAttrs (_: t: lib.hasInfix linuxHome t) texts);
   linuxHome = "/home/";
 
   strs = attrs: lib.filterAttrs (_: v: builtins.isString v) attrs;
@@ -90,6 +200,13 @@ in
     check "programs.nh.flake lives under home.homeDirectory"
       (lib.hasPrefix "${homeDir}/" baseHm.programs.nh.flake)
       "flake=${baseHm.programs.nh.flake}, home=${homeDir}";
+
+  check-host-sources-no-linux-home =
+    checkClean "mac host sources: no ${linuxHome}" (sourceHits (lib.mapAttrs (n: _: builtins.readFile (hostSourceDir + "/${n}")) hostSources));
+  check-host-sources-control =
+    check "control: the mac host source scan reads files and flags a Linux path"
+      (hostSources != { } && sourceHits { "mutant.nix" = "path = \"${linuxHome}krit\";"; } == [ "mutant.nix" ])
+      "sources=${builtins.toJSON (builtins.attrNames hostSources)}";
 
   check-variant-control =
     check "control: variant activates librewolf + firefox on Darwin"

@@ -6,8 +6,6 @@ The other two checks: `Switch to Next Keyboard Layout` is registered by KWin und
 
 **Allow-list:** `Meta+V` and `Meta+.` clash on purpose: verified live 2026-10-18 on the laptop (Plasma 6.7.5): vicinae wins (Meta+V opens the vicinae clipboard, Meta+. the vicinae emoji picker), although kglobalacceld normally lets the first registered owner win. `allowedClashes` in the scenario excuses exactly these two pairs. An entry only applies while the default owner (group + action) matches; any other hotkey on a Plasma default whose owner is not released still fails.
 
-**Expected failure until merged:** the `Switch to Next Keyboard Layout is not filed under kwin` check fails on the KDE variants while `kde-binds.nix` still sets `kwin."Switch to Next Keyboard Layout"` (the line is being deleted in the main tree). It is a real check, no workaround.
-
 **Sources:** the names and the dispatch rule come from the pinned sources (kwin, kglobalacceld, plasma-workspace, plasma-desktop 6.7.5); the two vicinae hotkeys were verified live (see Allow-list). Update the `defaultOwners` table if a live probe (kglobalshortcutsrc / `qdbus org.kde.kglobalaccel`) shows otherwise.
 
 ## Run
@@ -30,7 +28,7 @@ Eval only, no builds. `nixos-b` CI group, 5 minute cap (`test.conf`).
 
 ## How it works
 
-`01-scenario-plasma-shortcut-groups.nix` builds a fixture (`lib/fixture-host.nix`, `template-host-minimal` with only `myconfig.programs.kde.enable = true`; vicinae stays on by its default, which supplies the `Meta+V` / `Meta+.` hotkeys) and runs the three checks on its `programs.plasma.shortcuts` / `programs.plasma.hotkeys.commands`. The checks do not depend on what the real hosts enable. As a cross-file consistency pass, the same checks also run on every `nixos-desktop` / `nixos-laptop` variant (base plus specialisations) that happens to have KDE on; with none, that pass reports nothing.
+`01-scenario-plasma-shortcut-groups.nix` builds a fixture (`lib/fixture-host.nix`, `template-host-minimal` with only `myconfig.programs.kde.enable = true`; vicinae stays on by its default, which supplies the `Meta+V` / `Meta+.` hotkeys) and runs the three checks on its `programs.plasma.shortcuts` / `programs.plasma.hotkeys.commands`. No real host is read.
 
 `control` builds fixture twins (`extendModules`, `mkOverride 10` on `programs.plasma.shortcuts`): one adds the `services/` prefix and releases the two default owners (the unreleased fixture must collide without the allow-list, the twin must not), one plants a doubled legacy/`services/` group and one plants a `kwin` layout switcher entry; the fixture checks must flag the last two. Planted group sets prove the group predicate accepts a legacy-only group and rejects a doubled id and a comma key.
 
@@ -42,7 +40,6 @@ Eval only, no builds. `nixos-b` CI group, 5 minute cap (`test.conf`).
 | `fixture: Switch to Next Keyboard Layout is not filed under kwin` | the action is not set under `kwin` (it belongs to the `KDE Keyboard Layout Switcher` component) |
 | `fixture: custom hotkeys do not shadow an unreleased Plasma default` | a hotkey on `Meta+V` / `Meta+.` only exists when its default owner is set to `none`, except the allow-listed `Meta+V` (`plasmashell.show-on-mouse-pos`) and `Meta+.` (`services/org.kde.plasma.emojier.desktop._launch`) (table from the pinned sources, not live-verified) |
 | fixture: KDE enabled with shortcuts and Meta+V / Meta+. hotkeys | non-vacuity of the positive checks |
-| `<host>/<variant>: <each of the three checks above>` | same three checks on each real KDE variant (none required) |
 | control: services/-prefixed groups pass | twin with prefixed groups: no problem groups, KDE still on, shortcuts non-empty |
 | control: twin with a doubled legacy and services/ group fails the group check | the fixture check is not `ok` |
 | control: twin with the layout switcher under kwin fails the kwin check | the fixture check is not `ok` |

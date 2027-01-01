@@ -8,17 +8,11 @@ let
   lib = flake.inputs.nixpkgs.lib;
   fx = import ../../lib/fixture-host.nix flake;
 
-  hostNames = [
-    "nixos-desktop"
-    "nixos-laptop"
-  ];
   roles = {
     "Launch File Manager" = "fileManager";
     "Launch editor" = "editor";
   };
 
-  variantsOf =
-    sys: { base = sys.config; } // lib.mapAttrs (_: s: s.configuration) sys.config.specialisation;
   hmOf = c: c.home-manager.users.${c.myconfig.constants.user};
   gnomeOn = c: c.myconfig.programs.gnome.enable;
 
@@ -64,15 +58,6 @@ let
       )
       roles;
 
-  hostReport =
-    h:
-    let
-      vs = variantsOf flake.nixosConfigurations.${h};
-    in
-    lib.concatLists (
-      lib.mapAttrsToList (n: c: lib.optionals (gnomeOn c) (roleChecks "${h}/${n}" c)) vs
-    );
-
   force = lib.mkForce;
   fixture = fx.mkNixos [
     {
@@ -106,6 +91,12 @@ let
         else
           "FAIL: command is ${toString got}, expected ${want}";
     };
+
+  plainFixture = (fx.mkNixos [{ myconfig.programs.gnome.enable = true; }]).config;
+  nvimFixture = (fx.mkNixos [{
+    myconfig.programs.gnome.enable = true;
+    myconfig.constants = { fileManager = "yazi"; editor = "nvim"; };
+  }]).config;
 
   planted = expected {
     terminal = "kitty";
@@ -143,7 +134,8 @@ in
       (fixtureCheck "fixture: TUI file manager is wrapped in the terminal" { } "Launch File Manager" "kitty -e yazi")
       (fixtureCheck "fixture: GUI editor is launched bare" { } "Launch editor" "gedit")
     ]
-    ++ lib.concatMap hostReport hostNames
+    ++ roleChecks "fixture (default constants)" plainFixture
+    ++ roleChecks "fixture (yazi + nvim)" nvimFixture
   );
   control = render controls;
 }

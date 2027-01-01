@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Idle-lock wiring checker (real hosts and twins, plus a coffee+impermanence fixture).
+# Idle-lock wiring checker (two fixture hosts and twins, plus a coffee+impermanence fixture).
 #
 # Usage:
 #   bash check-nixos-idle-lock-wiring.sh
@@ -25,9 +25,9 @@ for tool in nix jq bash; do
   command -v "$tool" >/dev/null || { echo "missing tool: $tool"; exit 2; }
 done
 
-for host in nixos-desktop nixos-laptop; do
+for host in pixie qylock; do
   echo ""
-  echo -e "${BOLD}=== $host ===${NC}"
+  echo -e "${BOLD}=== fixture: sddm $host ===${NC}"
   err=$(mktemp)
   json=$(nix eval --impure --json --file "$SCENARIO" --argstr host "$host" results 2>"$err") || {
     echo -e "  ${RED}✗ eval error${NC}"

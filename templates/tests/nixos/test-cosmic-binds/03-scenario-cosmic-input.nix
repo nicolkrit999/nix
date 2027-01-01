@@ -36,19 +36,19 @@ let
   opt = v: { __type = "optional"; value = v; };
   en = v: { __type = "enum"; variant = v; };
 
-  desktop = flake.nixosConfigurations.nixos-desktop;
-  hostCosmic = desktop.config.myconfig.programs.cosmic;
-  hostConsts = desktop.config.myconfig.constants;
-  inputOpts = [ "touchpadTapToClick" "touchpadNaturalScroll" "touchpadDisableWhileTyping" "touchpadAccelProfile" "touchpadSpeed" "mouseNaturalScroll" "mouseAccelProfile" "mouseSpeed" "keyboardRepeatDelay" "keyboardRepeatRate" ];
-  desktopTwin = twin {
-    myconfig.programs.cosmic = lib.genAttrs inputOpts (n: mk hostCosmic.${n});
+  combined = twin {
+    myconfig.programs.cosmic = {
+      touchpadTapToClick = mk true;
+      touchpadNaturalScroll = mk false;
+      touchpadDisableWhileTyping = mk true;
+      mouseNaturalScroll = mk false;
+    };
     myconfig.constants = {
-      keyboardLayout = mk hostConsts.keyboardLayout;
-      keyboardVariant = mk hostConsts.keyboardVariant;
-      keyboardOptions = mk hostConsts.keyboardOptions;
+      keyboardLayout = mk "us,de";
+      keyboardVariant = mk "intl,";
+      keyboardOptions = mk "grp:ctrl_alt_toggle";
     };
   };
-  laptop = flake.nixosConfigurations.nixos-laptop;
 
   has = a: k: (a.${k} or null) != null;
   scrollNatural = c: c.scroll_config.value.natural_scroll;
@@ -126,35 +126,27 @@ in
         lib.optional (scrollNatural c != opt false) "natural scroll not Some(false)"
         ++ lib.optional (c.disable_while_typing != opt false) "dwt not Some(false)"
       );
-    "real desktop options on a fixture host: xkb layout, variant and options equal the constants" =
+    "input: combined options and multi-layout constants: xkb layout, variant and options equal the constants" =
       let
-        x = (compOf desktopTwin).xkb_config;
-        k = constsOf desktopTwin;
+        x = (compOf combined).xkb_config;
+        k = constsOf combined;
       in
       failIf (
-        lib.optional (x.layout != k.keyboardLayout) "layout"
-        ++ lib.optional (x.variant != k.keyboardVariant) "variant"
-        ++ lib.optional (x.options != opt (if k.keyboardOptions == "" then null else k.keyboardOptions)) "options"
+        lib.optional (x.layout != k.keyboardLayout || x.layout != "us,de") "layout"
+        ++ lib.optional (x.variant != k.keyboardVariant || x.variant != "intl,") "variant"
+        ++ lib.optional (x.options != opt "grp:ctrl_alt_toggle") "options"
       );
-    "real desktop options on a fixture host: numlock is BootOn" =
-      if (compOf desktopTwin).keyboard_config.numlock_state == en "BootOn" then ok else "FAIL: numlock not BootOn";
-    "real desktop options on a fixture host: touchpad tap on, natural scroll off, disable-while-typing on" =
-      let c = (compOf desktopTwin).input_touchpad; in
+    "input: combined options: numlock is BootOn" =
+      if (compOf combined).keyboard_config.numlock_state == en "BootOn" then ok else "FAIL: numlock not BootOn";
+    "input: combined options: touchpad tap on, natural scroll off, disable-while-typing on" =
+      let c = (compOf combined).input_touchpad; in
       failIf (
         lib.optional (c.tap_config.value.enabled != true) "tap"
         ++ lib.optional (scrollNatural c != opt false) "natural scroll"
         ++ lib.optional (c.disable_while_typing != opt true) "dwt"
       );
-    "real desktop options on a fixture host: mouse natural scroll off" =
-      if scrollNatural (compOf desktopTwin).input_default == opt false then ok else "FAIL: mouse natural scroll not Some(false)";
-    "real laptop: declares the same input options as the desktop (cosmic itself is off there)" =
-      let c = laptop.config.myconfig.programs.cosmic; in
-      failIf (
-        lib.optional (c.touchpadTapToClick != true) "tap"
-        ++ lib.optional (c.touchpadNaturalScroll != false) "touchpad natural scroll"
-        ++ lib.optional (c.touchpadDisableWhileTyping != true) "dwt"
-        ++ lib.optional (c.mouseNaturalScroll != false) "mouse natural scroll"
-      );
+    "input: combined options: mouse natural scroll off" =
+      if scrollNatural (compOf combined).input_default == opt false then ok else "FAIL: mouse natural scroll not Some(false)";
     "input: control, cosmic off sets no compositor config" =
       if (fx.hmOf off).wayland.desktopManager.cosmic.compositor == null then ok else "FAIL: compositor set with cosmic off";
     "input: control, a wrong expectation is detected" =

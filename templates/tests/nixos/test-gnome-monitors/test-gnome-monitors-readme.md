@@ -12,7 +12,7 @@ Eval only, no builds. `heavy-a` CI group, 6 minute cap (`test.conf`).
 
 ## How it works
 
-`01-scenario-gnome-monitors.nix` builds twins of the minimal fixture host (`lib/fixture-host.nix`, from scratch, only GNOME and the monitor list set) and compares `environment.etc."xdg/monitors.xml".text` character for character with an independent prediction written in the scenario (anchored by a spelled-out literal for one monitor). Assertion and warning twins each break exactly one rule; failing `programs.gnome.monitors:` assertions are read from `config.assertions`, warnings from `config.warnings`. The real desktop is only read (declared layout, generated XML, no assertion or warning). Mirror coverage lives in the fixture twins; the desktop itself does not mirror.
+`01-scenario-gnome-monitors.nix` builds twins of the minimal fixture host (`lib/fixture-host.nix`, from scratch, only GNOME and the monitor list set) and compares `environment.etc."xdg/monitors.xml".text` character for character with an independent prediction written in the scenario (anchored by a spelled-out literal for one monitor). Assertion and warning twins each break exactly one rule; failing `programs.gnome.monitors:` assertions are read from `config.assertions`, warnings from `config.warnings`. No real host is read. One twin declares two 4K outputs and a disabled one without any replica, so the second configuration is triggered by the disabled output alone.
 
 ## Checks
 
@@ -33,4 +33,4 @@ Eval only, no builds. `heavy-a` CI group, 6 minute cap (`test.conf`).
 | assert: replicas of one source | different sizes rejected, same size accepted |
 | assert: mirror/name/scale rules | undeclared mirror source, self mirror, duplicate names, two `*` entries, scale 0, bad characters in an output or mirror name (one combined bad twin, each message must appear) |
 | assert: control | reader sees nothing on a valid twin and something on a bad one |
-| real desktop (gnome forced on via `extendModules`, only the declared layout is under test, not whether the host enables GNOME) | DP-1 primary 4K, DP-2, HDMI-1 disabled without mirror, no DP-3; XML equals the prediction from its own monitors; two configurations with HDMI-1 only in the disabled block of the first; no assertion or warning |
+| disabled output, no replica | XML equals the prediction; two configurations with HDMI-1 only in the disabled block of the first, DP-1 at `240.016000` and primary once in each; no assertion or warning |

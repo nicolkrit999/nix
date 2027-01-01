@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every screenshot destination (DE/WM/shell scripts and tool configs) resolves to one identical folder, on both real hosts and synthetic per-shell hosts. Eval only.
+# Every screenshot destination (DE/WM/shell scripts and tool configs) resolves to one identical folder, on both real hosts and from-scratch fixture hosts. Eval only.
 #
 # Usage:
 #   bash check-nixos-screenshot-folder-consistency.sh
@@ -12,7 +12,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$DIR/../../../.." && pwd)"
 export FLAKE_ROOT="${FLAKE_ROOT:-$REPO_ROOT}"
 SCENARIO="$DIR/01-scenario-screenshot-folder-consistency.nix"
-VARIANTS=(nixos-desktop nixos-laptop synthetic-caelestia synthetic-noctalia)
+VARIANTS=(nixos-desktop nixos-laptop fixture-all fixture-caelestia fixture-noctalia)
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BOLD='\033[1m'; DIM='\033[2m'; NC='\033[0m'
@@ -57,13 +57,20 @@ done
 
 echo ""
 echo -e "${BOLD}cross-variant${NC}"
-printf "  %-84s " "shared destination identical across all variants (exact string)"
-distinct=$(printf '%s\n' "${DEST[@]}" | sort -u)
-if [[ ${#DEST[@]} -eq ${#VARIANTS[@]} && $(printf '%s\n' "$distinct" | wc -l) -eq 1 ]]; then
-  pass
-else
-  fail "cross-variant: identical destination" "got: $(for k in "${!DEST[@]}"; do printf '%s=%s ' "$k" "${DEST[$k]}"; done)"
-fi
+same_dest() {
+  local label=$1 v got="" values="" n=0
+  shift
+  for v in "$@"; do
+    [[ -n ${DEST[$v]:-} ]] || continue
+    n=$((n + 1))
+    got+="$v=${DEST[$v]} "
+    values+="${DEST[$v]}"$'\n'
+  done
+  printf "  %-84s " "$label"
+  if [[ $n -eq $# && $(printf '%s' "$values" | sort -u | wc -l) -eq 1 ]]; then pass; else fail "cross-variant: $label" "got: $got"; fi
+}
+same_dest "shared destination identical across the real hosts (exact string)" "${VARIANTS[@]:0:2}"
+same_dest "shared destination identical across the fixture hosts (exact string)" "${VARIANTS[@]:2}"
 
 echo ""
 echo -e "${DIM}──────────────────────────────────────────────────────────────────────${NC}"

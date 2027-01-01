@@ -64,7 +64,7 @@ A failing check is not proof of a config bug: diagnose before touching the test.
 
 | Check | Expected |
 |-------|----------|
-| `control-original-as-clone-desktop` / `-laptop` | the unmodified original is reported as a bad clone (hostname, no-uuid, plus label-layer on the desktop and luks-device on the laptop) |
+| `control-original-as-clone-desktop` / `-laptop` | the unmodified original is reported as a bad clone (hostname, no-uuid, plus label-layer on the desktop and luks-device when the laptop original uses LUKS) |
 | `control-mutant-hostname-unchanged` | a clone that keeps the original hostName is reported (`hostname`) |
 | `control-mutant-constants-hostname` | a changed `constants.hostname` is reported |
 | `control-mutant-system-stateversion` | a bumped `system.stateVersion` is reported |
@@ -77,6 +77,8 @@ A failing check is not proof of a config bug: diagnose before touching the test.
 | `control-mutant-persist-flags` | `/persist` without `neededForBoot` is reported |
 | `control-mutant-uuid-boot` | `/boot` by-uuid is reported (`no-uuid`) |
 | `control-mutant-label-layer` | `/boot` on a foreign label is reported |
+| `control-fixture-luks-partlabel` | on a synthetic LUKS device (independent of the host using LUKS) a by-uuid device is reported and the partlabel one is not |
+| `control-fixture-editor-predicate` | synthetic configs: only a lanzaboote config with the boot editor on is rejected |
 | `control-mutant-luks-device` | a by-uuid LUKS device on the laptop clone is reported |
 | `control-name-predicate-catches-iso` | `installer-iso` / `clone-iso` match the installer-name predicate, `nixos-desktop-2` does not |
 | `control-isoimage-predicate-catches-iso` | an ISO system exposes `system.build.isoImage`, a real host does not |

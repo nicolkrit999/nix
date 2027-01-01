@@ -24,39 +24,67 @@ let
   nixosData = loadData nixosFile;
   darwinData = loadData darwinFile;
 
-  nixosCfg = name: flake.nixosConfigurations.${name}.config;
-  darwinCfg = flake.darwinConfigurations.Krits-MacBook-Pro.config;
-  nasCfg = flake.homeConfigurations."krit@Nicol-NAS".config;
+  fx = import ../../lib/fixture-host.nix flake;
+  fxDarwin = import ../../lib/fixture-host-darwin.nix flake;
+
+  extDotfiles = hostname: {
+    myconfig.constants.hostname = lib.mkForce hostname;
+    myconfig.services.external.dotfiles-private.enable = true;
+  };
+  nixosHost = hostname: (fx.mkNixos [ (extDotfiles hostname) ]).config;
+  nasHome = (flake.homeConfigurations."krit@template-host-minimal".extendModules { modules = [ (extDotfiles "Nicol-NAS") ]; }).config;
+  macHost = (fxDarwin.mkDarwin {
+    paths = [ (fxDarwin.src + "/users/krit/darwin/services/ext-dotfiles-private.nix") ];
+    modules = [{
+      myconfig.constants.hostname = lib.mkForce "Krits-MacBook-Pro";
+      myconfig.darwin.services.external.dotfiles-private.enable = true;
+    }];
+  }).config;
+
+  realHostname = dir:
+    let
+      found = lib.concatMap
+        (l: let m = builtins.match "[[:space:]]*hostname = \"([^\"]+)\";.*" l; in if m == null then [ ] else m)
+        (lib.splitString "\n" (builtins.readFile (flakeRoot + "/hosts/${dir}/default.nix")));
+    in
+    if found == [ ] then "no hostname literal in hosts/${dir}" else builtins.head found;
 
   hosts = {
     desktop = rec {
       data = nixosData;
-      c = nixosCfg "nixos-desktop";
+      c = nixosHost "nixos-desktop";
       hm = c.home-manager.users.krit.home;
       homeDir = "/home/krit";
       kind = "nixos";
     };
     laptop = rec {
       data = nixosData;
-      c = nixosCfg "nixos-laptop";
+      c = nixosHost "nixos-laptop";
       hm = c.home-manager.users.krit.home;
       homeDir = "/home/krit";
       kind = "nixos";
     };
     nas = rec {
       data = nixosData;
-      c = nasCfg;
+      c = nasHome;
       hm = c.home;
       homeDir = "/home/krit";
     };
     mac = rec {
       data = darwinData;
-      c = darwinCfg;
+      c = macHost;
       hm = c.home-manager.users.krit.home;
       homeDir = "/Users/krit";
       schoolPrefix = "school-workspace/";
       kind = "darwin";
     };
+  };
+
+  realHosts = {
+    desktop = "nixos-desktop";
+    laptop = "nixos-laptop";
+    nas = "Nicol-NAS";
+    mac = "Krits-MacBook-Pro";
   };
 
   ok = "ok";
@@ -91,6 +119,8 @@ let
     verdict (map (k: "extraMappings key also a package leaf: ${k}") (intersect (builtins.attrNames (extraOf h)) (leavesOf h)));
   hostKnownCheck = h:
     if enabledPackages h == [ ] then fail "hostname ${hostname h} has no packagesPerHost entry (silent no-op)" else ok;
+  realHostKnownCheck = key:
+    hostKnownCheck (hosts.${key} // { c = { myconfig.constants.hostname = realHostname realHosts.${key}; }; });
   packagesExistCheck = h:
     verdict (map (p: "package ${p} missing from packageLeaves") (lib.filter (p: !(h.data.packageLeaves ? ${p})) (enabledPackages h)));
 
@@ -233,11 +263,12 @@ let
 
   allPkgs = hs: map enabledPackages hs;
   nixosHosts = [ hosts.desktop hosts.laptop hosts.nas ];
+  realNames = keys: map (k: realHostname realHosts.${k}) keys;
 
   perHost = name: h: {
     "check-${name}-leaves-unique" = uniqueCheck h;
     "check-${name}-extra-disjoint" = disjointCheck h;
-    "check-${name}-hostname-known" = hostKnownCheck h;
+    "check-${name}-hostname-known" = realHostKnownCheck name;
     "check-${name}-packages-exist" = packagesExistCheck h;
     "check-${name}-links" = linkCheck h;
     "check-${name}-syncback-calls" = syncBackCheck h;
@@ -245,6 +276,8 @@ let
 
   fake = { a = [ "x" "y" ]; b = [ "y" "z" ]; };
 in
+lib.mapAttrs' (k: h: lib.nameValuePair "act-${k}" h.hm.activation.syncBackDotfilesPrivate.data) hosts
+//
 perHost "desktop" hosts.desktop
 // perHost "laptop" hosts.laptop
 // perHost "nas" hosts.nas
@@ -264,8 +297,8 @@ perHost "desktop" hosts.desktop
   "check-nixos-syncback-known" = syncBackKnownCheck nixosData;
   "check-darwin-syncback-known" = syncBackKnownCheck darwinData;
 
-  "check-nixos-host-keys-real" = keysKnownCheck nixosData (map hostname nixosHosts);
-  "check-darwin-host-keys-real" = keysKnownCheck darwinData [ (hostname hosts.mac) ];
+  "check-nixos-host-keys-real" = keysKnownCheck nixosData (realNames [ "desktop" "laptop" "nas" ]);
+  "check-darwin-host-keys-real" = keysKnownCheck darwinData (realNames [ "mac" ]);
 
   "check-nixos-no-unused-package" = unusedCheck nixosData (allPkgs nixosHosts);
   "check-darwin-no-unused-package" = unusedCheck darwinData (allPkgs [ hosts.mac ]);

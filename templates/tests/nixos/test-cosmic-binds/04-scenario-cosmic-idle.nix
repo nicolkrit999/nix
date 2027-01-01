@@ -16,9 +16,6 @@ let
   custom = twin { myconfig.services.hypridle.screenOffTimeout = mk 123; };
   off = fx.mkNixos [{ myconfig.programs.cosmic.enable = mk false; myconfig.services.hypridle.screenOffTimeout = mk 123; }];
 
-  desktop = flake.nixosConfigurations.nixos-desktop;
-  desktopTwin = twin { myconfig.services.hypridle.screenOffTimeout = mk desktop.config.myconfig.services.hypridle.screenOffTimeout; };
-
   cosmicOf = t: (fx.hmOf t).wayland.desktopManager.cosmic;
   opt = v: { __type = "optional"; value = v; };
   timeoutOf = t: t.config.myconfig.services.hypridle.screenOffTimeout;
@@ -46,7 +43,7 @@ in
     "idle: the default and the custom twin differ, so the conversion is really derived" =
       if (cosmicOf plain).idle.screen_off_time != (cosmicOf custom).idle.screen_off_time then ok else "FAIL: timeout change did not reach cosmic idle";
     "idle: the screen-off value fits COSMIC's u32 milliseconds (default twin)" =
-      if (timeoutOf plain) * 1000 <= u32Max then ok else "FAIL: ${toString (timeoutOf plain)} s overflows u32 ms";
+      if timeoutOf plain > 0 && (timeoutOf plain) * 1000 <= u32Max then ok else "FAIL: ${toString (timeoutOf plain)} s is not positive or overflows u32 ms";
     "idle: configFile CosmicIdle entries equal the idle settings, version 1" =
       let f = (cosmicOf custom).configFile.${idleKey} or null; in
       if f != null && f.entries == (cosmicOf custom).idle && f.version == 1 then ok else "FAIL: configFile ${idleKey} is ${builtins.toJSON f}";
@@ -61,14 +58,6 @@ in
         lib.optional (c.idle != null) "idle set with cosmic off"
         ++ lib.optional (c.configFile ? ${idleKey}) "${idleKey} configFile emitted with cosmic off"
       );
-    "real desktop timeout on a fixture host: screen_off_time is its own hypridle screenOffTimeout in ms, suspend timers None" =
-      failIf (idleProblems desktopTwin);
-    "real hosts: hypridle screenOffTimeout is a positive int whose ms value fits u32 (desktop and laptop)" =
-      failIf (lib.concatMap
-        (n:
-          let v = timeoutOf { config = flake.nixosConfigurations.${n}.config; }; in
-          lib.optional (!(builtins.isInt v) || v <= 0 || v * 1000 > u32Max) "${n}: screenOffTimeout ${builtins.toJSON v}")
-        [ "nixos-desktop" "nixos-laptop" ]);
     "idle: control, a screen-off value in seconds instead of ms is detected" =
       detects "seconds instead of ms" (idleProblemsOf ((cosmicOf plain).idle // { screen_off_time = opt (timeoutOf plain); }) (timeoutOf plain));
     "idle: control, a set suspend timer is detected" =

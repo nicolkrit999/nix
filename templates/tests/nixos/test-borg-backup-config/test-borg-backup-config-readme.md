@@ -1,6 +1,6 @@
 # test-borg-backup-config
 
-Evaluates the real `nixos-desktop` and `nixos-laptop` hosts and asserts their borgmatic backup config: exclude-list hygiene, sops wiring of passphrase and SSH key, repository path, persistent timer, timer-calendar reset, AC-power condition, persisted borg state, SSH hardening, NAS FQDN, check frequency and the empty-secret-path assertions, service and tailscale, and the game-data keep/exclude policy of the exclude lists (run through a real `borg create --dry-run`). Which hosts enable borgmatic is not asserted; the per-host backup time (`18:00` desktop, `10:00` laptop) is asserted only as the contract of the OnCalendar reset (an empty first entry cancels the packaged `daily`).
+Evaluates the two borg-backup modules (`krit.services.nas.desktop-borg-backup` and `laptop-borg-backup`), each on its own from-scratch fixture host, and asserts their borgmatic config: exclude-list hygiene, sops wiring of passphrase and SSH key, repository path, persistent timer, timer-calendar reset, AC-power condition, persisted borg state, SSH hardening, NAS FQDN, check frequency and the empty-secret-path assertions, service and tailscale, and the game-data keep/exclude policy of the exclude lists (run through a real `borg create --dry-run`). No real host is read. The per-module backup time (`18:00` desktop, `10:00` laptop) is asserted only as the contract of the OnCalendar reset (an empty first entry cancels the packaged `daily`).
 
 ## Run
 
@@ -18,11 +18,11 @@ From inside the directory:
 bash check-nixos-borg-backup-config.sh
 ```
 
-`FLAKE_ROOT=<path>` evaluates another copy of the repo; by default it is derived from the script location. Runtime is a few seconds (two evals, a borg dry-run, no host builds); the script pulls `borgbackup` and `jq` with `nix shell` when missing.
+`FLAKE_ROOT=<path>` evaluates another copy of the repo; by default it is derived from the script location. Runtime is under a minute (two fixture evals plus twins, a borg dry-run, no host builds); the script pulls `borgbackup` and `jq` with `nix shell` when missing.
 
 ## How it works
 
-`01-scenario-borg-backup-config.nix` reads `nixosConfigurations.<host>.config` for both hosts and exposes every check as `"ok"` or `"FAIL: <detail>"`. The script evaluates the whole scenario once as JSON and prints one PASS/FAIL line per check, exiting non-zero on any failure.
+`fixtures.nix` builds the two fixture hosts on top of `template-host-minimal` (`lib/fixture-host.nix`): one borg module each, impermanence and lanzaboote on, and `data-disk` on the desktop fixture only (so both source-directory shapes are covered). `01-scenario-borg-backup-config.nix` exposes every check as `"ok"` or `"FAIL: <detail>"`. The script evaluates the whole scenario once as JSON and prints one PASS/FAIL line per check, exiting non-zero on any failure.
 
 Wiring checks compare two independent sources (the rendered `encryption_passcommand` / `ssh -i` path against `sops.secrets.<name>.path`), so no secret or key path is hardcoded in the test.
 
@@ -34,11 +34,11 @@ Edge whitespace in exclude patterns is flagged as a tidiness check, not a runtim
 
 Known real findings (fixed in config, not by this test): the `.clouflared` typo and the `"/home/*/dotfiles "` trailing space.
 
-The game-policy checks (`02-excludes-export.nix` exports each host's `exclude_patterns`) build a scratch tree with sample save and re-downloadable paths under `home/u/`, run `borg create --dry-run --list` inside it with the real patterns unchanged (via `--exclude-from`, like borgmatic), and treat what disappears from the listing as excluded. Running real borg matters: borg matches `re:` patterns against the path WITHOUT its leading slash, so a pattern anchored as `re:^/home/...` silently never matches. Fixtures: saves that must stay backed up are Steam `compatdata`, `userdata` and `config`, the Bottles `bottles` prefixes dir, Heroic `Prefixes`, Prism `instances` and a non-Heroic `~/Games` install; re-downloadables that must go are Steam `common`/`shadercache`/`workshop`/`downloading`, lutris `runners`/`runtime`, Bottles `runners`/`runtimes` and a Heroic install (`~/Games/Heroic/<game>`, with `Prefixes` spared).
+The game-policy checks (`02-excludes-export.nix` exports each fixture's `exclude_patterns`) build a scratch tree with sample save and re-downloadable paths under `home/u/`, run `borg create --dry-run --list` inside it with the real patterns unchanged (via `--exclude-from`, like borgmatic), and treat what disappears from the listing as excluded. Running real borg matters: borg matches `re:` patterns against the path WITHOUT its leading slash, so a pattern anchored as `re:^/home/...` silently never matches. Fixtures: saves that must stay backed up are Steam `compatdata`, `userdata` and `config`, the Bottles `bottles` prefixes dir, Heroic `Prefixes`, Prism `instances` and a non-Heroic `~/Games` install; re-downloadables that must go are Steam `common`/`shadercache`/`workshop`/`downloading`, lutris `runners`/`runtime`, Bottles `runners`/`runtimes` and a Heroic install (`~/Games/Heroic/<game>`, with `Prefixes` spared).
 
 ## Checks
 
-Each row exists once per host (`desktop-` / `laptop-` prefix).
+Each row exists once per module (`desktop-` / `laptop-` prefix).
 
 | Check | Expected |
 |-------|----------|
@@ -53,9 +53,9 @@ Each row exists once per host (`desktop-` / `laptop-` prefix).
 | secrets-declared | `sops.secrets` has `borg-passphrase` and `borg-private-key` |
 | repo-ends-with-hostname | repository is `ssh://...` and ends with `/<networking.hostName>` |
 | repo-label | label `nas-repo` |
-| sources-are-user-home-and-persist | `source_directories` is exactly `/home/<constants.user>` and `/persist` (order ignored), plus `/mnt/data/games` and `/mnt/data/files` exactly when the host enables `krit.services.data-disk` |
+| sources-are-user-home-and-persist | `source_directories` is exactly `/home/<constants.user>` and `/persist` (order ignored), plus `/mnt/data/games` and `/mnt/data/files` exactly when `krit.services.data-disk` is enabled (desktop fixture) |
 | persist-excludes | `/persist` is a source and the six excludes (`/persist/.snapshots`, `var/lib/{docker,containers,flatpak}`, `var/tmp`, `var/cache/fscache` under `/persist`) are all in `exclude_patterns` |
-| own-config-only | only this host's configuration key exists (`desktop-data` / `laptop-data`) |
+| own-config-only | only this module's configuration key exists (`desktop-data` / `laptop-data`) |
 | timer-persistent | timer is `Persistent` |
 | timer-resets-packaged-calendar | `OnCalendar` head is `""` followed by exactly one non-empty entry (`18:00` desktop / `10:00` laptop) |
 | ac-power-condition | laptop: `systemd.services.borgmatic.unitConfig.ConditionACPower == ""`; desktop: no override |
@@ -65,12 +65,12 @@ Each row exists once per host (`desktop-` / `laptop-` prefix).
 | repo-host-is-nas-fqdn | repository host equals `myconfig.krit.services.nas.host` and contains a dot (not the bare alias) |
 | checks-frequency | every borgmatic check has `frequency = "2 weeks"` |
 | excludes-secrets-and-dotfiles-private | excludes contain `/home/*/.ssh` and `/home/*/dotfiles-private`, not `/home/*/wallpapers-repo` |
-| empty-secret-path-assertions-fire | no borg-backup assertion fails on the real host; forcing `passphraseFile` / `sshKeyPath` to `""` (extendModules) fires exactly one assertion each |
-| excludes-signing-key | if `myconfig.services.lanzaboote` is enabled on the host, its `pkiBundle` is under `/persist/` and is an entry of `exclude_patterns` (the Secure Boot signing keys never go to the NAS repository); vacuous only when the module is off, the selftest below proves the rule can fail |
+| empty-secret-path-assertions-fire | no borg-backup assertion fails on the fixture host; forcing `passphraseFile` / `sshKeyPath` to `""` (extendModules) fires exactly one assertion each |
+| excludes-signing-key | if `myconfig.services.lanzaboote` is enabled (it is on both fixtures), its `pkiBundle` is under `/persist/` and is an entry of `exclude_patterns` (the Secure Boot signing keys never go to the NAS repository); vacuous only when the module is off, the selftest below proves the rule can fail |
 | service-exists | `services.borgmatic.enable` and `systemd.services.borgmatic` defined |
 | tailscale-enabled | `services.tailscale.enable` |
 
-### game data policy (per host)
+### game data policy (per module)
 | Check | Expected |
 |-------|----------|
 | game-saves-not-excluded | none of the save-bearing sample paths is dropped by a real borg dry-run |
