@@ -245,7 +245,8 @@ let
     else "FAIL: ${name}: expected to contain '${substr}'";
 
   guestAutostartRule = c: lib.findFirst (r: lib.hasInfix "/.config/xfce4/labwc/autostart" r) "" c.systemd.tmpfiles.rules;
-  guestAutostartText = c: lib.concatMapStrings builtins.readFile (builtins.attrNames (builtins.getContext (guestAutostartRule c)));
+  readDrv = d: builtins.readFile (builtins.appendContext d { ${d} = { path = true; }; });
+  guestAutostartText = c: lib.concatMapStrings readDrv (builtins.attrNames (builtins.getContext (guestAutostartRule c)));
   hasPkg = pkglist: pname: builtins.any (p: (p.pname or p.name or "") == pname) pkglist;
   checkPkgInList = name: basePkgs: pkglist: pname:
     if hasPkg basePkgs pname then "FAIL: ${name}: '${pname}' already in base home.packages, check is vacuous"

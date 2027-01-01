@@ -115,7 +115,9 @@ let
   bgPlain = b: builtins.attrNames b == [ "monitor" "path" "zindex" ];
   srcOf = cfg: (H.getHm cfg).programs.hyprlock.settings.source or [ ];
   ourConf = cfg: lib.filter (s: lib.hasSuffix "no-background.conf" (builtins.unsafeDiscardStringContext s)) (srcOf cfg);
-  drvText = s: builtins.readFile (builtins.unsafeDiscardStringContext (builtins.head (builtins.attrNames (builtins.getContext s))));
+  drvText = s:
+    let d = builtins.head (builtins.attrNames (builtins.getContext s));
+    in builtins.readFile (builtins.appendContext d { ${d} = { path = true; }; });
   plainControl = pkgs.runCommand "plain-control" { } "echo x > $out";
   stripsBackground = t: lib.hasInfix "# BACKGROUND$/ { skip = 1" t && lib.hasInfix "hyprlock.conf" t && lib.hasInfix "grep -q '^background'" t;
   confOf = c: builtins.readFile (builtins.head (ourConf c));

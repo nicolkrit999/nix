@@ -8,3 +8,4 @@
 - [Parallel agents share scratchpad](reference_parallel_agents_share_scratchpad.md) - use an own subdir for helper scripts and logs
 - [Proving no real-host dependency](reference_proving_no_real_host_dependency.md) - stub real hosts to throw in a scratch copy, run checks with FLAKE_ROOT
 - [fixture-personal traps](feedback_fixture_personal_traps.md) - stateVersion conflict, per-leaf disk overrides, local-packages modules live in host dirs
+- [Read .drv with context](feedback_drv_readfile_context.md) - appendContext before readFile; Determinate Nix CI race, repro recipe

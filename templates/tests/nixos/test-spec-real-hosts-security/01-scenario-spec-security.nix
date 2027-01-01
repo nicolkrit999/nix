@@ -122,7 +122,8 @@ let
   guestRule = suffix: lib.findFirst (r: lib.hasInfix "/home/guest/${suffix}" r) "" g.systemd.tmpfiles.rules;
   autostartRule = guestRule ".config/xfce4/labwc/autostart";
   rcRule = guestRule ".config/xfce4/labwc/rc.xml";
-  drvText = rule: lib.concatMapStrings builtins.readFile (builtins.attrNames (builtins.getContext rule));
+  readDrv = d: builtins.readFile (builtins.appendContext d { ${d} = { path = true; }; });
+  drvText = rule: lib.concatMapStrings readDrv (builtins.attrNames (builtins.getContext rule));
   autostartText = drvText autostartRule;
   scaleEntry = c: c.environment.etc ? "xdg/autostart/guest-scale.desktop";
   scaleCall = c: lib.hasInfix "/bin/guest-scale" (drvText (lib.findFirst (r: lib.hasInfix "/home/guest/.config/xfce4/labwc/autostart" r) "" c.systemd.tmpfiles.rules));
