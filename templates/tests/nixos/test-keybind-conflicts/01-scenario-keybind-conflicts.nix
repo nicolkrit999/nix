@@ -3,6 +3,16 @@ let
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
+  fx = import ../../lib/fixture-host.nix flake;
+  driftwmFixture = tools: (fx.mkNixos [{
+    myconfig.programs = lib.genAttrs [ "driftwm" "waybar-driftwm" ] (_: { enable = lib.mkForce true; })
+      // lib.genAttrs [ "vicinae" "swayosd" ] (_: { enable = lib.mkForce tools; });
+  }]).config;
+  driftwmFixtures = {
+    fixture-driftwm = driftwmFixture false;
+    fixture-driftwm-tools = driftwmFixture true;
+  };
+
   hostNames = [ "nixos-desktop" "nixos-laptop" ];
   hmOf = c: c.home-manager.users.${c.myconfig.constants.user};
   enabled = c: n: c.myconfig.programs.${n}.enable or false;
@@ -258,7 +268,7 @@ let
     (_: c:
       let d = (hmOf c).wayland.windowManager.driftwm; in
       { binds = d.settings.keybindings; inherit (d) checkConfig; })
-    (lib.filterAttrs (_: c: enabled c "driftwm") variants);
+    (driftwmFixtures // lib.filterAttrs (_: c: enabled c "driftwm") variants);
 
   cosmicShadowKeys = [ "super+escape" "shift+super+escape" "super+q" "super+f11" "super+t" ];
   cosmicBindChecks = all:
@@ -347,7 +357,8 @@ let
   ];
 in
 {
-  results = lib.filterAttrs (_: v: v != { }) (lib.mapAttrs perVariant variants);
+  results = lib.mapAttrs (_: driftwmChecks) driftwmFixtures
+    // lib.filterAttrs (_: v: v != { }) (lib.mapAttrs perVariant variants);
 
   driftwm = {
     src = flake.inputs.driftwm.outPath;

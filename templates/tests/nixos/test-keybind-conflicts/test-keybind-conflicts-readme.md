@@ -1,6 +1,6 @@
 # test-keybind-conflicts
 
-Verifies that the per-compositor keybinding modules (Hyprland, Niri, GNOME, KDE, COSMIC, plus the mango and driftwm waybar binds, and driftwm against its upstream defaults) render collision-free, well-formed binds on the real hosts, that every niri bind names a real action and that the waybar toggle binds hit the running bar.
+Verifies that the per-compositor keybinding modules (Hyprland, Niri, GNOME, KDE, COSMIC, plus the mango and driftwm waybar binds, and driftwm against its upstream defaults) render collision-free, well-formed binds on the real hosts (driftwm also on two fixture hosts), that every niri bind names a real action and that the waybar toggle binds hit the running bar.
 
 ## Run
 
@@ -18,11 +18,11 @@ bash check-nixos-keybind-conflicts.sh
 
 ## How it works
 
-`01-scenario-keybind-conflicts.nix` evaluates the real flake (`nixosConfigurations.nixos-desktop` / `nixos-laptop`) plus every specialisation of each, and for every variant where a desktop module is enabled reads the final home-manager values. Bind strings are normalised (lowercased, modifiers sorted, `Mod`/`Meta`/`Win` aliased to `super`) before comparing, so reordered or differently-cased duplicates are caught. Checks are exposed as `"ok"` / `"FAIL: ..."` strings under `results`; `control` holds matcher self-tests on synthetic inputs (the niri/mango/Hyprland mutation controls use small literal bind sets, only the niri action lists are parsed from the real niri package source).
+`01-scenario-keybind-conflicts.nix` evaluates the real flake (`nixosConfigurations.nixos-desktop` / `nixos-laptop`) plus every specialisation of each, and for every variant where a desktop module is enabled reads the final home-manager values. Bind strings are normalised (lowercased, modifiers sorted, `Mod`/`Meta`/`Win` aliased to `super`) before comparing, so reordered or differently-cased duplicates are caught. Checks are exposed as `"ok"` / `"FAIL: ..."` strings under `results`; driftwm is additionally evaluated on two from-scratch hosts built with `templates/tests/lib/fixture-host.nix`, both with only `driftwm` and `waybar-driftwm` forced on: `fixture-driftwm` with vicinae and swayosd off, `fixture-driftwm-tools` with both on. This keeps the driftwm checks running when no real host enables it; real variants with driftwm are still checked on top. `control` holds matcher self-tests on synthetic inputs (the niri/mango/Hyprland mutation controls use small literal bind sets, only the niri action lists are parsed from the real niri package source).
 
 The niri action lists are parsed at test time from the source of the niri package the host actually uses (`programs.niri.package.src`): `niri-config/src/binds.rs` `enum Action` minus the `#[knuffel(skip)]` variants is what a `config.kdl` bind node may name (IPC-only actions like `load-config-file` are skipped there and rejected by `niri validate`), `niri-ipc/src/lib.rs` `enum Action` is what `niri msg action X` accepts. Names are converted from CamelCase to kebab-case. Nothing is hardcoded except the contract itself (the 8 `allow-when-locked` keys).
 
-`check-nixos-keybind-conflicts.sh` runs `nix eval --json --impure` on each attribute, prints a per-check PASS/FAIL list and exits non-zero on any failure. Eval-only; about 10-20 s warm.
+`check-nixos-keybind-conflicts.sh` runs `nix eval --json --impure` on each attribute, prints a per-check PASS/FAIL list and exits non-zero on any failure. Eval-only; about 10-20 s warm as measured before the two driftwm fixture hosts were added (not re-measured).
 
 ## Checks
 
@@ -54,7 +54,9 @@ The niri action lists are parsed at test time from the source of the niri packag
 |-------|----------|
 | `mango-waybar-toggle-bind` / `mango-waybar-reload-bind` | `SUPER+SHIFT,W` / `SUPER+ALT,W` are exactly one spawn of `pkill -SIGUSR1` / `-SIGUSR2 waybar`, no `-x` |
 
-### driftwm (real hosts, `driftwm_binds.py`)
+### driftwm (fixture hosts and real variants with driftwm enabled)
+
+The waybar row is checked by the scenario, the rest by `driftwm_binds.py`.
 
 driftwm merges the user bindings over its compiled-in defaults, so the script parses `src/config/defaults.rs`
 and `src/config/parse.rs` of the locked `driftwm` input and compares them with the evaluated bindings.
@@ -62,14 +64,16 @@ and `src/config/parse.rs` of the locked `driftwm` input and compares them with t
 | Check | Expected |
 |-------|----------|
 | `driftwm-waybar-toggle-bind` / `driftwm-waybar-reload-bind` | `mod+shift+w` / `mod+alt+w` signal waybar, no `-x` |
-| upstream files parsed | every default binding and the action names are read; at least two variants evaluated |
+| upstream files parsed | every default binding and the action names are read |
+| both fixture hosts evaluated | `fixture-driftwm` and `fixture-driftwm-tools` are both among the evaluated variants |
 | no duplicate chord | no two bindings collide after normalisation |
 | upstream defaults kept | every non-program default action still has a key (only `maximize-window` is dropped on purpose) |
 | no foreign launcher or locker | no `exec-launcher`, no `swaylock` |
 | action names | every action exists upstream |
 | lock-screen keys | only `XF86*` keys are `spawn-locked`, and all of them are |
 | build validation | `checkConfig` on |
-| controls | duplicate, lost default, unknown action, launcher and locked-key mutations are each flagged |
+| bind checks ran | the script reports at least 15 results and nothing on stderr |
+| controls | duplicate, lost default, unknown action, launcher and locked-key mutations are each flagged; the lost-default and launcher mutations start from the `fixture-driftwm-tools` bindings |
 
 ### GNOME (per variant with gnome enabled)
 | Check | Expected |
