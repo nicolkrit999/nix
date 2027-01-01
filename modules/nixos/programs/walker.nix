@@ -13,12 +13,9 @@ delib.module {
   };
 
   home.ifEnabled =
-    _:
+    { myconfig, ... }:
     {
-      home.packages = with pkgs; [
-        xdg-utils
-        nerd-fonts.jetbrains-mono
-      ];
+      home.packages = [ pkgs.xdg-utils ] ++ myconfig.constants.resolvedFont.packages;
       fonts.fontconfig.enable = true;
 
       programs.walker = {
@@ -55,7 +52,7 @@ delib.module {
 
             * {
               all: unset;
-              font-family: 'JetBrainsMono Nerd Font', monospace;
+              font-family: '${myconfig.constants.resolvedFont.name}', monospace;
             }
 
             popover {

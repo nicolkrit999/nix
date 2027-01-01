@@ -6,7 +6,7 @@ delib.module {
   name = "krit.services.Krits-MacBook-Pro.local-packages";
   options = delib.singleEnableOption false;
   darwin.ifEnabled =
-    _:
+    { myconfig, ... }:
     {
       environment.systemPackages = with pkgs; [
         # CLI tools
@@ -73,7 +73,7 @@ delib.module {
           "vlc"
 
           # System
-          "font-jetbrains-mono-nerd-font"
+        ] ++ myconfig.constants.resolvedFont.casks ++ [
           "macfuse"
         ];
       };

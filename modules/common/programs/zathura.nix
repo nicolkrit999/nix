@@ -1,4 +1,4 @@
-{ delib, pkgs, ... }:
+{ delib, ... }:
 delib.module {
   name = "programs.zathura";
   options = delib.moduleOptions {
@@ -18,7 +18,7 @@ delib.module {
     , ...
     }:
     {
-      home.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
+      home.packages = myconfig.constants.resolvedFont.packages;
       fonts.fontconfig.enable = true;
 
       catppuccin.zathura = {
@@ -49,7 +49,7 @@ delib.module {
         };
 
         options = {
-          font = "JetBrainsMono Nerd Font Bold 16";
+          font = "${myconfig.constants.resolvedFont.name} Bold 16";
 
           recolor = cfg.defaultMode == "dark";
           adjust-open = "width";

@@ -37,6 +37,7 @@ let
       (src + "/modules/nixos/toplevel/home-manager.nix")
       (src + "/modules/nixos/config/constants-nixos.nix")
       (src + "/modules/common/config/constants.nix")
+      (src + "/modules/common/config/fonts.nix")
       (src + "/modules/common/themes/catppuccin.nix")
       (src + "/modules/nixos/services/hypr/hyprlock.nix")
       (src + "/modules/nixos/services/sddm/sddm-astronaut.nix")

@@ -12,6 +12,8 @@ let
   myEditor = "nvim";
   myFileManager = "yazi";
   myLocale = "en_US.UTF-8";
+  # Nerd Font by nixpkgs `nerd-fonts` attribute: "fira-code" or { main; family; propo; mono; }. null = fallback
+  myFont = null;
 
   mangoScratch = pkgs.writeShellApplication {
     name = "mango-scratch";
@@ -159,6 +161,7 @@ delib.host {
       constants = {
         hostname = "nixos-desktop";
         mainLocale = myLocale;
+        font = myFont;
 
         homeStateVersion = "25.11";
 

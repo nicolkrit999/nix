@@ -7,7 +7,7 @@
 #          modules : extra modules applied via extendModules (default [ ]).
 #   fx.src         -> flake source root as a path (build `fx.src + "/modules/..."` paths).
 #   fx.hmOf cfg    -> home-manager config of the fixture user (cfg = a `.config`).
-# Base set: constants schema, catppuccin theme, darwin always-on toplevel files and the
+# Base set: constants schema and fonts, catppuccin theme, darwin always-on toplevel files and the
 # `minimal-darwin` host (user krit, aarch64-darwin) from test-minimal-defaults/shared.
 # Every module under test is OFF unless the caller enables it.
 flake:
@@ -18,6 +18,7 @@ let
     (src + "/templates/tests/darwin/test-minimal-defaults/shared/host-minimal-darwin.nix")
     (src + "/modules/darwin/config/constants-darwin.nix")
     (src + "/modules/common/config/constants.nix")
+    (src + "/modules/common/config/fonts.nix")
     (src + "/modules/common/themes/catppuccin.nix")
     (src + "/modules/common/programs/shells/nix-alias-browser.nix")
     (src + "/modules/darwin/toplevel/common-configuration-darwin.nix")

@@ -41,9 +41,9 @@ in
       (lib.hasSuffix "/share/themes/${c.theme.base16Theme}.yaml" (toString config.stylix.base16Scheme))
       "scheme=${toString config.stylix.base16Scheme}";
   check-stylix-fonts =
-    let f = config.stylix.fonts; in
-    check "stylix monospace/sansSerif/serif all JetBrainsMono Nerd Font family"
-      (f.monospace.name == "JetBrainsMono Nerd Font" && lib.hasPrefix "JetBrainsMono Nerd Font" f.sansSerif.name && lib.hasPrefix "JetBrainsMono Nerd Font" f.serif.name)
+    let f = config.stylix.fonts; font = c.resolvedFont; in
+    check "stylix monospace/sansSerif/serif follow the host font"
+      (f.monospace.name == font.name && f.sansSerif.name == font.propo && f.serif.name == font.propo)
       "mono=${f.monospace.name} sans=${f.sansSerif.name} serif=${f.serif.name}";
   check-stylix-font-sizes =
     let s = config.stylix.fonts.sizes; in

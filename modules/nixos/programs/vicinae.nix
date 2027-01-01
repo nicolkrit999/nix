@@ -95,7 +95,7 @@ delib.module {
           font = {
             normal = {
               size = 12;
-              family = "JetBrainsMono Nerd Font";
+              family = myconfig.constants.resolvedFont.name;
             };
           };
 
@@ -137,7 +137,7 @@ delib.module {
           cfg.extraRayCastExtensions);
       };
 
-      home.packages = cfg.extraPackages ++ [ pkgs.nerd-fonts.jetbrains-mono ];
+      home.packages = cfg.extraPackages ++ myconfig.constants.resolvedFont.packages;
       fonts.fontconfig.enable = true;
     };
 }

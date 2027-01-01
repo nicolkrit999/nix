@@ -37,3 +37,4 @@
 - [distrobox Ctrl-C exit codes](project_distrobox_ctrlc_exit_codes.md) - tty distrobox enter swallows Ctrl-C (apt 100 / pacman 1, not 130); school setup runs steps headless with an INT trap
 - [pipefail + grep -q SIGPIPE](project_pipefail_grep_q_sigpipe.md) - `producer | grep -q` = 141 under pipefail when lines follow the match; `!` form false-passes; use `grep -q p <(producer)`
 - [python313 dropped from Hydra](project_python313_dropped_from_hydra.md) - no recurseIntoAttrs since 0a961f2b: darwin compiles torch etc.; dry-run lists symlink wrappers (nodejs) as builds
+- [Scratch copy: tracked files only](project_scratch_copy_tracked_files_only.md) - rsync without .git lets untracked/empty dirs into `src = ./dir` -> false drvPath mismatch; use git ls-files

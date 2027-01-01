@@ -38,7 +38,7 @@ Each derived value is compared with the constant it comes from (polarity, hostna
 | `check-stylix-off-control` | control: myconfig.stylix.enable = false turns stylix.enable off |
 | `check-stylix-polarity` | stylix.polarity follows constants.theme.polarity |
 | `check-stylix-scheme` | stylix.base16Scheme is <base16-schemes>/share/themes/<base16Theme>.yaml |
-| `check-stylix-fonts` | stylix monospace/sansSerif/serif all JetBrainsMono Nerd Font family |
+| `check-stylix-fonts` | stylix monospace is the host font's plain name, sansSerif and serif its Propo name (`constants.resolvedFont`) |
 | `check-stylix-font-sizes` | stylix font sizes terminal 14 / desktop 12 / popups 10 |
 
 ### HM stylix targets

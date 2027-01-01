@@ -101,6 +101,17 @@ The `python3xx` sets in jupyter and language-combined move to a newer minor only
 the whole shell evaluates and its python packages are in cache.nixos.org for
 `x86_64-linux`.
 
+## GENERATED (after a nixpkgs bump, not a batch)
+
+`modules/common/config/nerd-families.json` (family names, Regular file path and text advance of every Nerd Font, read from the font files of the flake.lock-pinned nixpkgs). Regenerate only when the `nerd-fonts` release in nixpkgs differs from the one in the JSON (`pkgs/data/fonts/nerd-fonts/manifests/release.json`; the `json-matches-manifest` check of `common-host-font` fails then). Never edit it by hand. From the repo root, about 35 minutes (needs fc-scan and `ttx` from fonttools, both in the command):
+
+```sh
+nix shell --inputs-from . nixpkgs#python3 nixpkgs#fontconfig nixpkgs#python3Packages.fonttools -c \
+  python3 -I modules/common/config/generate-nerd-families.py
+```
+
+Fonts are fetched one at a time (about 1.4 GB download in total, largest unpacked 1.2 GB) and only store paths the run itself fetched are deleted. Verify with `run-tests.sh --only common-host-font`.
+
 ## EXCLUDED (never touch here)
 
 | Item | Why |

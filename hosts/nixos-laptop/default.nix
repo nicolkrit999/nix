@@ -12,6 +12,8 @@ let
   myEditor = "nvim";
   myFileManager = "yazi";
   myLocale = "en_US.UTF-8";
+  # Nerd Font by nixpkgs `nerd-fonts` attribute: "fira-code" or { main; family; propo; mono; }. null = fallback
+  myFont = null;
   myGitUserName = "Krit Pio Nicol";
 
   # 🌟 HYPRLAND APP WORKSPACES
@@ -116,6 +118,7 @@ delib.host {
       constants = {
         hostname = "nixos-laptop";
         mainLocale = myLocale;
+        font = myFont;
 
         homeStateVersion = "25.11";
         emergencyAccess = false; # an initrd root shell would defeat Secure Boot (services.lanzaboote.secureBoot asserts this)

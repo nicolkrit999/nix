@@ -43,7 +43,7 @@ delib.module {
         inherit (cfg) connector;
         inherit scheme;
         libdrm = "${lib.getLib pkgs.libdrm}/lib/libdrm.so.2";
-        font = "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono/JetBrainsMonoNerdFont-Regular.ttf";
+        font = myconfig.constants.resolvedFont.file;
         main-connector = cfg.mainConnectors;
         cpu-temp-sensor = cfg.cpuTempSensor;
         cpu-temp-limit = cfg.cpuTempLimit;

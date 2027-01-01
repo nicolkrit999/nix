@@ -1,6 +1,5 @@
 { delib
 , lib
-, pkgs
 , config
 , moduleSystem
 , ...
@@ -27,12 +26,12 @@ delib.module {
 
     in
     {
-      home.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
+      home.packages = myconfig.constants.resolvedFont.packages;
       fonts.fontconfig.enable = true;
 
       programs.kitty = {
         settings = {
-          font_family = lib.mkIf (!stylixKittyOn) "JetBrainsMono Nerd Font";
+          font_family = lib.mkIf (!stylixKittyOn) myconfig.constants.resolvedFont.name;
           background_opacity = lib.mkForce "1.0";
           copy_on_select = "yes";
           window_padding_width = 4;

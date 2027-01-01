@@ -1,6 +1,5 @@
 { delib
 , lib
-, pkgs
 , config
 , ...
 }:
@@ -11,7 +10,7 @@ delib.module {
   myconfig.ifEnabled.programs.alacritty.enable = true;
 
   home.ifEnabled =
-    _:
+    { myconfig, ... }:
     let
       hasStylixPalette = (builtins.tryEval config.lib.stylix.colors.base00).success;
       colors =
@@ -22,14 +21,14 @@ delib.module {
         };
     in
     {
-      home.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
+      home.packages = myconfig.constants.resolvedFont.packages;
       fonts.fontconfig.enable = true;
 
       programs.alacritty.settings = {
         window.opacity = lib.mkForce 1.0;
         font = {
           builtin_box_drawing = true;
-          normal.family = lib.mkDefault "JetBrainsMono Nerd Font";
+          normal.family = lib.mkDefault myconfig.constants.resolvedFont.name;
           normal.style = lib.mkForce "Bold";
         };
 

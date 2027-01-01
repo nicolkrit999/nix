@@ -86,7 +86,7 @@ delib.module {
         shadow_size = 4;
         shadow_color = "rgba(${shadowColor}e6)";
         shadow_boost = 0.6;
-        font_family = "JetBrainsMono Nerd Font Propo";
+        font_family = myconfig.constants.resolvedFont.propo;
         halign = "left";
         valign = "center";
       };
@@ -113,10 +113,14 @@ delib.module {
 
       # Both variants keep every UI element in a full-height panel on the left edge of each monitor; the wallpaper (always drawn full-monitor
       # by hyprlock) is only covered there. The panel is anchored left, so each element sits at a left-anchored px offset that centres it on the
-      # panel axis (panelW / 2). That needs a known width per element: monospace fonts (advance 0.6 em), hyprlock font_size in pt at 96 dpi
-      # (x4/3) -> one glyph is 0.8 * font_size px, a one-line label box is ~1.75 * font_size px high, and variable text (date, username,
+      # panel axis (panelW / 2). That needs a known width per element: the host font's advance (thousandths of an em, 600 = JetBrains),
+      # hyprlock font_size in pt at 96 dpi (x4/3) -> one glyph is advance * font_size / 750 px, a one-line label box is ~1.75 * font_size px high, and variable text (date, username,
       # fingerprint prompt) goes through hyprlock-center, which pads it with no-break spaces (the one blank text_trim keeps) to a fixed length.
-      textW = chars: fontSize: chars * fontSize * 4 / 5;
+      textW = advance: chars: fontSize: chars * fontSize * advance / 750;
+      font = myconfig.constants.resolvedFont;
+      # The catppuccin theme is set in the plain variant and names the fallback itself
+      cpText = textW font.advance;
+      plText = textW font.propoAdvance;
       labelH = fontSize: fontSize * 7 / 4;
       dateChars = 28; # longest "%A, %d %B %Y" in English ("Wednesday, 30 September 2026")
       clockChars = if lock.use24HourClock then 5 else 8;
@@ -163,11 +167,11 @@ delib.module {
       # layout label keeps its theme position, top left, inside the panel). Panel colour is the theme's $base.
       fpChars = 36;
       cp = mkPanel [
-        { name = "clock"; w = textW clockChars lock.clockFontSize; h = labelH lock.clockFontSize; }
-        { name = "date"; w = textW dateChars lock.dateFontSize; h = labelH lock.dateFontSize; }
+        { name = "clock"; w = cpText clockChars lock.clockFontSize; h = labelH lock.clockFontSize; }
+        { name = "date"; w = cpText dateChars lock.dateFontSize; h = labelH lock.dateFontSize; }
         { name = "avatar"; w = lock.avatarSize; h = lock.avatarSize; }
         { name = "input"; w = lock.inputWidth; h = lock.inputHeight; }
-        { name = "fp"; w = textW fpChars 14; h = labelH 14; }
+        { name = "fp"; w = cpText fpChars 14; h = labelH 14; }
       ];
       cpAt = name: builtins.head (lib.filter (i: i.name == name) cp.items);
       cpRules = [
@@ -188,7 +192,8 @@ delib.module {
         (r: ''sec == "# ${r.sec}" && /^  ${r.key} = / { print "  ${r.key} = ${r.val}"; hit++; next }'')
         cpRules;
       # Rules above plus the panel shape and the text/size rewrites below (TIME text+font_size, DATE text+font_size, FINGERPRINT text, avatar and input size)
-      cpHits = builtins.length cpRules + 8;
+      renameFont = font.name != font.fallback.name;
+      cpHits = builtins.length cpRules + 8 + (if renameFont then 1 else 0);
       # The theme's own background block points at one image; ours are per monitor.
       # The clock text is rewritten to clockVar, the same value the plain variant uses.
       catppuccinLockConf = pkgs.runCommand "catppuccin-hyprlock-no-background.conf" { } ''
@@ -206,7 +211,7 @@ delib.module {
             print "# PANEL\nshape {\n  monitor =\n  size = " panelW ", 100%\n  color = $base\n  rounding = 0\n  border_size = 0\n  position = 0, 0\n  halign = left\n  valign = center\n  zindex = -1\n}\n"
             hit++
           }
-          /^# / { sec = $0 }
+          /^# / { sec = $0 }${lib.optionalString renameFont ("\n" + ''/^\$font = / { print "$font = ${font.name}"; hit++; next }'')}
           sec == "# TIME" && /^  text = / { print "  text = " clockVar; hit++; next }
           sec == "# TIME" && /^  font_size = / { print "  font_size = " clock; hit++; next }
           sec == "# DATE" && /^  text = / { print "  text = " dateCmd; hit++; next }
@@ -228,17 +233,17 @@ delib.module {
       plainFieldH = 70;
       userChars = 16;
       pl = mkPanel [
-        { name = "welcome"; w = textW 8 75; h = labelH 75; }
-        { name = "clock"; w = textW clockChars 55; h = labelH 55; }
-        { name = "date"; w = textW dateChars 28; h = labelH 28; }
+        { name = "welcome"; w = plText 8 75; h = labelH 75; }
+        { name = "clock"; w = plText clockChars 55; h = labelH 55; }
+        { name = "date"; w = plText dateChars 28; h = labelH 28; }
         { name = "avatar"; w = plainImageSize; h = plainImageSize; }
-        { name = "user"; w = textW userChars 20; h = labelH 20; }
+        { name = "user"; w = plText userChars 20; h = labelH 20; }
         { name = "input"; w = plainFieldW; h = plainFieldH; }
       ];
       plAt = name: builtins.head (lib.filter (i: i.name == name) pl.items);
     in
     lib.mkIf (anyWmEnabled myconfig) {
-      home.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
+      home.packages = myconfig.constants.resolvedFont.packages;
       fonts.fontconfig.enable = true;
 
       catppuccin.hyprlock = {
@@ -320,7 +325,7 @@ delib.module {
               outer_color = "rgba(${c.base00}00)";
               inner_color = "rgba(${c.base01}ff)";
               font_color = "rgba(${fg}ff)";
-              font_family = "JetBrainsMono Nerd Font Propo";
+              font_family = myconfig.constants.resolvedFont.propo;
               fade_on_empty = false;
               placeholder_text = ''<i><span foreground="##${fg}cc">🔒 Enter Pass</span></i>'';
               hide_input = false;

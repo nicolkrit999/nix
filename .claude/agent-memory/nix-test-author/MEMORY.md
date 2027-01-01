@@ -3,3 +3,5 @@
 - [Scenario eval + locale probe traps](feedback_scenario_eval_and_locale_probe_traps.md) - host.pkgs, mkMerge wrap, tryEval limits, drv names, link-farm single eval, LOCALE_ARCHIVE probe recipe
 - [Ryoku spec fixture traps](feedback_spec_fixture_traps_ryoku.md) - homeUserFollowsConstants copy, assertion message throw, portal ';' strings, nested mkOverride, mutant recipe, portal fake host cached-or-trivial rule
 - [Darwin test check on Linux](reference_darwin_test_check_on_linux.md) - build bash 3.2, IFD off + empty store to pre-verify the macos-15 leg
+- [Font / from-scratch fixture traps](reference_from_scratch_fixture_traps_fonts.md) - fonts.nix in fixtures, standalone-home denix fixture, FLAKE_ROOT override in check scripts
+- [Glyph coverage scan traps](feedback_glyph_coverage_scan_traps.md) - decode escapes, follow wrappers/link farms, assert sources scanned, read lazygit icon table from src

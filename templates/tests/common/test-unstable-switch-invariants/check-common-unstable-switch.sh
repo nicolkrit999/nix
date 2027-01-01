@@ -85,7 +85,7 @@ run_check "check-catppuccin-darwin-home"  "Darwin home-manager enable=true autoE
 
 echo ""
 echo -e "${BOLD}vicinae${NC}"
-run_check "check-vicinae-font-family"      "font family == JetBrainsMono Nerd Font"
+run_check "check-vicinae-font-family"      "font family == the host font"
 run_check "check-vicinae-font-size"        "font size == 12"
 run_check "check-vicinae-stylix-fonts-off" "stylix vicinae fonts.enable == false"
 

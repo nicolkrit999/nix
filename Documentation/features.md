@@ -40,6 +40,12 @@ A base16 colorscheme is chosen per host. The user can also enable Catppuccin (wh
 
 ---
 
+### Host font
+
+Each host can pick one Nerd Font (`myFont` in its `default.nix`, a nixpkgs `nerd-fonts` attribute such as `"fira-code"`). Terminals, bars, notifications, the lock screen, launchers, the sensor panel, the stylix fonts and the specialisations follow it, on NixOS, macOS and standalone home. Unset, it is JetBrainsMono. The SDDM themes keep their own fonts. Accepted forms and warnings: [possibilities.md](./usage/denix/possibilities.md) (`constants.font`).
+
+---
+
 ## Wallpapers (video and gif included in window managers)
 
 Wallpapers are host-specific and tied to the monitor list. They apply automatically in all desktop environments and windows managers (on COSMIC they are written declaratively through cosmic-manager, static images only).

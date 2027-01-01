@@ -59,6 +59,7 @@ let
         (src + "/modules/nixos/toplevel/home-nixos.nix")
         (src + "/modules/nixos/config/constants-nixos.nix")
         (src + "/modules/common/config/constants.nix")
+        (src + "/modules/common/config/fonts.nix")
         (src + "/modules/nixos/services/impermanence.nix")
         (src + "/modules/nixos/toplevel/stylix-nixos.nix")
         (here + "/bind-option-sinks.nix")

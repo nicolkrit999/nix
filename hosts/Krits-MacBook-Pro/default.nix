@@ -1,6 +1,8 @@
 { delib, ... }:
 let
   myGitUserName = "Krit Pio Nicol";
+  # Nerd Font by nixpkgs `nerd-fonts` attribute: "fira-code" or { main; family; propo; mono; }. null = fallback
+  myFont = null;
 in
 delib.host {
   name = "Krits-MacBook-Pro";
@@ -15,6 +17,7 @@ delib.host {
         hostname = "Krits-MacBook-Pro";
         user = "krit";
         uid = 501;
+        font = myFont;
 
         terminal.name = "kitty";
         shell = "fish";

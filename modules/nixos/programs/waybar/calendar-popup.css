@@ -7,7 +7,7 @@ window.catcher {
 }
 
 * {
-  font-family: "JetBrainsMono Nerd Font Propo";
+  font-family: "@fontPropo@";
   font-size: 13px;
   font-weight: 500;
   min-width: 0;

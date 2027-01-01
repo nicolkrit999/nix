@@ -113,7 +113,8 @@ in
 
   check-vicinae-font-family = guard (
     expect "vicinae font family"
-      vicinaeHm.programs.vicinae.settings.font.normal.family "JetBrainsMono Nerd Font"
+      vicinaeHm.programs.vicinae.settings.font.normal.family
+      nixosHost.config.myconfig.constants.resolvedFont.name
   );
 
   check-vicinae-font-size = guard (

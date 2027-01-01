@@ -360,6 +360,7 @@ let
       t = mkTheme c;
       inherit (myconfig.constants) hostname mainLocale user;
       jq = "${pkgs.jq}/bin/jq";
+      fontCss = file: builtins.replaceStrings [ "@fontPropo@" ] [ myconfig.constants.resolvedFont.propo ] (builtins.readFile file);
       weather = lib.escapeURL myconfig.constants.weather;
       panels = import ./panel-lib.nix { inherit pkgs; };
       wp = lib.getExe panels.opener;
@@ -514,7 +515,7 @@ let
     in
     {
       inherit c t jq closePanels clockModule controlCenterModule performanceModule;
-      userHost = "${user}<span font_family='JetBrainsMono Nerd Font Propo'>󱄅</span>${hostname}";
+      userHost = "${user}<span font_family='${myconfig.constants.resolvedFont.propo}'>󱄅</span>${hostname}";
       workspacesCss = builtins.readFile ./workspaces.css;
 
       bar = {
@@ -647,7 +648,7 @@ let
             "waybar-${name} is enabled but ${title} is not: you may want to set programs.waybar-${name}.enable = false.";
 
           # Everything the bar and its panel run, so any one of the waybars works on its own.
-          home.packages = [ pkgs.nerd-fonts.jetbrains-mono ] ++ lib.optionals enable (
+          home.packages = myconfig.constants.resolvedFont.packages ++ lib.optionals enable (
             [
               panels.opener
               pkgs.btop
@@ -667,7 +668,7 @@ let
             onChange = "${controlCenter.stop}\n${calendarPopup.stop}";
           };
           xdg.configFile."${dir}/style.css" = lib.mkIf enable {
-            text = "${t.cssVariables}\n${builtins.readFile ./common-head.css}${css}${builtins.readFile ./common-tail.css}\n";
+            text = "${t.cssVariables}\n${fontCss ./common-head.css}${css}${builtins.readFile ./common-tail.css}\n";
           };
 
           xdg.configFile."${dir}/control-center.json" = lib.mkIf enable {
@@ -675,7 +676,7 @@ let
             onChange = controlCenter.stop;
           };
           xdg.configFile."${dir}/control-center.css" = lib.mkIf enable {
-            text = "${t.cssVariables}\n${builtins.readFile ./control-center.css}";
+            text = "${t.cssVariables}\n${fontCss ./control-center.css}";
             onChange = controlCenter.stop;
           };
 
@@ -684,7 +685,7 @@ let
             onChange = calendarPopup.stop;
           };
           xdg.configFile."${dir}/calendar.css" = lib.mkIf enable {
-            text = "${t.cssVariables}\n${builtins.readFile ./calendar-popup.css}";
+            text = "${t.cssVariables}\n${fontCss ./calendar-popup.css}";
             onChange = calendarPopup.stop;
           };
 

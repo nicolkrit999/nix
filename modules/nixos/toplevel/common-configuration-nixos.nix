@@ -112,7 +112,7 @@ delib.module {
       # ---------------------------------------------------------
       fonts = {
         packages = with pkgs; [
-          nerd-fonts.jetbrains-mono # Primary family: mono, Mono and Propo (UI/sans/serif) variants
+          nerd-fonts.jetbrains-mono # Fallback family, also used by the SDDM themes and dotfiles
           nerd-fonts.symbols-only
           noto-fonts # Script fallback coverage ("no tofu"), not a primary UI font
           dejavu_fonts
@@ -123,7 +123,7 @@ delib.module {
           font-awesome # System icons (Waybar/Bar)
           powerline-fonts # Shell prompt glyphs
           powerline-symbols # Terminal font glyphs
-        ];
+        ] ++ myconfig.constants.resolvedFont.extraPackages;
         fontconfig.enable = true;
       };
 

@@ -140,7 +140,7 @@ delib.module {
         wm.hyprland.dwindle.preserveSplit = true;
       };
       shell = {
-        fontFamily = "JetBrainsMono Nerd Font Mono";
+        fontFamily = c.resolvedFont.mono;
         deckFrost = 0.5;
         barStyle = "orpheus";
         # Orpheus bar, same on every host: 110% size, trimmed lanes, numbered workspaces

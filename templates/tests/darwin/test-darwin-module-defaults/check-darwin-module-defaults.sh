@@ -45,7 +45,7 @@ run_check check-stylix-enabled                     "stylix.enable (myconfig.styl
 run_check check-stylix-off-control                 "control: myconfig.stylix.enable = false turns stylix.enable off"
 run_check check-stylix-polarity                    "stylix.polarity follows constants.theme.polarity"
 run_check check-stylix-scheme                      "stylix.base16Scheme is <base16-schemes>/share/themes/<base16Theme>.yaml"
-run_check check-stylix-fonts                       "stylix monospace/sansSerif/serif all JetBrainsMono Nerd Font family"
+run_check check-stylix-fonts                       "stylix monospace/sansSerif/serif follow the host font"
 run_check check-stylix-font-sizes                  "stylix font sizes terminal 14 / desktop 12 / popups 10"
 
 echo -e "${BOLD}HM stylix targets${NC}"

@@ -49,7 +49,7 @@ On a Darwin machine `nixosConfigurations` is hidden by the IFD guard, so the Nix
 ### vicinae
 | Check | Expected |
 |-------|----------|
-| `programs.vicinae.settings.font.normal.family` | `"JetBrainsMono Nerd Font"` |
+| `programs.vicinae.settings.font.normal.family` | the host font (`constants.resolvedFont.name`) |
 | `programs.vicinae.settings.font.normal.size` | `12` |
 | `myconfig.stylix.targets.vicinae.fonts.enable` and `stylix.targets.vicinae.fonts.enable` | `false` |
 

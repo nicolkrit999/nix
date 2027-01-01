@@ -31,17 +31,16 @@ delib.module {
 
         fonts = {
           monospace = {
-            package = pkgs.nerd-fonts.jetbrains-mono;
-            name = "JetBrainsMono Nerd Font";
+            inherit (myconfig.constants.resolvedFont) name package;
           };
           sansSerif = {
-            package = pkgs.nerd-fonts.jetbrains-mono;
-            name = "JetBrainsMono Nerd Font Propo";
+            package = myconfig.constants.resolvedFont.propoPackage;
+            name = myconfig.constants.resolvedFont.propo;
           };
-          # JetBrains has no serif face, so serif uses the proportional variant too
+          # Nerd Fonts have no serif face, so serif uses the proportional variant too
           serif = {
-            package = pkgs.nerd-fonts.jetbrains-mono;
-            name = "JetBrainsMono Nerd Font Propo";
+            package = myconfig.constants.resolvedFont.propoPackage;
+            name = myconfig.constants.resolvedFont.propo;
           };
           sizes = {
             terminal = 14;

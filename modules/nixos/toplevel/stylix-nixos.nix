@@ -20,17 +20,16 @@ let
         package = pkgs.noto-fonts-color-emoji;
       };
       monospace = {
-        name = "JetBrainsMono Nerd Font";
-        package = pkgs.nerd-fonts.jetbrains-mono;
+        inherit (myconfig.constants.resolvedFont) name package;
       };
       sansSerif = {
-        name = "JetBrainsMono Nerd Font Propo";
-        package = pkgs.nerd-fonts.jetbrains-mono;
+        name = myconfig.constants.resolvedFont.propo;
+        package = myconfig.constants.resolvedFont.propoPackage;
       };
-      # JetBrains has no serif face, so serif uses the proportional variant too
+      # Nerd Fonts have no serif face, so serif uses the proportional variant too
       serif = {
-        name = "JetBrainsMono Nerd Font Propo";
-        package = pkgs.nerd-fonts.jetbrains-mono;
+        name = myconfig.constants.resolvedFont.propo;
+        package = myconfig.constants.resolvedFont.propoPackage;
       };
       sizes = {
         terminal = 11;

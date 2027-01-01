@@ -19,7 +19,7 @@ delib.module {
     let
       customLayout = ''
         /* Force Font Family */
-        * { font-family: "JetBrainsMono Nerd Font Propo"; }
+        * { font-family: "${myconfig.constants.resolvedFont.propo}"; }
 
         /* 1. NOTIFICATION POPUP */
         .notification-row .notification-background { min-width: 30em; }
@@ -85,8 +85,7 @@ delib.module {
 
     lib.mkIf (hyprlandSwayNC || niriSwayNC || mangoSwayNC || driftwmSwayNC) {
       # waybar-panel: what the keyboard shortcut opens, so it closes the bar's other panels first.
-      home.packages = [
-        pkgs.nerd-fonts.jetbrains-mono
+      home.packages = myconfig.constants.resolvedFont.packages ++ [
         panels.opener
       ];
       fonts.fontconfig.enable = true;
