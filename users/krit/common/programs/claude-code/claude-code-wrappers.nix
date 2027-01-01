@@ -212,6 +212,7 @@ let
     pkgs.octave # Matlab skill - numerical computing, plotting, data analysis
     pkgs.pandoc # docx/literature-review - text extraction and PDF generation
     pkgs.poppler-utils # pdf/pptx/docx - pdftoppm, pdftotext, pdfimages
+    pkgs.pyright # pyright-lsp plugin - pyright-langserver
     pkgs.tesseract # pdf - OCR for scanned documents
     pkgs.unzip # docx/pptx/xlsx skills - unpacking OOXML
     pkgs.uv # fast Python package installer (fallback for non-nix envs)
