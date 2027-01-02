@@ -234,7 +234,8 @@ Two filters are applied:
 
 After the push, the step `Pin wallpaper assets (<host>)` builds
 `nixosConfigurations.<host>.config.system.build.wallpaperAssets` (a `linkFarm`
-of every `fetchurl` in `constants.wallpapers` plus the fallback, defined by
+of every `fetchurl` in `constants.wallpapers` plus the fallback, taken from the
+host and from each of its specialisations, defined by
 `modules/common/toplevel/cachix.nix` (its `nixos.ifEnabled` block), present only while
 `myconfig.cachix.enable`), pushes it and runs
 `cachix pin $CACHIX_NAME wallpaper-assets-<host> <path> --keep-revisions 1`.

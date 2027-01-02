@@ -44,16 +44,19 @@ delib.module {
   nixos.ifEnabled =
     { myconfig, ... }@args:
     let
-      inherit (myconfig.constants) wallpapers fallbackWallpaperURL fallbackWallpaperSHA256;
-      pairs = lib.concatMap
-        (w: [
-          { url = w.wallpaperURL; sha256 = w.wallpaperSHA256; }
-          { url = w.gifURL; sha256 = w.gifSHA256; }
-          { url = w.videoURL; sha256 = w.videoSHA256; }
-        ])
-        wallpapers
-      ++ [{ url = fallbackWallpaperURL; sha256 = fallbackWallpaperSHA256; }];
-      assets = lib.unique (lib.filter (p: p.url != "") pairs);
+      pairsOf = constants:
+        lib.concatMap
+          (w: [
+            { url = w.wallpaperURL; sha256 = w.wallpaperSHA256; }
+            { url = w.gifURL; sha256 = w.gifSHA256; }
+            { url = w.videoURL; sha256 = w.videoSHA256; }
+          ])
+          constants.wallpapers
+        ++ [{ url = constants.fallbackWallpaperURL; sha256 = constants.fallbackWallpaperSHA256; }];
+      # Specialisations can override the wallpapers, and CI only pins the parent's farm
+      allConstants = [ myconfig.constants ]
+        ++ lib.mapAttrsToList (_: s: s.configuration.myconfig.constants) config.specialisation;
+      assets = lib.unique (lib.filter (p: p.url != "") (lib.concatMap pairsOf allConstants));
     in
     lib.mkMerge [
       (sharedIfEnabled args)

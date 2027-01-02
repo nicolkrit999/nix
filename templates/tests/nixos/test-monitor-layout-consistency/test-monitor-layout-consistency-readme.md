@@ -53,7 +53,7 @@ bash check-nixos-monitor-layout-consistency.sh
 | niri outputs | none without a hyprland monitor |
 | monitorWorkspaces, wallpapers targetMonitor | refer to declared outputs (wallpapers also allow the `*` catch-all) |
 | eDP-1 | disabled in hyprland, niri, kde and driftwm |
-| mirror of `nixos-desktop` | hyprland, niri, kde and driftwm entries of the two external monitors, `monitorWorkspaces` and wallpapers equal the desktop's; the eDP-1 wallpaper equals the laptop base's |
+| mirror of `nixos-desktop` | hyprland, niri, kde and driftwm entries of the two external monitors, `monitorWorkspaces` equal the desktop's; the eDP-1 wallpaper equals the laptop base's (the other wallpapers are the specialisation's own and not compared) |
 | `HandleLidSwitch*` | all `ignore` |
 
 ### controls
@@ -63,4 +63,4 @@ bash check-nixos-monitor-layout-consistency.sh
 | disabled HDMI-A-1 | not part of the position comparison |
 | undeclared wallpaper target (synthetic) | flagged |
 | eDP-1 check run on the laptop base (eDP-1 on) | flagged in all four |
-| one drifted value in each mirrored setting | each comparison flags it |
+| one drifted value in each mirrored setting and in the eDP-1 wallpaper | each comparison flags it |

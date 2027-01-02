@@ -214,14 +214,9 @@ let
         got = map (w: w // { monitor = toConnector w.monitor; }) ws;
       in
       lib.optional (want == [ ] || got != want) "monitorWorkspaces differ from the desktop";
-    wallpapers = walls:
-      let
-        want = byConnector "targetMonitor" lib.id desktop.myconfig.constants.wallpapers;
-        got = byConnector "targetMonitor" toConnector (lib.filter (w: w.targetMonitor != "eDP-1") walls);
-        own = lib.filter (w: w.targetMonitor == "eDP-1");
-      in
-      lib.optional (want == { } || got != want) "wallpapers differ from the desktop's"
-      ++ lib.optional (own walls == [ ] || own walls != own laptop.myconfig.constants.wallpapers) "eDP-1 wallpaper is not the laptop's own";
+    edpWallpaper = walls:
+      let own = lib.filter (w: w.targetMonitor == "eDP-1"); in
+      lib.optional (own walls == [ ] || own walls != own laptop.myconfig.constants.wallpapers) "eDP-1 wallpaper is not the laptop's own";
   };
 
   homeValues = {
@@ -230,7 +225,7 @@ let
     kde = homeSpec.myconfig.programs.kde.monitors;
     driftwm = homeSpec.myconfig.programs.driftwm.outputs;
     workspaces = homeSpec.myconfig.programs.hyprland.monitorWorkspaces;
-    wallpapers = homeSpec.myconfig.constants.wallpapers;
+    edpWallpaper = homeSpec.myconfig.constants.wallpapers;
   };
 
   bumpFirst = f: l: [ (f (builtins.head l)) ] ++ builtins.tail l;
@@ -240,7 +235,7 @@ let
     kde = bumpFirst (m: m // { x = 9; }) homeValues.kde;
     driftwm = bumpFirst (o: o // { scale = 9.0; }) homeValues.driftwm;
     workspaces = bumpFirst (w: w // { workspace = "99"; }) homeValues.workspaces;
-    wallpapers = bumpFirst (w: w // { wallpaperSHA256 = "drift"; }) homeValues.wallpapers;
+    edpWallpaper = map (w: if w.targetMonitor == "eDP-1" then w // { wallpaperSHA256 = "drift"; } else w) homeValues.edpWallpaper;
   };
 
   edpOn = cfg:
@@ -293,10 +288,10 @@ in
     in
     chk (lib.optional (ms == [ ]) "no monitorWorkspaces" ++ map (m: "monitorWorkspaces monitor ${m} is not a declared output") (lib.filter (m: !(lib.elem m sDeclared)) ms));
   check-home-spec-wallpaper-targets =
-    chk (lib.optional (homeValues.wallpapers == [ ]) "no wallpapers"
-      ++ map (m: "wallpaper targetMonitor ${m} is not a declared output") (undeclaredTargets homeValues.wallpapers));
+    chk (lib.optional (homeSpec.myconfig.constants.wallpapers == [ ]) "no wallpapers"
+      ++ map (m: "wallpaper targetMonitor ${m} is not a declared output") (undeclaredTargets homeSpec.myconfig.constants.wallpapers));
   check-control-home-spec-wallpaper-targets-bite =
-    chk (lib.optional (undeclaredTargets (homeValues.wallpapers ++ [{ targetMonitor = "desc:Bogus 1"; }]) != [ "Bogus 1" ]) "an undeclared wallpaper target is not flagged");
+    chk (lib.optional (undeclaredTargets (homeSpec.myconfig.constants.wallpapers ++ [{ targetMonitor = "desc:Bogus 1"; }]) != [ "Bogus 1" ]) "an undeclared wallpaper target is not flagged");
   check-home-spec-edp-off =
     chk (map (s: "eDP-1 is not disabled in ${s}") (edpOn homeSpec));
   check-control-home-spec-edp-off-bites =
