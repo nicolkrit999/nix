@@ -23,6 +23,9 @@ delib.module {
   home.ifEnabled =
     { ... }:
     {
+      # Runtime pid/timestamp file, rewritten on every run.
+      programs.git.ignores = [ "**/.config/openlogi/overlay.claim" ];
+
       home.activation.openlogiRemoveStaleUnit = inputs.home-manager.lib.hm.dag.entryBefore [ "reloadSystemd" ] ''
         # ${pkgs.openlogi}: a package update must re-run this on switch.
         for unit in "$HOME/.config/systemd/user/graphical-session.target.wants/openlogi-agent.service" \
