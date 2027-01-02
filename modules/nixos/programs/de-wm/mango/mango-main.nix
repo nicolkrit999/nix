@@ -182,7 +182,6 @@ delib.module {
           default_master_count = 1;
           smart_gaps = 0;
 
-          enable_hotarea = 0;
           overview_gap_inner = 5;
           overview_gap_outer = 30;
 
