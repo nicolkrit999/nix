@@ -70,7 +70,7 @@ delib.module {
     let
       stylixEnabled = myconfig.stylix.enable;
       mkRayCastExtension = inputs.vicinae.lib.${pkgs.stdenv.hostPlatform.system}.mkRayCastExtension;
-      raycastRev = "5a2f945e0a90333efadb897ece2d6c71bebdec82"; # Default commit of github:raycast/extensions. Override per-extension with rev = "..." in the host.
+      raycastRev = "27f6de4ba59c6c061ca24c142e2ed2e07b98f82b"; # Default commit of github:raycast/extensions. Override per-extension with rev = "..." in the host.
     in
     {
       programs.vicinae = {

@@ -3,8 +3,8 @@ let
   src = pkgs.fetchFromGitHub {
     owner = "tmck-code";
     repo = "yet-another-statusline";
-    tag = "v0.4.8";
-    hash = "sha256-VScEnzn+m31GYD+m6RpHDG5sjdhBY5jXSdfptOC2Fz0=";
+    tag = "v0.15.2";
+    hash = "sha256-b8BYwFCxI2nm4A+RsKpVFglcMa0ZXX+YUxoc0enUYAU=";
   };
 
   python = pkgs.python3;

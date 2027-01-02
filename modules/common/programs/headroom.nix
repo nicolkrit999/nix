@@ -1,19 +1,19 @@
 { delib, pkgs, lib, ... }:
 let
-  version = "0.46.0";
+  version = "0.47.0";
 
   wheelSrc = {
     "x86_64-linux" = {
-      url = "https://files.pythonhosted.org/packages/d4/c6/099a91c0c8f16c3d9236abf0dd8621176d1994929c25e6fabb3396a5a22c/headroom_ai-${version}-cp310-abi3-manylinux_2_28_x86_64.whl";
-      hash = "sha256-EwIUYjTE+LpMUzs9cLz8IA7L8AHXGXVjVF137UQ8V0w=";
+      url = "https://files.pythonhosted.org/packages/36/a3/2dc2d0dce9c7d56445524e3664e9b2e6fdf4baff80a6850384ac4f9e199e/headroom_ai-${version}-cp310-abi3-manylinux_2_28_x86_64.whl";
+      hash = "sha256-ETa2cd2xrdtpWIV590M3vlRNmsLiB9PeRuKIkW4WUNI=";
     };
     "aarch64-linux" = {
-      url = "https://files.pythonhosted.org/packages/a2/ba/810c80e4084a8e687b41398ea8c416037cb0d9c960306ae50205df26ad2b/headroom_ai-${version}-cp310-abi3-manylinux_2_28_aarch64.whl";
-      hash = "sha256-hHkrewd5jpCK0tkFIZW9+x3e+l2GoCAVzJ42w5vtvlo=";
+      url = "https://files.pythonhosted.org/packages/44/5a/40fdbfdbc455816003ab98f8d9f8334932d72b9b73124650327fbbf441bd/headroom_ai-${version}-cp310-abi3-manylinux_2_28_aarch64.whl";
+      hash = "sha256-ZdUq9+o51CsEtI36t5eXR07xbtw5jwNQE7pbTqQ6IeM=";
     };
     "aarch64-darwin" = {
-      url = "https://files.pythonhosted.org/packages/23/15/6a0cc733a568db92ec0a70ffcd191886b70f31150ca149cded875e4fac7d/headroom_ai-${version}-cp310-abi3-macosx_11_0_arm64.whl";
-      hash = "sha256-b/thYFxpnCUf2/KnOCxoVohp4TVl+juIlhcXd1+m5+E=";
+      url = "https://files.pythonhosted.org/packages/2f/18/53dcd0a12246d012cc10e7ceab186b3144fc8e2e790cb968a3278b0c2a84/headroom_ai-${version}-cp310-abi3-macosx_11_0_arm64.whl";
+      hash = "sha256-3Eqf00lD2oP8RoYS1ASNsZwQLlYEp/gcnqpCqg+/T6s=";
     };
   };
 
