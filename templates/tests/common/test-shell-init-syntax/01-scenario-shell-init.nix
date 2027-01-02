@@ -73,6 +73,9 @@ let
             (lib.optionalAttrs push {
               myconfig.cachix.push = lib.mkForce true;
               myconfig.cachix.authTokenPath = lib.mkForce "/run/test-token";
+              myconfig.attic.enable = lib.mkForce true;
+              myconfig.attic.push = lib.mkForce true;
+              myconfig.attic.cacheName = lib.mkForce "test-cache";
             })])
         ];
       };
@@ -233,11 +236,12 @@ let
           ++ aliasIs "gswoff" "${pre true}nh darwin switch ${F} -- --offline"
         );
       };
-      pathInfo = path: "nix path-info -r ${path} ";
+      pushes = path: v:
+        has "nas-push:test-cache ${path} " v && has "nix path-info -r ${path} " v;
       pushPathChecks = {
         "swboot-pushes-system-profile" = failIf (
-          aliasWhere [ "swboot" ] (v: has (pathInfo "/nix/var/nix/profiles/system") v && !(has "/run/current-system" v)) "does not push /nix/var/nix/profiles/system"
-          ++ aliasWhere [ "sw" ] (v: has (pathInfo "/run/current-system") v && !(has "/nix/var/nix/profiles/system" v)) "does not push /run/current-system"
+          aliasWhere [ "swboot" ] (v: pushes "/nix/var/nix/profiles/system" v && !(has "/run/current-system" v)) "does not push /nix/var/nix/profiles/system"
+          ++ aliasWhere [ "sw" ] (v: pushes "/run/current-system" v && !(has "/nix/var/nix/profiles/system" v)) "does not push /run/current-system"
         );
       };
 
