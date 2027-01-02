@@ -245,6 +245,10 @@ On every waybar at most one popup or window opened from the bar is up: the calen
 
 ---
 
+## File Dialog Sidebar
+
+The upload/open dialog of apps such as the browser or the WhatsApp client shows shortcuts to `~/nix`, `~/momentary` and `/mnt` (GTK, GNOME and COSMIC dialogs; KDE uses the Dolphin places, which already list them).
+
 ## Clock and Date Format
 
 A host picks its clock and date format independently of the language of its numbers and units. `services.locale` sets each glibc locale category on its own (every category defaults to `en_US.UTF-8`); the hosts keep the Italian-Swiss numbers, currency, units and paper, and set the time category (`LC_TIME`) to `en_IN`, which gives a 12-hour clock with AM/PM and day-month-year dates with English names. One locale carries the clock and the date order together, so they cannot be split.
