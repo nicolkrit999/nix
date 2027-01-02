@@ -1,5 +1,5 @@
 let
-  flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else "/home/krit/nix";
+  flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else toString ../../../..;
   flake = builtins.getFlake "path:${flakeRoot}";
   lib = flake.inputs.nixpkgs.lib;
 
@@ -179,6 +179,81 @@ let
   nonEmpty = l: l != [ ];
 
   login = homeSpec.services.logind.settings.Login;
+
+  undeclaredTargets = walls:
+    lib.subtractLists (sDeclared ++ [ "*" ]) (map (w: lib.removePrefix "desc:" w.targetMonitor) walls);
+
+  deskMonitors = lib.filter (m: m ? output && !(lib.elem (m.serial or "") [ "" "0" ])) desktop.myconfig.programs.gnome.monitors;
+  connectors = map (m: m.output) deskMonitors;
+  toConnector = name:
+    let
+      bare = lib.removePrefix "desc:" name;
+      described = lib.filter (d: d == bare || lib.hasPrefix bare (lib.toLower d)) sDescNames;
+      hits = lib.filter (m: described != [ ] && lib.hasSuffix m.serial (builtins.head described)) deskMonitors;
+    in
+    if lib.length described == 1 && lib.length hits == 1 then (builtins.head hits).output else name;
+
+  byConnector = key: rename: list:
+    builtins.listToAttrs (map (e: { name = rename e.${key}; value = removeAttrs e [ key ]; }) list);
+  differs = what: want: got:
+    lib.optional (connectors == [ ]) "no desktop monitor with a serial to mirror"
+    ++ map (c: "${what} ${c} differs from the desktop")
+      (lib.filter (c: !(want ? ${c} && got ? ${c} && want.${c} == got.${c})) connectors);
+  mirrorOf = what: key: get: home:
+    differs what (byConnector key lib.id (get desktop.myconfig.programs)) (byConnector key toConnector home);
+
+  mirrors = {
+    hyprland = mirrorOf "hyprland" "output" (p: p.hyprland.monitors);
+    niri = outs: differs "niri" desktop.myconfig.programs.niri.outputs
+      (lib.mapAttrs' (n: lib.nameValuePair (toConnector n)) outs);
+    kde = mirrorOf "kde" "output" (p: p.kde.monitors);
+    driftwm = mirrorOf "driftwm" "name" (p: p.driftwm.outputs);
+    workspaces = ws:
+      let
+        want = desktop.myconfig.programs.hyprland.monitorWorkspaces;
+        got = map (w: w // { monitor = toConnector w.monitor; }) ws;
+      in
+      lib.optional (want == [ ] || got != want) "monitorWorkspaces differ from the desktop";
+    wallpapers = walls:
+      let
+        want = byConnector "targetMonitor" lib.id desktop.myconfig.constants.wallpapers;
+        got = byConnector "targetMonitor" toConnector (lib.filter (w: w.targetMonitor != "eDP-1") walls);
+        own = lib.filter (w: w.targetMonitor == "eDP-1");
+      in
+      lib.optional (want == { } || got != want) "wallpapers differ from the desktop's"
+      ++ lib.optional (own walls == [ ] || own walls != own laptop.myconfig.constants.wallpapers) "eDP-1 wallpaper is not the laptop's own";
+  };
+
+  homeValues = {
+    hyprland = sHyprRaw;
+    niri = homeSpec.myconfig.programs.niri.outputs;
+    kde = homeSpec.myconfig.programs.kde.monitors;
+    driftwm = homeSpec.myconfig.programs.driftwm.outputs;
+    workspaces = homeSpec.myconfig.programs.hyprland.monitorWorkspaces;
+    wallpapers = homeSpec.myconfig.constants.wallpapers;
+  };
+
+  bumpFirst = f: l: [ (f (builtins.head l)) ] ++ builtins.tail l;
+  drifted = {
+    hyprland = bumpFirst (m: m // { scale = 9.0; }) homeValues.hyprland;
+    niri = lib.mapAttrs (_: o: o // { scale = 9.0; }) homeValues.niri;
+    kde = bumpFirst (m: m // { x = 9; }) homeValues.kde;
+    driftwm = bumpFirst (o: o // { scale = 9.0; }) homeValues.driftwm;
+    workspaces = bumpFirst (w: w // { workspace = "99"; }) homeValues.workspaces;
+    wallpapers = bumpFirst (w: w // { wallpaperSHA256 = "drift"; }) homeValues.wallpapers;
+  };
+
+  edpOn = cfg:
+    let
+      p = cfg.myconfig.programs;
+      entry = key: list: lib.findFirst (e: e.${key} == "eDP-1") { } list;
+    in
+    lib.attrNames (lib.filterAttrs (_: off: !off) {
+      hyprland = (entry "output" p.hyprland.monitors).disabled or false;
+      niri = (p.niri.outputs."eDP-1".enable or true) == false;
+      kde = (entry "output" p.kde.monitors).enable or true == false;
+      driftwm = entry "name" p.driftwm.outputs != { } && lib.elem "eDP-1" p.driftwm.disabledOutputs;
+    });
 in
 {
   check-desktop-presence = chk dRes.presence;
@@ -218,10 +293,18 @@ in
     in
     chk (lib.optional (ms == [ ]) "no monitorWorkspaces" ++ map (m: "monitorWorkspaces monitor ${m} is not a declared output") (lib.filter (m: !(lib.elem m sDeclared)) ms));
   check-home-spec-wallpaper-targets =
-    let
-      ts = map (w: lib.removePrefix "desc:" w.targetMonitor) homeSpec.myconfig.constants.wallpapers;
-    in
-    chk (lib.optional (ts == [ ]) "no wallpapers" ++ map (m: "wallpaper targetMonitor ${m} is not a declared output") (lib.filter (m: !(lib.elem m sDeclared)) ts));
+    chk (lib.optional (homeValues.wallpapers == [ ]) "no wallpapers"
+      ++ map (m: "wallpaper targetMonitor ${m} is not a declared output") (undeclaredTargets homeValues.wallpapers));
+  check-control-home-spec-wallpaper-targets-bite =
+    chk (lib.optional (undeclaredTargets (homeValues.wallpapers ++ [{ targetMonitor = "desc:Bogus 1"; }]) != [ "Bogus 1" ]) "an undeclared wallpaper target is not flagged");
+  check-home-spec-edp-off =
+    chk (map (s: "eDP-1 is not disabled in ${s}") (edpOn homeSpec));
+  check-control-home-spec-edp-off-bites =
+    chk (map (s: "the enabled eDP-1 of the laptop base is not flagged in ${s}") (lib.subtractLists (edpOn laptop) [ "hyprland" "niri" "kde" "driftwm" ]));
+  check-home-spec-mirrors-desktop =
+    chk (lib.concatLists (lib.mapAttrsToList (n: f: f homeValues.${n}) mirrors));
+  check-control-home-spec-mirror-bites =
+    chk (map (n: "drift in ${n} is not flagged") (lib.filter (n: mirrors.${n} drifted.${n} == [ ]) (lib.attrNames mirrors)));
   check-home-spec-lid-ignore =
     chk (map (k: "${k} is not ignore") (lib.filter (k: (login.${k} or null) != "ignore") [ "HandleLidSwitch" "HandleLidSwitchExternalPower" "HandleLidSwitchDocked" ]));
   check-control-scale-bites =

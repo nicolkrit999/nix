@@ -10,10 +10,7 @@ delib.host {
     # Enabled so specializations' lib.mkForce false is a real override:
     programs = {
       hyprland.enable = true; # guest/safe-mode/secure-travel/entertainment disable
-      caelestia.enable = true; # guest/safe-mode/secure-travel disable
-      noctalia.enable = true; # guest/safe-mode disable
       nix-ld.enable = true; # guest/secure-travel disable
-      nix-alien.enable = true; # guest/secure-travel disable
       claude-code.enable = true; # guest/secure-travel disable
       claude-desktop.enable = true; # guest/secure-travel disable
       codex.enable = true; # guest/secure-travel disable
@@ -25,7 +22,7 @@ delib.host {
       niri.execOnce = [ "zapfast" ]; # deep-focus replaces
       mango.execOnce = [ "zapfast" "firefox --new-window https://www.youtube.com" ]; # deep-focus replaces
       driftwm = {
-        enable = true; # guest/safe-mode/secure-travel/entertainment/home/school disable
+        enable = true; # guest/safe-mode/secure-travel/entertainment/school disable, home keeps
         startupApps = [{ command = "zapfast"; } { command = "firefox --new-window https://www.youtube.com"; x = 0; y = 0; }]; # deep-focus replaces
         startupCameras = [{ output = "DP-1"; x = 0; y = 0; }];
       };

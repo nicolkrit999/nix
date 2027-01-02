@@ -2,9 +2,9 @@
 
 Verifies that every specialization's `lib.mkForce` overrides actually land in the evaluated config.
 
-The fake host enables only the features that specializations override. `shared/nixos-extra-x86_64/guest-base.nix` imports the real sops-nix module (the impermanence module comes in through `services.impermanence`) and gives the base the values the guest specialisation overrides (ssh, avahi, docker, podman, `allowed-users`, PAT secret mode, a persisted linger dir). Every check reads back the option value (or config artifact) from the specialization's configuration and asserts it matches the forced value. Nearly every check also has a built-in control: it FAILs if the base host (no specialization) already had the expected value, so an override that changes nothing can no longer pass (the `.xinitrc` content check is the exception). Whether the host itself enables a program is never asserted.
+The fake host enables only the features that specializations override. `shared/nixos-extra-x86_64/guest-base.nix` imports the real sops-nix module (the impermanence module comes in through `services.impermanence`) and gives the base the values the guest specialisation overrides (ssh, avahi, docker, podman, `allowed-users`, PAT secret mode, a persisted linger dir). Every check reads back the option value (or config artifact) from the specialization's configuration and asserts it matches the forced value. Nearly every check also has a built-in control: it FAILs if the base host (no specialization) already had the expected value, so an override that changes nothing can no longer pass (the `.xinitrc` content check is the exception). No real host is evaluated, so no host's choice of programs is tested; where a check or control requires the base to have something on (for example driftwm), that is the fixture.
 
-The ryoku specialisation is checked on twins: `ryokuAllOn` is the same fixture with all 27 options of the explicit force-off list set ON (`mkOverride 60 true`), so a force-off missing from `modules/nixos/specializations/ryoku.nix` fails (the shared base cannot carry them, because the secure-travel and entertainment checks need gnome and kde OFF in the base). `ryokuProbeTwin` forces the "stays on" options false in the spec at priority 10 to prove each probe can see them go off; `sddmTwin` has sddm-astronaut on in the base.
+The ryoku specialisation is checked on twins: `ryokuAllOn` is the same fixture with all 29 options of the explicit force-off list set ON (`mkOverride 60 true`), so a force-off missing from `modules/nixos/specializations/ryoku.nix` fails (the shared base cannot carry them, because the secure-travel and entertainment checks need gnome and kde OFF in the base). `ryokuProbeTwin` forces the "stays on" options false in the spec at priority 10 to prove each probe can see them go off; `sddmTwin` has sddm-astronaut on in the base.
 
 ## Run
 
@@ -22,7 +22,7 @@ bash check-nixos-spec-contract.sh
 
 ## How it works
 
-`01-scenario-spec-contract.nix` builds a fake host (see `shared/host-spec-contract.nix`; it enables only what the specialisations override, plus the real modules whose options the ryoku force-off list names (impermanence, audio, qt, starship, swayosd, vicinae, walker, skwd-wall, waybar-mango/-niri/-driftwm, the driftwm toplevel and main module, auto-cpufreq, tlp) and the krit layers of guest and secure-travel (`users/krit/nixos/specializations/*.nix`, which hold the personal force-offs such as `claude-code-wrappers`) and the modules that merely declare the options `school.nix` sets: sops-secrets, ext-dotfiles, zen-browser, sddm-astronaut/pixie/qylock (+ the shared exclusivity assertion), rclone-mount, yazi-keymap with a `shared/nixos-extra-x86_64/yazi-enable-stub.nix` that only declares `krit.programs.yazi.enable`) then exposes
+`01-scenario-spec-contract.nix` builds a fake host (see `shared/host-spec-contract.nix`; it enables only what the specialisations override, plus the real modules whose options the ryoku force-off list names (impermanence, audio, qt, starship, swayosd, vicinae, walker, skwd-wall, waybar-mango/-niri/-driftwm, the driftwm toplevel and main module, auto-cpufreq, tlp) and the krit layers of guest and secure-travel (`users/krit/nixos/specializations/*.nix`, which hold the personal force-offs such as `claude-code-wrappers`) and the modules that merely declare the options `school.nix` sets: sops-secrets, ext-dotfiles, zen-browser, sddm-astronaut/pixie/qylock (+ the shared exclusivity assertion), rclone-mount, yazi-keymap with a `shared/nixos-extra-x86_64/yazi-enable-stub.nix` that only declares `krit.programs.yazi.enable`, and a `home-hidden-stub.nix` in the same folder that only declares `myconfig.home.hiddenHomes`) then exposes
 check results as strings (`"ok"` / `"FAIL: ..."`).
 
 `check-nixos-spec-contract.sh` calls `nix eval --raw --impure` for each attribute and reports pass/fail.
@@ -62,7 +62,7 @@ check results as strings (`"ok"` / `"FAIL: ..."`).
 | hyprland / niri / mango `execOnce` | contain `swaync-client -dn` (absent in base) |
 | mango `execOnce` | no `zapfast`/`youtube` (base has both), non-empty |
 | driftwm `startupApps` / `startupCameras` | apps include `swaync-client -dn`, no `zapfast`/`youtube` (base has both), cameras empty (base has one) |
-| `programs.driftwm.enable` in guest, safe-mode, secure-travel, entertainment, home, school | `false` (the base host enables it) |
+| `programs.driftwm.enable` in guest, safe-mode, secure-travel, entertainment, school | `false` (the base host enables it) |
 
 ### safe-mode
 | Check | Expected |
@@ -124,7 +124,8 @@ check results as strings (`"ok"` / `"FAIL: ..."`).
 ### home
 | Check | Expected |
 |-------|----------|
-| `hyprland.monitors` | differs from base, non-empty, each entry has `output` and `mode` |
+| `hyprland.monitors` | differs from base, at least one enabled, each entry has `output` and (`mode` or `disabled`) |
+| `programs.driftwm.enable` | stays `true` (the base host enables it) |
 
 ### ryoku
 | Check | Expected |

@@ -7,7 +7,7 @@
 # Usage:
 #   nix eval --raw --impure --file this.nix --attr check-<name>
 let
-  flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else "/home/krit/nix";
+  flakeRoot = let r = builtins.getEnv "FLAKE_ROOT"; in if r != "" then r else toString ../../../..;
   flake = builtins.getFlake "path:${flakeRoot}";
   src = /. + builtins.unsafeDiscardStringContext flake.outPath;
   denix = flake.inputs.denix;
@@ -69,7 +69,7 @@ let
     (src + "/modules/nixos/programs/de-wm/kde/kde-kscreenlocker.nix")
     (src + "/modules/nixos/programs/de-wm/kde/kde-panels.nix")
 
-    # Custom shells (enabled in host so guest/safe-mode/secure-travel overrides are real)
+    # Custom shells (the specialisations set their enable options)
     (src + "/modules/nixos/programs/shells/caelestia-main.nix")
     (src + "/modules/nixos/programs/shells/noctalia-main.nix")
 
@@ -372,8 +372,9 @@ in
     off "secure-travel" (c: c.myconfig.programs.driftwm.enable) "driftwm.enable" false;
   check-entertainment-driftwm-disabled =
     off "entertainment" (c: c.myconfig.programs.driftwm.enable) "driftwm.enable" false;
-  check-home-driftwm-disabled =
-    off "home" (c: c.myconfig.programs.driftwm.enable) "driftwm.enable" false;
+  check-home-driftwm-enabled =
+    if !config.myconfig.programs.driftwm.enable then "FAIL: control: base driftwm is off, nothing to keep on"
+    else checkBool "home.driftwm.enable" (spec "home").myconfig.programs.driftwm.enable true;
   check-school-driftwm-disabled =
     off "school" (c: c.myconfig.programs.driftwm.enable) "driftwm.enable" false;
   check-deepfocus-driftwm-staged =
@@ -517,10 +518,10 @@ in
   check-home-monitors =
     let
       ms = (spec "home").myconfig.programs.hyprland.monitors;
-      bad = builtins.filter (m: (m.output or "") == "" || (m.mode or "") == "") ms;
+      bad = builtins.filter (m: (m.output or "") == "" || ((m.mode or "") == "" && !(m.disabled or false))) ms;
     in
     if ms == config.myconfig.programs.hyprland.monitors then "FAIL: home spec monitors equal base host monitors, spec forces nothing"
-    else if ms == [ ] then "FAIL: home spec sets no monitors"
+    else if builtins.all (m: m.disabled or false) ms then "FAIL: home spec sets no enabled monitor"
     else if bad != [ ] then "FAIL: home spec has ${toString (builtins.length bad)} monitor(s) without output/mode"
     else "ok";
 
