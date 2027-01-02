@@ -1,5 +1,6 @@
 { delib
 , config
+, inputs
 , lib
 , moduleSystem
 , pkgs
@@ -13,6 +14,60 @@ let
     caitempchat = "npx claude-code-templates@latest --chats"; # Browse Claude Code chats
     caitempanalytics = "npx claude-code-templates@latest --analytics"; # Show Claude Code usage analytics
   };
+
+  isLinux = pkgs.stdenv.hostPlatform.isLinux;
+
+  # lemo-opuscar: Playwright's downloaded browser and uv's Python do not run on NixOS (no nix-ld).
+  hasNixBrowser = pkgs.stdenv.hostPlatform.system == "x86_64-linux";
+
+  # libglvnd finds the GPU driver; WAYLAND_DISPLAY breaks the SwiftShader fallback.
+  lemoChrome = pkgs.runCommand "lemo-chrome-headless-shell" { nativeBuildInputs = [ pkgs.makeBinaryWrapper ]; } ''
+    makeWrapper ${pkgs.playwright-driver.components.chromium-headless-shell}/chrome-headless-shell-linux64/chrome-headless-shell \
+      $out/bin/lemo-chrome-headless-shell \
+      --unset WAYLAND_DISPLAY \
+      --suffix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ pkgs.libglvnd ]}
+  '';
+
+  # Only python3.12 is exposed, so no clash with other Python envs. The libraries are for PyPI
+  # wheels; --inherit-argv0 keeps venvs created from this wrapper working.
+  lemoPython = pkgs.runCommand "lemo-python312" { nativeBuildInputs = [ pkgs.makeBinaryWrapper ]; } ''
+    makeWrapper ${pkgs.python312}/bin/python3.12 $out/bin/python3.12 \
+      --inherit-argv0 \
+      --suffix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib ]}
+  '';
+
+  lemoPackages = [
+    (lib.lowPrio pkgs.ffmpeg)
+    (lib.lowPrio pkgs.git)
+    pkgs.uv
+  ]
+  ++ lib.optional isLinux (lib.hiPrio lemoPython)
+  ++ lib.optional hasNixBrowser lemoChrome;
+
+  lemoEnv = lib.optionalAttrs hasNixBrowser {
+    PLAYWRIGHT_CHROME = "${lemoChrome}/bin/lemo-chrome-headless-shell";
+  };
+
+  # The project settings only declare the plugin; Claude Code does not install it from that.
+  lemoInstall = pkgs.writeShellScript "install-lemo-opuscar" ''
+    export PATH=${lib.makeBinPath [ pkgs.claude-code pkgs.git pkgs.coreutils pkgs.jq ]}:$PATH
+    export GIT_TERMINAL_PROMPT=0
+    plugin=lemo-opuscar@lemolab
+
+    cd "$HOME/momentary" 2>/dev/null || exit 0
+    jq -e --arg p "$plugin" '.enabledPlugins[$p] == true' .claude/settings.json >/dev/null 2>&1 || exit 0
+
+    installed=$(timeout -k 5 30 claude plugin list --json </dev/null) || exit 0
+    jq -e --arg p "$plugin" --arg d "$(pwd -P)" \
+      'any(.[]; .id == $p and .scope == "project" and .projectPath == $d)' \
+      <<<"$installed" >/dev/null && exit 0
+
+    known=$(timeout -k 5 30 claude plugin marketplace list --json </dev/null) || exit 0
+    if ! jq -e 'any(.[]; .name == "lemolab")' <<<"$known" >/dev/null; then
+      timeout -k 5 90 claude plugin marketplace add lemomo-ai/lemo-opuscar --scope project </dev/null || exit 1
+    fi
+    timeout -k 5 90 claude plugin install "$plugin" --scope project </dev/null
+  '';
 in
 delib.module {
   name = "krit.programs.claude-code-personal";
@@ -106,7 +161,7 @@ delib.module {
       programs.nix-alias-browser.descriptionSources = [ ./claude-code-personal.nix ];
       programs.claude-code = {
         extraEnv = cfg.mcpEnv;
-        extraPackages = mcpLaunchers;
+        extraPackages = mcpLaunchers ++ lib.optionals (moduleSystem == "home") lemoPackages;
         extraGitIgnores = [
           ".worker-clean-shutdown"
           "chroma-sync-state.json"
@@ -186,4 +241,23 @@ delib.module {
         extraShellAliases = templateAliases;
       };
     };
+
+  # NixOS hosts set the variable system-wide; this covers the standalone home host.
+  home.ifEnabled = { myconfig, ... }: {
+    home.sessionVariables = lib.optionalAttrs (moduleSystem == "home") lemoEnv;
+
+    home.activation.installLemoOpuscar = lib.mkIf myconfig.programs.claude-code.enable
+      (inputs.home-manager.lib.hm.dag.entryAfter [ "linkGeneration" "linkMomentaryClaudeSettings" ] ''
+        run ${lemoInstall} || warnEcho "lemo-opuscar not installed (offline?); the next activation retries"
+      '');
+  };
+
+  nixos.ifEnabled = {
+    environment.systemPackages = lemoPackages;
+    environment.sessionVariables = lemoEnv;
+  };
+
+  darwin.ifEnabled = {
+    environment.systemPackages = lemoPackages;
+  };
 }

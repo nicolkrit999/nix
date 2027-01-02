@@ -178,6 +178,23 @@ delib.module {
       linkProjectMemoryScript = lib.concatStringsSep "\n" (lib.mapAttrsToList
         (name: cwd: "link_memory ${lib.escapeShellArg (encodeProjectDir cwd)} ${lib.escapeShellArg name}")
         (projectMemories homeDir));
+
+      # settings.json is linked straight into the repo, not through /nix/store: Claude
+      # Code rewrites it (/effort etc.) and a store hop in the chain makes that fail
+      # with EROFS. Skipped while the repo file does not exist yet.
+      linkSettings = repoPath: homePath:
+        inputs.home-manager.lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+          src="${homeDir}/dotfiles-private/${repoPath}"
+          dst="${homeDir}/${homePath}"
+          if [ -f "$src" ]; then
+            run ${coreutils}/mkdir -p "$(${coreutils}/dirname "$dst")"
+            if [ -L "$dst" ] || [ ! -e "$dst" ]; then
+              run ${coreutils}/ln -sfn "$src" "$dst"
+            else
+              warnEcho "$dst is a real file; not replacing it with the shared settings link"
+            fi
+          fi
+        '';
     in
     {
       home.file = builtins.mapAttrs
@@ -237,21 +254,11 @@ delib.module {
           true
         '';
 
-      # settings.json is linked straight into the repo, not through /nix/store: Claude
-      # Code rewrites it (/effort etc.) and a store hop in the chain makes that fail
-      # with EROFS. Skipped while the shared file does not exist yet.
       home.activation.linkClaudeSettings =
-        inputs.home-manager.lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-          src="${homeDir}/dotfiles-private/claude/common/.claude/settings.json"
-          dst="${homeDir}/.claude/settings.json"
-          if [ -f "$src" ]; then
-            run ${coreutils}/mkdir -p "${homeDir}/.claude"
-            if [ -L "$dst" ] || [ ! -e "$dst" ]; then
-              run ${coreutils}/ln -sfn "$src" "$dst"
-            else
-              warnEcho "$dst is a real file; not replacing it with the shared settings link"
-            fi
-          fi
-        '';
+        linkSettings "claude/common/.claude/settings.json" ".claude/settings.json";
+
+      home.activation.linkMomentaryClaudeSettings =
+        lib.mkIf (extraMappings ? "momentary/.claude/skills")
+          (linkSettings "claude/momentary/.claude/settings.json" "momentary/.claude/settings.json");
     };
 }

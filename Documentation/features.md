@@ -183,6 +183,12 @@ Choose a shell per host: `bash`, `zsh`, or `fish`.
 
 ---
 
+## Code-Drawn Videos with Claude Code
+
+The [lemo-opuscar](https://github.com/lemomo-ai/lemo-opuscar) plugin is enabled for Claude Code in `~/momentary` only, so other workspaces carry no extra context. Pull the dotfiles and rebuild: the tools come from Nix and the plugin installs itself (the first time needs network).
+
+---
+
 ## Default Applications
 
 The apps opened for each file family are picked per host: the constants `terminal`, `browser`, `editor`, `fileManager`, plus the `mime` options `videoPlayer`, `audioPlayer`, `imageViewer`, `pdfViewer`, `docEditor`, `sheetEditor`, `slideEditor` and `archiveManager` (defaults mpv, gwenview, zathura, libreoffice, ark). Each value is a package name, a flatpak app id or a `.desktop` id; the chosen app is installed once and set as the MIME default.
