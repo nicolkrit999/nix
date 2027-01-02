@@ -1,6 +1,6 @@
 ---
 name: adding-nix-tests
-description: Use this skill to add, improve, or repair tests under templates/tests/ in this nix repo. Trigger phrases include 'add a test for', 'improve test coverage', 'write a test that', 'test the new module', 'cover this with a test', 'fix a failing test', 'why is this test failing', 'rename/delete a test', 'change a test's group or timeout'. Every test change ends with its mandatory docs sync. Drives the author -> run (one nix-checker per test folder for targeted runs; one `--parallel` run for a full-suite verification) -> triage (diagnose first) loop across nix-test-author, nix-checker and nix-debugger. Does NOT cover merely running the existing suite with no new test (dispatch nix-checker directly) or authoring non-test config (use creating-nix-modules).
+description: Use this skill to add, improve, or repair tests under templates/tests/ in this nix repo. Trigger phrases include 'add a test for', 'improve test coverage', 'write a test that', 'test the new module', 'cover this with a test', 'fix a failing test', 'why is this test failing', 'rename/delete a test', 'change a test's group or timeout'. Every test change ends with its mandatory docs sync. Drives the author -> audit -> run (one nix-checker per test folder for targeted runs; one `--parallel` run for a full-suite verification) -> triage (diagnose first) loop across nix-test-author, nix-syntax-linter, nix-checker and nix-debugger. Does NOT cover merely running the existing suite with no new test (dispatch nix-checker directly) or authoring non-test config (use creating-nix-modules).
 ---
 
 # Adding Nix Tests
@@ -25,7 +25,9 @@ hostname-based): cap parallel heavy agents at `max_parallel_agents`, pass
 1. Never test which programs / WMs / DEs / kernels a host chooses to enable.
    Test only: conflicting modules, specialisation purpose contracts, host safety
    values (boot, impermanence, sops, stateVersion), and cross-file consistency.
-2. Fake hosts enable ONLY what that test needs. Sole exception: `test-arch-compat`
+2. **IMPORTANT.** Tests are self-sufficient: they almost never depend on a real
+   host, only when truly justified. Fake hosts enable ONLY the minimum that test
+   needs. Sole exception: `test-arch-compat`
    deliberately enables every module. A fake host is a NEW host built from
    scratch that turns on just the modules under test (e.g. a wallpaper test: the
    DE/WM and the wallpapers, nothing else). Never derive it from a real host
@@ -77,7 +79,12 @@ Hand it the rules above. Deliverables:
 
 The author does a quick self-run of its own folder, nothing more.
 
-**2. RUN - dispatch ONE `nix-checker` per test folder**, in parallel when several
+**2. AUDIT - dispatch `nix-syntax-linter`** with the touched test folders and ask
+for its test fixture audit (independent check of rule 2; skip for deletions and
+docs-only changes). Send any finding back to `nix-test-author`, which removes the
+line or dependency and reruns, or explains why it is needed.
+
+**3. RUN - dispatch ONE `nix-checker` per test folder**, in parallel when several
 tests changed (at most `max_parallel_agents` at once, rest queued; Step R). Each agent runs `bash templates/tests/run-tests.sh --only <name>`
 (names: `bash templates/tests/run-tests.sh --list`) or the folder's `check-*.sh`.
 Never hand one agent several folders. Add one more checker for the docs-sync
@@ -89,7 +96,7 @@ run the whole suite with ONE `bash templates/tests/run-tests.sh --parallel` (onl
 host toplevel, darwin dry, home dry) as separate nix-checker agents, parallel only within the Step R cap. The
 one-agent-per-folder pattern stays for targeted runs and triage of specific tests.
 
-**3. TRIAGE failures - diagnose first.** Dispatch `nix-debugger` read-only (tell it
+**4. TRIAGE failures - diagnose first.** Dispatch `nix-debugger` read-only (tell it
 not to edit) with the log path from the checker's report. It must answer:
 - REAL config bug -> fix the config (nix-debugger or nix-config-architect), keep
   the test as is, re-run that folder via `nix-checker`. NEVER weaken or delete
@@ -99,7 +106,7 @@ not to edit) with the log path from the checker's report. It must answer:
 - Infra/flaky (offline NAS, cache miss, timeout) -> say so, re-run once; if it
   persists, look at `./reading-test-logs-locally-and-in-ci.md`.
 
-**Loop 2 -> 3** until every touched folder is green. After ~4 rounds without
+**Loop 3 -> 4** until every touched folder is green. After ~4 rounds without
 convergence stop and report the remaining issues to the user.
 
 ## Docs sync (mandatory for ANY test change)
