@@ -1,6 +1,6 @@
 ---
 name: gnome-cosmic-default-packages
-description: Which GNOME/COSMIC packages nixpkgs installs outside excludePackages (module-option-only), and which are excludable; desktop-only (laptop has both DEs off)
+description: Which GNOME/COSMIC packages nixpkgs installs outside excludePackages (module-option-only), and which are excludable; both DEs are off on the hosts, but laptop's secure-travel specialisation enables GNOME
 metadata:
   type: reference
 ---
@@ -13,6 +13,6 @@ GNOME (nixos/modules/services/desktop-managers/gnome.nix) and COSMIC (desktop-ma
 
 **Why:** the duplicate-apps audit (2026-12-14) found evolution-with-plugins installed on nixos-desktop despite the single-mail-client policy; the EDS service itself is needed by gnome-calendar/gnome-contacts.
 
-**How to apply:** use `services.gnome.<svc>.enable = false` for the non-excludable ones (modules/nixos/toplevel/gnome.nix already disables gnome-remote-desktop; secure-travel.nix forces remote-desktop and user-share off). Laptop has `programs.gnome` and `programs.cosmic` both enable = false (hosts/nixos-laptop/default.nix), so only the desktop matters.
+**How to apply:** use `services.gnome.<svc>.enable = false` for the non-excludable ones (modules/nixos/toplevel/gnome.nix already disables gnome-remote-desktop; secure-travel.nix forces remote-desktop and user-share off). Both hosts set `programs.gnome` and `programs.cosmic` enable = false (hosts/*/default.nix), but the secure-travel specialisation (enabled on nixos-laptop) forces GNOME on, so the GNOME facts still apply there.
 
 Also: cosmic-binds.nix uses pkgs.cosmic-screenshot (keybind), so that one must stay while COSMIC binds exist. net.nix installs networkmanagerapplet explicitly (not a DE leftover).

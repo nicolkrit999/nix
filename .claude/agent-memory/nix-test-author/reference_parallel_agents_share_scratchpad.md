@@ -7,4 +7,4 @@ metadata:
 
 Parallel agents of one session get the same scratchpad path. A generic `run.sh` or `before/` dir written there was overwritten and deleted by another agent mid-task (2027-01-01).
 
-**How to apply:** put helper scripts and logs in a uniquely named subdirectory. Related: [[eval-twins-mutation-harness]].
+**How to apply:** put helper scripts and logs in a uniquely named subdirectory. Related: [[eval-twins-and-mutation-harness]].

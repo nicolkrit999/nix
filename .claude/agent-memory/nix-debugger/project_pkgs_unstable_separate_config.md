@@ -5,9 +5,9 @@ metadata:
   type: project
 ---
 
-A **fresh, separate nixpkgs instance** (`import inputs.<nixpkgs-input> { ... }`, or a flake input's own `packages.<system>.foo`) gets none of the host's `nixpkgs.config`. The host's `permittedInsecurePackages` (repo-wide via `programs.nltchNur.permittedInsecurePackages` in `modules/common/programs/nltch-nur.nix`) and `allowUnfree` only reach the *main* `pkgs`.
+A **fresh, separate nixpkgs instance** (`import inputs.<nixpkgs-input> { ... }`, or a flake input's own `packages.<system>.foo`) gets none of the host's `nixpkgs.config`. The host's `permittedInsecurePackages` (set by `users/krit/common/local-packages-common.nix` and the `programs.nltchNur.permittedInsecurePackages` option in `modules/common/programs/nltch-nur.nix`) and `allowUnfree` only reach the *main* `pkgs`.
 
-Today the only such import is `pkgsStableFor` in `flake.nix` (nixpkgs-stable, `config.allowUnfree = true` only, no `permittedInsecurePackages`). A package pulled via `pkgsStable` that is insecure/EOL fails even when the host permits it; forward the host config (`inherit (pkgs) config;`) or extend the import's `config` when adding such a pin.
+In `flake.nix` the separate imports are `pkgsStableFor` (nixpkgs-stable, `config.allowUnfree = true` only, no `permittedInsecurePackages`; the input is currently unused) and the `import nixpkgs` behind the `topology` output (no config). A package pulled via `pkgsStable` that is insecure/EOL fails even when the host permits it; forward the host config (`inherit (pkgs) config;`) or extend the import's `config` when adding such a pin.
 
 **Why:** in 2026-07 a `winboat-0.9.0` -> `electron-40.10.5` insecure-package failure, then coming from a separate `import inputs.nixpkgs-unstable {}` (since removed by the unstable switch), burned three debug rounds. Host-level `permittedInsecurePackages` and overlay reroutes of claude-desktop / google-antigravity all missed it because none touched the separate import. The `--show-trace` frame that proved it: `system-path` -> list element -> `winboat-0.9.0` -> `buildPhase` (`-c.electronDist=${electron.dist}`); the `gnome.nix` / `environment.sessionVariables` frames near the truncation were a lazy-eval red herring.
 

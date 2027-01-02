@@ -11,4 +11,4 @@ ACTIVE patch `aquamarine-refused-lease.patch` (Hyprland only): remove once aquam
 
 **Why:** a refused lease segfaulted the user's Hyprland session during a live test.
 
-**How to apply:** never live-test DRM leases in the user's session; verify offline (`sensor-panel --render`, VM test in `~/momentary/sensor-panel/aquamarine-vm-test/`).
+**How to apply:** never live-test DRM leases in the user's session; verify offline (`sensor-panel --render`, VM test in `~/momentary/sensor-panel/aquamarine-vm-test/`; check the folder exists first; if it is missing ask the user to copy it from the NAS).

@@ -18,7 +18,7 @@ pin FlakeHub `nixpkgs/0.1` (unstable) and listed `x86_64-darwin` in
 `supportedSystems`. The templates now list only x86_64-linux, aarch64-linux,
 aarch64-darwin, and `templates/tests/common/test-dev-env-templates` ("no template
 advertises x86_64-darwin") guards against it returning. The repo itself now tracks nixos-unstable too, but only
-`aarch64-darwin` is in use (Active Hosts table in CLAUDE.md); flake.nix still
+`aarch64-darwin` is in use (Hosts table in CLAUDE.md); flake.nix still
 lists `x86_64-darwin` only in the `isDarwin` guard, which is harmless.
 Symptom: `nix flake check --all-systems` fails with a `throwIf` trace while plain
 `nix flake check` (current system only) passes.

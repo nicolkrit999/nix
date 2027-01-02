@@ -7,7 +7,8 @@ metadata:
 
 Repo state (modules/nixos/services/hypr/hyprlock.nix): both branches now render wallpaper backgrounds from `myconfig.constants.wallpapers` via `mkBackgrounds`: one `background` block per non-`*` entry with a wallpaperURL (`monitor = targetMonitor`, zindex -2) plus a `monitor = ""` catch-all (the `*` entry, else `constants.fallbackWallpaperURL`; zindex -3). `mkBackgrounds` is a plain list, no blur/dimming.
 - catppuccin=false (both desktop and laptop today): `settings.background = mkForce mkBackgrounds` plus own labels/image/input-field.
-- catppuccin=true (no host today): `catppuccin.hyprlock` with `useDefaultConfig = false`; `settings.source` = `catppuccinLockConf`, a runCommand copy of catppuccin's hyprlock.conf with its BACKGROUND block stripped (build fails if the theme layout changes), and `background` forced to `mkBackgrounds` (`source` is `lib.mkAfter`). The stripped conf still draws a left PANEL shape at zindex -1.
+- catppuccin=true (no host today): `catppuccin.hyprlock` with `useDefaultConfig = false`; `settings.source` (`lib.mkAfter`) = `catppuccinLockConf`, a runCommand awk rewrite of catppuccin's hyprlock.conf that strips its BACKGROUND block and re-places/resizes the theme elements into a left panel (build fails if the theme layout changes), with `background` forced to `mkBackgrounds`.
+- Both variants draw a full-height left PANEL shape at zindex -1 over the wallpaper. `anyWmEnabled` covers hyprland, niri, mango, driftwm.
 
 **Why:** the user's per-monitor lock wallpaper request; the old catppuccin path (conf drawing `$HOME/.config/background`, repo wallpapers inert) was replaced by this.
 **How to apply:** read `hypr/hyprlock.conf` from the rendered HM config before touching lock wallpapers; hyprlock version facts below were measured on 0.9.6, re-check after a bump.
